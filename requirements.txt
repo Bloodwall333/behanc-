@@ -1,0 +1,18 @@
+python-telegram-bot[rate-limiter,socks]==22.8
+aiosqlite>=0.21,<1
+python-dotenv>=1.1,<2
+httpx==0.28.1
+httpcore==1.0.9
+# httpcore imports sniffio on every request; when missing, each Bot API call
+# rescans sys.path (seconds of event-loop lag on PRoot).
+sniffio>=1.3,<2
+defusedxml>=0.7.1,<1
+beautifulsoup4>=4.12,<5
+langdetect==1.0.9
+
+# Recommended video search backend; requires separately installed FFmpeg.
+yt-dlp>=2025.1.1
+
+# Album-cover generation and embedded ID3 metadata for music playback.
+Pillow>=11,<13
+mutagen>=1.47,<2

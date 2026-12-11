@@ -1,0 +1,1434 @@
+{
+  "version": "6.27.57",
+  "description": "Curated reviewed cross-disciplinary questions, to augment legacy bank and deterministic generated variants.",
+  "packs": [
+    {
+      "subject": "Lógica formal",
+      "questions": [
+        [
+          "easy",
+          "Se todo B é C e A é B, qual conclusão é válida?",
+          [
+            "A é C",
+            "C é A",
+            "Todo C é B",
+            "Nenhum A é C"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Qual é a contrapositiva de “Se P, então Q”?",
+          [
+            "Se Q, então P",
+            "Se não Q, então não P",
+            "Se não P, então não Q",
+            "P e não Q"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Qual proposição equivale a NÃO (P E Q)?",
+          [
+            "NÃO P E NÃO Q",
+            "P OU Q",
+            "NÃO P OU NÃO Q",
+            "P E NÃO Q"
+          ],
+          2
+        ],
+        [
+          "hard",
+          "Se P→Q e Q→R são verdadeiras, qual afirmação é necessariamente verdadeira?",
+          [
+            "R→P",
+            "P→R",
+            "Q→P",
+            "R→Q"
+          ],
+          1
+        ],
+        [
+          "medium",
+          "Qual é a negação de “Todos os documentos foram revisados”?",
+          [
+            "Nenhum documento foi revisado",
+            "Ao menos um documento não foi revisado",
+            "Todos foram corrigidos",
+            "Exatamente um foi revisado"
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "subject": "Ciências naturais",
+      "questions": [
+        [
+          "easy",
+          "Em qual estado físico a água tem forma e volume definidos?",
+          [
+            "Líquido",
+            "Gasoso",
+            "Sólido",
+            "Plasma"
+          ],
+          2
+        ],
+        [
+          "medium",
+          "Qual processo transfere calor entre corpos sem depender de contato material?",
+          [
+            "Condução",
+            "Radiação",
+            "Difusão",
+            "Osmose"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "A conservação de massa numa reação química fechada implica que:",
+          [
+            "Átomos surgem espontaneamente",
+            "Massa total antes e depois é igual",
+            "Toda reação produz gás",
+            "A energia é sempre nula"
+          ],
+          1
+        ],
+        [
+          "medium",
+          "Qual evidência direta confirma que uma solução é ácida em relação a outra?",
+          [
+            "Cor do recipiente",
+            "pH medido menor",
+            "Maior massa total",
+            "Temperatura ambiente menor"
+          ],
+          1
+        ],
+        [
+          "easy",
+          "Qual grandeza física se mede em ampères?",
+          [
+            "Corrente elétrica",
+            "Resistência elétrica",
+            "Energia",
+            "Frequência"
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "subject": "Física",
+      "questions": [
+        [
+          "easy",
+          "Qual é a unidade de força no Sistema Internacional?",
+          [
+            "Watt",
+            "Pascal",
+            "Newton",
+            "Joule"
+          ],
+          2
+        ],
+        [
+          "medium",
+          "Um corpo percorre 180 m em 12 s. Qual é sua velocidade média?",
+          [
+            "12 m/s",
+            "15 m/s",
+            "18 m/s",
+            "21 m/s"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Um corpo parte do repouso com aceleração constante de 3 m/s² durante 4 s. Qual deslocamento?",
+          [
+            "12 m",
+            "18 m",
+            "24 m",
+            "48 m"
+          ],
+          2
+        ],
+        [
+          "medium",
+          "Mantida a massa, o que acontece com a energia cinética quando a velocidade dobra?",
+          [
+            "Dobra",
+            "Quadruplica",
+            "Cai à metade",
+            "Permanece igual"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Duas resistências de 6 Ω em paralelo têm resistência equivalente de:",
+          [
+            "3 Ω",
+            "6 Ω",
+            "9 Ω",
+            "12 Ω"
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "subject": "Geometria",
+      "questions": [
+        [
+          "easy",
+          "Qual é a soma dos ângulos internos de um triângulo plano?",
+          [
+            "90°",
+            "180°",
+            "270°",
+            "360°"
+          ],
+          1
+        ],
+        [
+          "medium",
+          "Um triângulo retângulo tem catetos 6 e 8. Qual hipotenusa?",
+          [
+            "9",
+            "10",
+            "12",
+            "14"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Um cilindro tem raio 3 e altura 5. Qual volume em função de π?",
+          [
+            "15π",
+            "30π",
+            "45π",
+            "90π"
+          ],
+          2
+        ],
+        [
+          "medium",
+          "Qual é a área de um círculo de raio 4?",
+          [
+            "4π",
+            "8π",
+            "12π",
+            "16π"
+          ],
+          3
+        ],
+        [
+          "hard",
+          "Os lados de um triângulo são 5, 12 e 13. Sua área é:",
+          [
+            "25",
+            "30",
+            "60",
+            "65"
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "subject": "Estatística",
+      "questions": [
+        [
+          "easy",
+          "Qual medida de posição ocupa o centro de dados ordenados?",
+          [
+            "Desvio padrão",
+            "Moda",
+            "Mediana",
+            "Variância"
+          ],
+          2
+        ],
+        [
+          "medium",
+          "Na amostra 2, 4, 4, 10, qual é a média aritmética?",
+          [
+            "4",
+            "5",
+            "6",
+            "10"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Em amostragem aleatória simples, aumentar a amostra tende a:",
+          [
+            "Aumentar o erro amostral",
+            "Reduzir a incerteza amostral",
+            "Eliminar todo viés",
+            "Garantir causalidade"
+          ],
+          1
+        ],
+        [
+          "medium",
+          "Qual gráfico é mais adequado para comparar valores de quatro categorias?",
+          [
+            "Gráfico de barras",
+            "Nuvem de palavras",
+            "Mapa de calor sem escala",
+            "Diagrama de Venn"
+          ],
+          0
+        ],
+        [
+          "hard",
+          "Uma média de 20 foi calculada a partir de 5 valores. Ao acrescentar 30, a nova média é:",
+          [
+            "21",
+            "21,67",
+            "22",
+            "25"
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "subject": "Tecnologia e computação",
+      "questions": [
+        [
+          "easy",
+          "O que significa o termo HTTP numa URL?",
+          [
+            "Um protocolo de transferência de hipertexto",
+            "Uma linguagem compilada",
+            "Um formato de imagem",
+            "Uma técnica de compressão"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Qual estrutura de dados opera em ordem FIFO?",
+          [
+            "Pilha",
+            "Fila",
+            "Árvore de busca",
+            "Conjunto"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Qual é a complexidade típica da busca binária numa lista ordenada?",
+          [
+            "O(n²)",
+            "O(n)",
+            "O(log n)",
+            "O(1) sempre"
+          ],
+          2
+        ],
+        [
+          "medium",
+          "Qual mecanismo verifica a integridade de um arquivo comparando resumos criptográficos?",
+          [
+            "Hash",
+            "Compressão ZIP",
+            "Cache",
+            "Paginação"
+          ],
+          0
+        ],
+        [
+          "hard",
+          "Uma transação ACID isolada evita principalmente:",
+          [
+            "Mudança de senha",
+            "Interferência entre transações concorrentes",
+            "Uso de memória virtual",
+            "Substituição de IPv4 por IPv6"
+          ],
+          1
+        ],
+        [
+          "easy",
+          "Qual instrumento costuma ser usado para proteger uma conexão HTTPS?",
+          [
+            "TLS",
+            "FTP sem criptografia",
+            "CSV",
+            "GIF"
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "subject": "Segurança digital",
+      "questions": [
+        [
+          "easy",
+          "Qual senha tende a ser mais resistente a tentativas automatizadas?",
+          [
+            "12345678",
+            "nome123",
+            "Frase longa e exclusiva",
+            "mesma senha de todos os sites"
+          ],
+          2
+        ],
+        [
+          "medium",
+          "Por que autenticação multifator melhora a segurança?",
+          [
+            "Dispensa atualização",
+            "Adiciona um fator além da senha",
+            "Elimina todos os ataques",
+            "Substitui backups"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Qual característica torna um hash criptográfico adequado à integridade?",
+          [
+            "Reversibilidade simples",
+            "Resistência a colisões",
+            "Redução de latência de rede",
+            "Compressão sem perdas"
+          ],
+          1
+        ],
+        [
+          "medium",
+          "O que é phishing?",
+          [
+            "Ensaio fotográfico",
+            "Tentativa de obter dados por engenharia social",
+            "Método de backup",
+            "Protocolo de sincronização"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Qual princípio limita permissões apenas ao estritamente necessário?",
+          [
+            "Menor privilégio",
+            "Confiança irrestrita",
+            "Acesso global permanente",
+            "Ausência de autenticação"
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "subject": "Leitura e argumentação",
+      "questions": [
+        [
+          "easy",
+          "Em um texto, o que é uma tese?",
+          [
+            "A ideia central defendida",
+            "Uma referência bibliográfica",
+            "Um sinal de pontuação",
+            "Uma nota de rodapé"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Qual recurso argumentativo sustenta melhor uma afirmação verificável?",
+          [
+            "Adjetivos fortes",
+            "Evidência pertinente e rastreável",
+            "Volume da voz",
+            "Repetição da conclusão"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Qual é a falácia de atacar o interlocutor em vez da proposição?",
+          [
+            "Ad hominem",
+            "Falsa dicotomia",
+            "Petição de princípio",
+            "Post hoc"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Qual função principal dos conectivos “portanto” e “logo”?",
+          [
+            "Introduzir condição",
+            "Marcar conclusão",
+            "Indicar alternância temporal",
+            "Apresentar oposição"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Qual estratégia torna uma hipótese refutável em termos científicos?",
+          [
+            "Evitar previsões",
+            "Definir teste capaz de contradizê-la",
+            "Afirmá-la como indiscutível",
+            "Apelar à autoridade"
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "subject": "História",
+      "questions": [
+        [
+          "easy",
+          "Em que século ocorreu a Independência do Brasil (1822)?",
+          [
+            "XVII",
+            "XVIII",
+            "XIX",
+            "XX"
+          ],
+          2
+        ],
+        [
+          "medium",
+          "Qual processo histórico se relaciona à Revolução Industrial?",
+          [
+            "Mecanização da produção",
+            "Extinção do comércio",
+            "Invenção da escrita",
+            "Queda do Império Romano"
+          ],
+          0
+        ],
+        [
+          "hard",
+          "Qual transformação foi associada à Revolução Francesa de 1789?",
+          [
+            "Expansão do absolutismo como ideal",
+            "Contestação dos privilégios do Antigo Regime",
+            "Restauração imediata do feudalismo",
+            "Invenção da imprensa"
+          ],
+          1
+        ],
+        [
+          "medium",
+          "Qual documento de 1948 reúne direitos humanos considerados universais?",
+          [
+            "Magna Carta",
+            "Declaração Universal dos Direitos Humanos",
+            "Código Napoleônico",
+            "Tratado de Tordesilhas"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "A política de contenção na Guerra Fria visava principalmente:",
+          [
+            "Restringir a expansão da influência soviética",
+            "Eliminar toda política industrial",
+            "Conter o comércio marítimo",
+            "Acabar com a ONU"
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "subject": "Geografia",
+      "questions": [
+        [
+          "easy",
+          "Qual linha imaginária divide a Terra em hemisférios Norte e Sul?",
+          [
+            "Trópico de Câncer",
+            "Equador",
+            "Greenwich",
+            "Círculo Polar Ártico"
+          ],
+          1
+        ],
+        [
+          "medium",
+          "Qual movimento terrestre explica a alternância entre dia e noite?",
+          [
+            "Translação",
+            "Rotação",
+            "Precessão",
+            "Deriva continental"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Qual processo está diretamente ligado à formação de montanhas de colisão?",
+          [
+            "Convergência de placas tectônicas",
+            "Evaporação oceânica",
+            "Rotação da Terra",
+            "Fotossíntese"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Qual instrumento permite representar curvas de nível em mapas?",
+          [
+            "Escala hipsométrica",
+            "Mapa topográfico",
+            "Tabela periódica",
+            "Espectroscópio"
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "subject": "Biologia",
+      "questions": [
+        [
+          "easy",
+          "Em qual estrutura celular a fotossíntese ocorre nas plantas?",
+          [
+            "Cloroplasto",
+            "Mitocôndria",
+            "Núcleo",
+            "Ribossomo"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Qual molécula contém as instruções hereditárias da maioria dos organismos?",
+          [
+            "ATP",
+            "DNA",
+            "Glicose",
+            "Colesterol"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Um cruzamento Aa × Aa de um gene autossômico com dominância completa tem proporção genotípica:",
+          [
+            "1:1",
+            "1:2:1",
+            "3:1",
+            "2:2"
+          ],
+          1
+        ],
+        [
+          "medium",
+          "Qual processo cria células-filhas geneticamente semelhantes no crescimento somático?",
+          [
+            "Meiose",
+            "Mitose",
+            "Fecundação",
+            "Mutação induzida"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Por que maior diversidade genética tende a favorecer a adaptação populacional?",
+          [
+            "Cria variação sobre a qual a seleção pode atuar",
+            "Impede totalmente doenças",
+            "Torna mutações impossíveis",
+            "Elimina competição"
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "subject": "Economia",
+      "questions": [
+        [
+          "easy",
+          "O que significa inflação?",
+          [
+            "Aumento geral e sustentado de preços",
+            "Queda de toda dívida",
+            "Aumento apenas do câmbio",
+            "Crescimento de salários isolado"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Um investimento rende 10% ao ano por dois anos com juros compostos. Qual fator de crescimento?",
+          [
+            "1,10",
+            "1,20",
+            "1,21",
+            "1,30"
+          ],
+          2
+        ],
+        [
+          "hard",
+          "Qual é a taxa real aproximada com juros nominais de 12% e inflação de 5% (Fisher exata)?",
+          [
+            "6,67%",
+            "7,00%",
+            "12,00%",
+            "17,00%"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "O custo de oportunidade de uma escolha corresponde a:",
+          [
+            "Todas as opções acumuladas",
+            "Benefício da melhor alternativa abandonada",
+            "Valor dos tributos",
+            "Apenas o custo de transporte"
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "subject": "Filosofia e ética",
+      "questions": [
+        [
+          "easy",
+          "Qual é o tema central da ética filosófica?",
+          [
+            "Ações humanas e valores morais",
+            "Movimento dos planetas",
+            "Composição mineral",
+            "Programação de redes"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Uma decisão justificada somente por suas consequências é mais próxima de qual abordagem?",
+          [
+            "Consequencialismo",
+            "Formalismo matemático",
+            "Empirismo geológico",
+            "Determinismo genético"
+          ],
+          0
+        ],
+        [
+          "hard",
+          "Uma norma universalizável é um conceito central em qual autor?",
+          [
+            "Immanuel Kant",
+            "Charles Darwin",
+            "Isaac Newton",
+            "Nicolau Copérnico"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "A diferença entre validade lógica e verdade empírica é que:",
+          [
+            "Uma inferência pode ser válida com premissas falsas",
+            "Toda inferência válida é empiricamente verdadeira",
+            "Evidências invalidam toda lógica",
+            "Verdade empírica exige silogismo"
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "subject": "Ciência de dados",
+      "questions": [
+        [
+          "easy",
+          "Qual ação é recomendável antes de analisar um conjunto de dados?",
+          [
+            "Verificar valores ausentes",
+            "Descartar a origem",
+            "Eliminar todas as linhas",
+            "Alterar resultados para ajustá-los"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "O que caracteriza vazamento de dados em aprendizado de máquina?",
+          [
+            "Misturar informações de teste no treinamento",
+            "Dividir amostra em treino e teste",
+            "Padronizar dados de treino",
+            "Usar validação cruzada corretamente"
+          ],
+          0
+        ],
+        [
+          "hard",
+          "Uma métrica de acurácia pode enganar quando:",
+          [
+            "As classes estão muito desbalanceadas",
+            "Existem quatro categorias",
+            "Há muitos registros",
+            "Os nomes de colunas são longos"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Uma amostra selecionada apenas por conveniência apresenta risco de:",
+          [
+            "Viés de seleção",
+            "Conservação de energia",
+            "Viés apenas de medição",
+            "Prova de causalidade"
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "subject": "Interpretação de gráficos",
+      "questions": [
+        [
+          "easy",
+          "Uma barra duas vezes mais alta em escala linear a partir de zero representa:",
+          [
+            "Metade do valor",
+            "Duas vezes o valor",
+            "Mesmo valor",
+            "Quatro vezes o valor"
+          ],
+          1
+        ],
+        [
+          "medium",
+          "Por que truncar o eixo vertical pode distorcer a impressão de um gráfico de barras?",
+          [
+            "Amplia diferenças visuais",
+            "Remove unidades de medida",
+            "Cria novos dados",
+            "Aumenta a amostra"
+          ],
+          0
+        ],
+        [
+          "hard",
+          "Qual escolha melhora a interpretação de taxas entre municípios com populações diferentes?",
+          [
+            "Comparar apenas números brutos",
+            "Normalizar pelo tamanho da população",
+            "Ignorar período e fonte",
+            "Usar eixos sem rótulos"
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "subject": "Método científico",
+      "questions": [
+        [
+          "easy",
+          "Qual é a finalidade de registrar um procedimento experimental?",
+          [
+            "Permitir reprodução e auditoria",
+            "Ocultar a hipótese",
+            "Eliminar necessidade de dados",
+            "Substituir resultados"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Qual medida reduz viés de observação quando o pesquisador desconhece o grupo tratado?",
+          [
+            "Cegamento",
+            "Convenção de nomes",
+            "Impressão de relatórios",
+            "Aumento do contraste"
+          ],
+          0
+        ],
+        [
+          "hard",
+          "Uma variável confundidora é uma variável que:",
+          [
+            "Pode influenciar exposição e desfecho",
+            "É necessariamente aleatória",
+            "Surge apenas em laboratório",
+            "Não afeta inferência causal"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Por que repetir medições melhora uma estimativa?",
+          [
+            "Permite avaliar variabilidade",
+            "Garante ausência de erros",
+            "Transforma correlação em causa",
+            "Elimina toda incerteza"
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "subject": "Raciocínio verbal",
+      "questions": [
+        [
+          "easy",
+          "Qual é o antônimo de “efêmero”?",
+          [
+            "Passageiro",
+            "Duradouro",
+            "Breve",
+            "Momentâneo"
+          ],
+          1
+        ],
+        [
+          "medium",
+          "A expressão “contudo” indica, geralmente:",
+          [
+            "Consequência",
+            "Contraste",
+            "Causa",
+            "Adição"
+          ],
+          1
+        ],
+        [
+          "hard",
+          "Quando uma conclusão decorre necessariamente das premissas, o argumento é:",
+          [
+            "Válido",
+            "Falso por definição",
+            "Empírico apenas",
+            "Circular necessariamente"
+          ],
+          0
+        ],
+        [
+          "medium",
+          "Qual par de palavras estabelece relação de causa e consequência?",
+          [
+            "Porque / portanto",
+            "Embora / contudo",
+            "Ou / alternativamente",
+            "Nem / tampouco"
+          ],
+          0
+        ]
+      ]
+    },
+    {
+      "subject": "Provas e interpretação textual",
+      "questions": [
+        [
+          "medium",
+          "O relatório separa dados do mês de março e abril. Qual conclusão é sustentada?",
+          [
+            "As visitas aumentaram em 60",
+            "As visitas diminuíram em 60",
+            "O número de livros emprestados duplicou",
+            "A biblioteca fechou em abril"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Uma biblioteca anotou 120 visitas em março e 180 em abril. O método de contagem foi o mesmo nos dois meses. Nenhum outro dado foi divulgado."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "Qual informação faltante impede confirmar que a campanha causou o aumento?",
+          [
+            "O tamanho da fonte do anúncio",
+            "O efeito isolado da campanha e do novo curso",
+            "A cor do uniforme",
+            "A idade do diretor"
+          ],
+          1,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Uma escola observou aumento nas matrículas depois de publicar uma campanha publicitária. No mesmo período, abriu um novo curso noturno."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "Qual interpretação respeita o limite do gráfico citado?",
+          [
+            "70% de toda a população prefere mensagens",
+            "28 dos 40 clientes consultados preferem mensagens",
+            "Todas as lojas terão o mesmo resultado",
+            "O estudo comprova causalidade"
+          ],
+          1,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Um levantamento consultou 40 clientes de uma única loja em uma manhã. Vinte e oito disseram preferir atendimento por mensagem. O relatório não incluiu outras lojas."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "Ao comparar duas turmas, qual informação deve ser considerada?",
+          [
+            "A porcentagem de acertos de cada turma",
+            "A cor das provas",
+            "A ordem alfabética dos nomes",
+            "Somente o número bruto de acertos"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "A turma A apresentou 24 acertos em 30 questões. A turma B obteve 30 acertos em 50 questões. As turmas responderam provas com tamanhos diferentes."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "Qual opção expressa a causa da revisão do resultado?",
+          [
+            "A preferência pessoal do técnico",
+            "A mudança no procedimento de medição",
+            "A estação do ano apenas",
+            "A substituição da amostra por opinião"
+          ],
+          1,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Um sensor registrou valores anômalos. A equipe recalibrou o equipamento, repetiu a medição e observou valores consistentes com sensores independentes."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "Qual conclusão é justificável com os dados apresentados?",
+          [
+            "Foram 500 acessos a mais na terça",
+            "500 pessoas novas chegaram",
+            "O tempo total no app aumentou",
+            "O número de contas duplicou"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Um aplicativo registrou 1.500 acessos na segunda e 2.000 na terça. Não há informação sobre usuários distintos ou duração das sessões."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "Qual princípio foi violado no experimento descrito?",
+          [
+            "Distribuição comparável entre grupos",
+            "Uso de cronômetro",
+            "Anonimato dos professores",
+            "Padronização da fonte"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "A equipe queria comparar desempenho de dois métodos de estudo, mas permitiu que somente os melhores alunos escolhessem o método A."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "O relatório permite inferir necessariamente que:",
+          [
+            "60% das árvores avaliadas estavam saudáveis",
+            "60% de todas as árvores da floresta estão saudáveis",
+            "As outras árvores estavam mortas",
+            "Todas as árvores analisadas eram da mesma espécie"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Uma pesquisa descreveu que 6 de 10 árvores avaliadas estavam saudáveis. O texto não informa quantas árvores existem na floresta inteira."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "Qual recomendação metodológica decorre do texto?",
+          [
+            "Publicar os números como fato definitivo",
+            "Verificar autoria, data e procedência antes de concluir",
+            "Corrigir o documento arbitrariamente",
+            "Ignorar as fontes primárias"
+          ],
+          1,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Um repórter encontrou um documento sem assinatura e sem data contendo números relevantes. Não identificou o responsável por sua produção."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "Qual é a diferença absoluta entre os períodos?",
+          [
+            "9",
+            "14",
+            "19",
+            "29"
+          ],
+          2,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Em janeiro foram registrados 85 chamados. Em fevereiro, foram 104. O procedimento de contagem não mudou."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "Qual das opções é um dado descritivo, não uma inferência causal?",
+          [
+            "Houve associação entre exercício e sono relatado",
+            "Exercício foi a única causa da mudança",
+            "Sono independe de outros fatores",
+            "Todos os participantes dormiram igual"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Um estudo acompanhou a frequência de exercícios físicos e qualidade do sono. Os participantes que se exercitaram mais relataram, em média, melhor sono."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "medium",
+          "Qual medida reduz o risco indicado no documento?",
+          [
+            "Definir rubrica comum antes de corrigir",
+            "Eliminar todas as notas",
+            "Trocar alunos de sala",
+            "Modificar a fonte dos relatórios"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Dois avaliadores atribuíram notas distintas ao mesmo texto porque não havia critérios explícitos de correção. A coordenação decidiu rever o processo."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "Por que a conclusão causal do resumo é indevida?",
+          [
+            "Não há relação matemática possível",
+            "Variáveis de confusão podem explicar a associação",
+            "A direção da seta no gráfico foi invertida",
+            "Bicicletas não podem ser medidas"
+          ],
+          1,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Um relatório compara regiões com diferentes taxas de uso de bicicleta e poluição. Regiões com mais bicicletas apresentaram menor poluição. Não houve controle de densidade urbana ou atividade industrial."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "Qual problema compromete a avaliação do modelo?",
+          [
+            "Vazamento de informação futura",
+            "Amostragem aleatória",
+            "Regularização adequada",
+            "Normalização de unidades"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Uma equipe treinou um classificador usando registros de janeiro a junho. Durante a seleção de atributos, incluiu uma coluna calculada após a divulgação do desfecho."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "Qual é a crítica estatística mais adequada?",
+          [
+            "Acurácia isolada oculta ausência de sensibilidade",
+            "O classificador é perfeito",
+            "Não há desbalanceamento",
+            "Os dados provam eficácia clínica"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Uma doença afeta 1% dos indivíduos. Um algoritmo identifica corretamente 99% dos saudáveis, mas erra todos os doentes. O relatório apresenta 99% de acurácia total."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "O que falta para comparar corretamente os percentuais?",
+          [
+            "Conhecer e usar os denominadores",
+            "Somar o número de perguntas",
+            "Verificar cor do gráfico",
+            "Substituir porcentagens por adjetivos"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "A pesquisa A encontrou 30 respostas positivas entre 50 pessoas. A pesquisa B encontrou 45 positivas entre 150 pessoas. O texto informa apenas as contagens positivas."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "Qual explicação alternativa deve ser examinada primeiro?",
+          [
+            "Mudanças simultâneas também podem explicar o rendimento",
+            "O software é necessariamente a única causa",
+            "Treinamento não altera desempenho",
+            "Efeito simultâneo é impossível"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Uma empresa observou melhora no rendimento após adotar um software novo. Ao mesmo tempo, reduziu a carga horária e aumentou o treinamento dos funcionários."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "Qual é a falha principal do procedimento?",
+          [
+            "Viés de seleção e de publicação",
+            "Amostragem completa",
+            "Cegamento duplo",
+            "Controle externo independente"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Um laboratório testou uma substância apenas em amostras selecionadas por resultado prévio favorável. Os testes negativos foram descartados antes da publicação."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "Qual condição é necessária para interpretar o contraste?",
+          [
+            "Manter critério de seleção comparável",
+            "Ignorar tamanho da amostra",
+            "Trocar os eixos do gráfico",
+            "Reportar somente casos fáceis"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "A taxa de erros caiu de 12% para 9% após uma mudança operacional. No mesmo intervalo o sistema passou a excluir da análise os casos mais complexos."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "Qual conclusão lógica pode ser deduzida?",
+          [
+            "Carla não foi aprovada na prática",
+            "Carla foi aprovada na prática",
+            "Todo participante da teórica foi aprovado",
+            "Carla reprovou por falta de documento"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Um edital define: todos os candidatos aprovados na etapa prática participaram da etapa teórica. Carla não participou da etapa teórica."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "Qual é o procedimento correto para testar a robustez?",
+          [
+            "Avaliar dados independentes de teste",
+            "Assumir generalização perfeita",
+            "Reutilizar o treino e chamar de teste",
+            "Excluir todos os exemplos difíceis"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Um modelo preditivo obteve ótimo desempenho em um conjunto de treinamento, mas a instituição não divulgou resultados para registros não vistos."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "Qual interpretação de probabilidade está correta?",
+          [
+            "A chance de cara no próximo lançamento é 50%",
+            "A chance de coroa passa a ser 100%",
+            "Cara tornou-se impossível",
+            "A moeda necessariamente está viciada"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Uma moeda justa foi lançada dez vezes e caiu cara em todas as tentativas. O próximo lançamento permanece independente dos anteriores."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "O que define um problema de causalidade reversa?",
+          [
+            "Casos graves podem elevar a demanda por hospitais",
+            "Hospitais são sempre a causa da gravidade",
+            "Não existe mecanismo alternativo",
+            "Uma correlação dispensa hipótese"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Um levantamento observou que cidades com mais hospitais relatam mais casos graves. A equipe sugeriu que hospitais causam o aumento de casos graves."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ],
+        [
+          "hard",
+          "Qual interpretação de taxa é mais defensável?",
+          [
+            "A segunda cidade tem maior taxa por habitante",
+            "A primeira tem maior taxa por habitante",
+            "As taxas são idênticas",
+            "Não é possível comparar porque os períodos diferem"
+          ],
+          0,
+          {
+            "kind": "passage",
+            "title": "TEXTO BASE PARA A QUESTÃO",
+            "subtitle": "Leia o fragmento e use apenas as informações apresentadas.",
+            "paragraphs": [
+              "Uma cidade registrou 100 incidentes com 1 milhão de habitantes. Outra teve 70 incidentes com 100 mil habitantes, no mesmo período."
+            ],
+            "note": "Responda à enquete que aparece imediatamente após esta página."
+          }
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1286 @@
+[
+ [
+  "easy",
+  "Ciências",
+  "Qual planeta é conhecido como Planeta Vermelho?",
+  [
+   "Vênus",
+   "Marte",
+   "Netuno",
+   "Júpiter"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Ciências",
+  "Qual órgão bombeia sangue pelo corpo?",
+  [
+   "Pulmão",
+   "Fígado",
+   "Coração",
+   "Rim"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Ciências",
+  "Em qual estado da matéria o vapor de água se encontra?",
+  [
+   "Sólido",
+   "Líquido",
+   "Gasoso",
+   "Plasma"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Ciências",
+  "Qual é a principal fonte natural de luz da Terra?",
+  [
+   "Lua",
+   "Sol",
+   "Marte",
+   "Aurora"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Ciências",
+  "Qual gás as plantas absorvem na fotossíntese?",
+  [
+   "Nitrogênio",
+   "Oxigênio",
+   "Hélio",
+   "Gás carbônico"
+  ],
+  3
+ ],
+ [
+  "easy",
+  "Ciências",
+  "Qual é o satélite natural da Terra?",
+  [
+   "Lua",
+   "Sol",
+   "Fobos",
+   "Europa"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Ciências",
+  "Que instrumento mede a temperatura?",
+  [
+   "Barômetro",
+   "Bússola",
+   "Termômetro",
+   "Microscópio"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Ciências",
+  "Como se chama a passagem da água líquida para vapor?",
+  [
+   "Fusão",
+   "Evaporação",
+   "Condensação",
+   "Solidificação"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Geografia",
+  "Qual é a capital de Minas Gerais?",
+  [
+   "Vitória",
+   "Belo Horizonte",
+   "Goiânia",
+   "Curitiba"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Geografia",
+  "Qual é o maior oceano da Terra?",
+  [
+   "Atlântico",
+   "Índico",
+   "Ártico",
+   "Pacífico"
+  ],
+  3
+ ],
+ [
+  "easy",
+  "Geografia",
+  "Em qual continente fica o Egito?",
+  [
+   "África",
+   "Ásia",
+   "Europa",
+   "Oceania"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Geografia",
+  "Qual país tem Roma como capital?",
+  [
+   "Grécia",
+   "Espanha",
+   "Itália",
+   "França"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Geografia",
+  "Qual região brasileira tem a Bahia?",
+  [
+   "Norte",
+   "Centro-Oeste",
+   "Nordeste",
+   "Sul"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Geografia",
+  "O deserto do Saara fica principalmente em qual continente?",
+  [
+   "África",
+   "Europa",
+   "Ásia",
+   "América"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Geografia",
+  "Qual é a capital da Argentina?",
+  [
+   "Lima",
+   "Buenos Aires",
+   "Santiago",
+   "Montevidéu"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Geografia",
+  "Qual linha divide a Terra em hemisférios Norte e Sul?",
+  [
+   "Trópico de Câncer",
+   "Meridiano de Greenwich",
+   "Linha do Equador",
+   "Trópico de Capricórnio"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "História",
+  "Quem foi o primeiro imperador do Brasil?",
+  [
+   "Dom Pedro II",
+   "Tiradentes",
+   "Dom Pedro I",
+   "Getúlio Vargas"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "História",
+  "Em que século ocorreu a Independência do Brasil?",
+  [
+   "XVII",
+   "XVIII",
+   "XIX",
+   "XX"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "História",
+  "Qual civilização construiu as pirâmides de Gizé?",
+  [
+   "Romana",
+   "Egípcia",
+   "Inca",
+   "Grega"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "História",
+  "Em que ano terminou a Segunda Guerra Mundial?",
+  [
+   "1939",
+   "1942",
+   "1945",
+   "1950"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "História",
+  "Qual invenção de Gutenberg ajudou a difundir livros na Europa?",
+  [
+   "Rádio",
+   "Fotografia",
+   "Telégrafo",
+   "Prensa de tipos móveis"
+  ],
+  3
+ ],
+ [
+  "easy",
+  "História",
+  "Qual movimento artístico teve Leonardo da Vinci como expoente?",
+  [
+   "Renascimento",
+   "Barroco",
+   "Romantismo",
+   "Modernismo"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "História",
+  "Qual país sediou os primeiros Jogos Olímpicos da Antiguidade?",
+  [
+   "Itália",
+   "Grécia",
+   "China",
+   "Egito"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "História",
+  "O que marcou 1888 na história do Brasil?",
+  [
+   "Proclamação da República",
+   "Independência",
+   "Lei Áurea",
+   "Constituição de 1988"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Língua Portuguesa",
+  "Qual palavra é um verbo?",
+  [
+   "Correr",
+   "Azul",
+   "Caderno",
+   "Bonito"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Língua Portuguesa",
+  "Qual é o plural de “cidadão”?",
+  [
+   "Cidadões",
+   "Cidadãos",
+   "Cidadães",
+   "Cidadãoses"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Língua Portuguesa",
+  "Qual frase contém uma pergunta?",
+  [
+   "Que dia bonito!",
+   "Feche a porta.",
+   "Onde você mora?",
+   "O sol nasceu."
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Língua Portuguesa",
+  "Qual é o antônimo de “rápido”?",
+  [
+   "Ágil",
+   "Veloz",
+   "Lento",
+   "Breve"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Língua Portuguesa",
+  "Qual palavra está escrita corretamente?",
+  [
+   "Excessão",
+   "Exceção",
+   "Eceção",
+   "Eseção"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Língua Portuguesa",
+  "A palavra “feliz” é classificada como:",
+  [
+   "Substantivo",
+   "Adjetivo",
+   "Verbo",
+   "Pronome"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Língua Portuguesa",
+  "Qual sinal costuma encerrar uma pergunta direta?",
+  [
+   "Ponto e vírgula",
+   "Dois-pontos",
+   "Ponto final",
+   "Ponto de interrogação"
+  ],
+  3
+ ],
+ [
+  "easy",
+  "Língua Portuguesa",
+  "Qual é o coletivo de peixes?",
+  [
+   "Enxame",
+   "Cardume",
+   "Alcateia",
+   "Manada"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Matemática",
+  "Quanto é 12 × 3?",
+  [
+   "24",
+   "36",
+   "32",
+   "48"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Matemática",
+  "Qual é a metade de 90?",
+  [
+   "40",
+   "35",
+   "45",
+   "50"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Matemática",
+  "Quanto é 25% de 200?",
+  [
+   "25",
+   "40",
+   "50",
+   "100"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Matemática",
+  "Qual figura geométrica tem três lados?",
+  [
+   "Círculo",
+   "Triângulo",
+   "Quadrado",
+   "Pentágono"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Matemática",
+  "Qual número é primo?",
+  [
+   "9",
+   "15",
+   "17",
+   "21"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Matemática",
+  "Quanto é 7 + 8 × 2?",
+  [
+   "30",
+   "23",
+   "22",
+   "15"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Matemática",
+  "Quantos centímetros há em 1 metro?",
+  [
+   "10",
+   "100",
+   "1000",
+   "50"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Matemática",
+  "Qual é o próximo número: 5, 10, 15, 20...?",
+  [
+   "22",
+   "24",
+   "25",
+   "30"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Arte e Cultura",
+  "Qual instrumento musical tem teclas pretas e brancas?",
+  [
+   "Violino",
+   "Piano",
+   "Flauta",
+   "Trompete"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Arte e Cultura",
+  "Quem pintou a Mona Lisa?",
+  [
+   "Picasso",
+   "Van Gogh",
+   "Leonardo da Vinci",
+   "Monet"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Arte e Cultura",
+  "Qual é a arte de contar histórias por meio de imagens em sequência?",
+  [
+   "Escultura",
+   "Arquitetura",
+   "Quadrinhos",
+   "Cerâmica"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Arte e Cultura",
+  "Qual gênero costuma ter atores em um palco?",
+  [
+   "Teatro",
+   "Pintura",
+   "Fotografia",
+   "Escultura"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Arte e Cultura",
+  "Qual cor surge da mistura de azul e amarelo em tinta?",
+  [
+   "Laranja",
+   "Verde",
+   "Roxo",
+   "Vermelho"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Arte e Cultura",
+  "Qual dessas é uma dança brasileira?",
+  [
+   "Flamenco",
+   "Samba",
+   "Tango",
+   "Valsa"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Arte e Cultura",
+  "O que é uma trilha sonora?",
+  [
+   "Roteiro",
+   "Conjunto de músicas e sons de uma obra",
+   "Legendas",
+   "Câmeras"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Arte e Cultura",
+  "Qual é o principal material da técnica chamada aquarela?",
+  [
+   "Areia",
+   "Metal",
+   "Tinta diluída em água",
+   "Pedra"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Tecnologia",
+  "O que significa a sigla Wi-Fi no uso cotidiano?",
+  [
+   "Conexão sem fio",
+   "Tipo de bateria",
+   "Monitor",
+   "Cabo de vídeo"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Tecnologia",
+  "Qual dispositivo é usado para digitar texto?",
+  [
+   "Mouse",
+   "Teclado",
+   "Projetor",
+   "Roteador"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Tecnologia",
+  "Qual prática protege melhor uma conta online?",
+  [
+   "Usar uma senha fácil",
+   "Repetir senha",
+   "Ativar autenticação em dois fatores",
+   "Dividir a senha"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Tecnologia",
+  "Qual programa é usado para visitar sites?",
+  [
+   "Navegador",
+   "Calculadora",
+   "Antivírus",
+   "Editor de imagens"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Tecnologia",
+  "O que significa URL?",
+  [
+   "Endereço de um recurso na internet",
+   "Tipo de processador",
+   "Formato de tela",
+   "Marca de celular"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Tecnologia",
+  "Qual unidade costuma medir a capacidade de armazenamento digital?",
+  [
+   "Litro",
+   "Gigabyte",
+   "Kelvin",
+   "Watt"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Tecnologia",
+  "Qual ação costuma atualizar um aplicativo?",
+  [
+   "Excluir toda a memória",
+   "Instalar nova versão",
+   "Desligar o roteador",
+   "Diminuir brilho"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Tecnologia",
+  "Qual é um exemplo de software?",
+  [
+   "Teclado físico",
+   "Disco rígido",
+   "Sistema operacional",
+   "Cabo USB"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Biologia",
+  "Qual parte da planta absorve água do solo?",
+  [
+   "Flor",
+   "Raiz",
+   "Fruto",
+   "Folha"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Biologia",
+  "Qual animal é mamífero?",
+  [
+   "Sapo",
+   "Tubarão",
+   "Golfinho",
+   "Lagarto"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Biologia",
+  "Qual estrutura contém material genético na maioria das células humanas?",
+  [
+   "Núcleo",
+   "Parede celular",
+   "Cloroplasto",
+   "Vacúolo"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Biologia",
+  "Qual nutriente costuma ser fonte imediata de energia?",
+  [
+   "Carboidrato",
+   "Água",
+   "Vitamina D",
+   "Ferro"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Biologia",
+  "O que os humanos usam principalmente para respirar?",
+  [
+   "Guelras",
+   "Pulmões",
+   "Brânquias",
+   "Folhas"
+  ],
+  1
+ ],
+ [
+  "easy",
+  "Biologia",
+  "Qual sistema ajuda o corpo a combater infecções?",
+  [
+   "Imunológico",
+   "Digestório",
+   "Esquelético",
+   "Muscular"
+  ],
+  0
+ ],
+ [
+  "easy",
+  "Biologia",
+  "Qual é a unidade básica da vida?",
+  [
+   "Átomo",
+   "Tecido",
+   "Célula",
+   "Órgão"
+  ],
+  2
+ ],
+ [
+  "easy",
+  "Biologia",
+  "O DNA armazena principalmente:",
+  [
+   "Energia elétrica",
+   "Informação genética",
+   "Oxigênio",
+   "Hormônios"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Ciências",
+  "Por que o céu costuma parecer azul durante o dia?",
+  [
+   "Absorção de calor",
+   "Espalhamento da luz solar",
+   "Reflexo do oceano",
+   "A cor do ar"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Ciências",
+  "O que a escala Richter historicamente mede?",
+  [
+   "Temperatura",
+   "Magnitudes de terremotos",
+   "Velocidade do vento",
+   "Profundidade do mar"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Ciências",
+  "Qual é a principal força que mantém os planetas orbitando o Sol?",
+  [
+   "Atrito",
+   "Gravidade",
+   "Magnetismo",
+   "Pressão"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Ciências",
+  "Qual processo transforma gás em líquido?",
+  [
+   "Sublimação",
+   "Fusão",
+   "Condensação",
+   "Evaporação"
+  ],
+  2
+ ],
+ [
+  "medium",
+  "Ciências",
+  "Qual partícula tem carga elétrica negativa?",
+  [
+   "Próton",
+   "Nêutron",
+   "Elétron",
+   "Núcleo"
+  ],
+  2
+ ],
+ [
+  "medium",
+  "Geografia",
+  "Qual bioma é conhecido por grande biodiversidade e altas chuvas?",
+  [
+   "Tundra",
+   "Floresta tropical",
+   "Deserto",
+   "Estepe"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Geografia",
+  "Que processo desgasta rochas pela ação da água ou vento?",
+  [
+   "Evaporação",
+   "Erosão",
+   "Fotossíntese",
+   "Filtração"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Geografia",
+  "Qual é a principal característica de um arquipélago?",
+  [
+   "Conjunto de ilhas",
+   "Grande deserto",
+   "Cadeia de montanhas",
+   "Rio subterrâneo"
+  ],
+  0
+ ],
+ [
+  "medium",
+  "Geografia",
+  "Por que ocorrem as estações do ano?",
+  [
+   "Distância variável até a Lua",
+   "Inclinação do eixo terrestre e translação",
+   "Mudança diária do Sol",
+   "Rotação da Lua"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Geografia",
+  "Em qual oceano deságua o rio Amazonas?",
+  [
+   "Pacífico",
+   "Índico",
+   "Atlântico",
+   "Ártico"
+  ],
+  2
+ ],
+ [
+  "medium",
+  "História",
+  "Que processo político começou na França em 1789?",
+  [
+   "Revolução Industrial",
+   "Revolução Francesa",
+   "Unificação Alemã",
+   "Revolução Russa"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "História",
+  "A Guerra Fria envolveu principalmente rivalidade entre:",
+  [
+   "Brasil e Argentina",
+   "EUA e União Soviética",
+   "Inglaterra e França",
+   "China e Japão"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "História",
+  "Qual foi uma consequência marcante da Revolução Industrial?",
+  [
+   "Fim das cidades",
+   "Crescimento das fábricas",
+   "Abolição imediata do comércio",
+   "Fim do transporte"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "História",
+  "Qual acontecimento marcou a história do Brasil em 1889?",
+  [
+   "Lei Áurea",
+   "Proclamação da República",
+   "Independência",
+   "Constituição de 1824"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "História",
+  "O Império Romano tinha como capital original:",
+  [
+   "Atenas",
+   "Cartago",
+   "Roma",
+   "Constantinopla"
+  ],
+  2
+ ],
+ [
+  "medium",
+  "Matemática",
+  "Qual é o resultado de 3² + 4²?",
+  [
+   "7",
+   "25",
+   "49",
+   "12"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Matemática",
+  "Um ingresso custa R$ 80 e aumenta 15%. Novo preço?",
+  [
+   "R$ 92",
+   "R$ 88",
+   "R$ 95",
+   "R$ 90"
+  ],
+  0
+ ],
+ [
+  "medium",
+  "Matemática",
+  "Qual é a média de 6, 8 e 10?",
+  [
+   "7",
+   "8",
+   "9",
+   "10"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Matemática",
+  "Um retângulo tem base 12 e altura 5. Qual é o perímetro?",
+  [
+   "17",
+   "34",
+   "60",
+   "24"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Matemática",
+  "Se 4 canetas custam R$ 12, quanto custam 7?",
+  [
+   "R$ 18",
+   "R$ 21",
+   "R$ 24",
+   "R$ 28"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Português",
+  "Qual frase usa corretamente a crase?",
+  [
+   "Vou à escola.",
+   "Vou a à escola.",
+   "Vou à pé.",
+   "Vou á escola."
+  ],
+  0
+ ],
+ [
+  "medium",
+  "Português",
+  "Na frase “Ela rapidamente saiu”, rapidamente é:",
+  [
+   "Substantivo",
+   "Adjetivo",
+   "Advérbio",
+   "Pronome"
+  ],
+  2
+ ],
+ [
+  "medium",
+  "Português",
+  "Qual alternativa tem palavras sinônimas?",
+  [
+   "Corajoso e valente",
+   "Alegre e triste",
+   "Claro e escuro",
+   "Rápido e lento"
+  ],
+  0
+ ],
+ [
+  "medium",
+  "Português",
+  "Qual palavra é um pronome pessoal?",
+  [
+   "Mesa",
+   "Nós",
+   "Rápido",
+   "Caderno"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Português",
+  "Na frase “Embora chovesse, fomos”, embora expressa:",
+  [
+   "Concessão",
+   "Finalidade",
+   "Causa única",
+   "Tempo"
+  ],
+  0
+ ],
+ [
+  "medium",
+  "Tecnologia",
+  "Qual prática dificulta golpes de phishing?",
+  [
+   "Abrir anexos desconhecidos",
+   "Conferir domínio e remetente",
+   "Compartilhar códigos de confirmação",
+   "Desligar atualizações"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Tecnologia",
+  "O que é backup?",
+  [
+   "Cópia de segurança de dados",
+   "Tipo de navegador",
+   "Processador gráfico",
+   "Protocolo de voz"
+  ],
+  0
+ ],
+ [
+  "medium",
+  "Tecnologia",
+  "Qual é a função básica do DNS?",
+  [
+   "Traduzir nomes de domínio em endereços IP",
+   "Compactar vídeos",
+   "Criar senhas",
+   "Aumentar brilho"
+  ],
+  0
+ ],
+ [
+  "medium",
+  "Tecnologia",
+  "Qual protocolo é indicado por HTTPS?",
+  [
+   "Transferência sem criptografia",
+   "Conexão web com proteção criptográfica",
+   "Formato de imagem",
+   "Sistema de armazenamento"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Tecnologia",
+  "O que significa código-fonte?",
+  [
+   "Texto que define instruções de software",
+   "Número IMEI",
+   "Logotipo do programa",
+   "Tamanho da tela"
+  ],
+  0
+ ],
+ [
+  "medium",
+  "Saúde e Corpo Humano",
+  "Qual hábito ajuda a prevenir desidratação?",
+  [
+   "Evitar água sempre",
+   "Beber líquidos regularmente",
+   "Usar sal em excesso",
+   "Dormir menos"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Saúde e Corpo Humano",
+  "Qual vitamina está associada à absorção de cálcio?",
+  [
+   "Vitamina C",
+   "Vitamina D",
+   "Vitamina K apenas",
+   "Vitamina B12"
+  ],
+  1
+ ],
+ [
+  "medium",
+  "Saúde e Corpo Humano",
+  "Qual parte do olho controla a entrada de luz pela abertura da pupila?",
+  [
+   "Íris",
+   "Retina",
+   "Córnea",
+   "Cristalino"
+  ],
+  0
+ ],
+ [
+  "medium",
+  "Saúde e Corpo Humano",
+  "O que a hemoglobina transporta principalmente?",
+  [
+   "Oxigênio",
+   "Luz",
+   "Açúcar puro",
+   "Enzimas digestivas"
+  ],
+  0
+ ],
+ [
+  "medium",
+  "Saúde e Corpo Humano",
+  "Qual órgão filtra o sangue e produz urina?",
+  [
+   "Estômago",
+   "Rins",
+   "Pulmão",
+   "Pâncreas"
+  ],
+  1
+ ],
+ [
+  "hard",
+  "Cultura Geral",
+  "Qual conceito descreve a perda de calor por emissão de ondas eletromagnéticas?",
+  [
+   "Condução",
+   "Irradiação",
+   "Convecção",
+   "Fricção"
+  ],
+  1
+ ],
+ [
+  "hard",
+  "Cultura Geral",
+  "Qual idioma pertence ao grupo das línguas românicas?",
+  [
+   "Russo",
+   "Árabe",
+   "Português",
+   "Alemão"
+  ],
+  2
+ ],
+ [
+  "hard",
+  "Cultura Geral",
+  "Qual obra é atribuída a Machado de Assis?",
+  [
+   "Dom Casmurro",
+   "O Cortiço",
+   "Iracema",
+   "Vidas Secas"
+  ],
+  0
+ ],
+ [
+  "hard",
+  "Cultura Geral",
+  "Se 20% de um número é 18, qual é o número?",
+  [
+   "72",
+   "80",
+   "90",
+   "108"
+  ],
+  2
+ ],
+ [
+  "hard",
+  "Cultura Geral",
+  "Em qual período geológico viveram dinossauros não aviários?",
+  [
+   "Mesozoico",
+   "Cenozoico",
+   "Arqueano",
+   "Proterozoico"
+  ],
+  0
+ ],
+ [
+  "hard",
+  "Cultura Geral",
+  "Quem formulou as leis clássicas do movimento?",
+  [
+   "Newton",
+   "Darwin",
+   "Pasteur",
+   "Mendel"
+  ],
+  0
+ ],
+ [
+  "hard",
+  "Cultura Geral",
+  "Qual processo é responsável pelo desaparecimento de espécies ao longo do tempo?",
+  [
+   "Extinção",
+   "Fotossíntese",
+   "Polinização",
+   "Reprodução"
+  ],
+  0
+ ],
+ [
+  "hard",
+  "Cultura Geral",
+  "Qual tipo de número é √2?",
+  [
+   "Inteiro",
+   "Racional",
+   "Irracional",
+   "Natural"
+  ],
+  2
+ ]
+]

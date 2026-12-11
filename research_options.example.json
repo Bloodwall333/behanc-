@@ -1,0 +1,13 @@
+{
+  "workers": 2,
+  "queue_size": 8,
+  "http_concurrency": 4,
+  "request_timeout": 9,
+  "job_timeout": 300,
+  "sherlock_timeout": 180,
+  "news_limit": 20,
+  "cache_seconds": 900,
+  "telegram_cooldown": 10,
+  "telegraph_interval": 0.8,
+  "timezone": "America/Bahia"
+}

@@ -1,0 +1,23 @@
+{
+  "philosophers": [
+    "Sêneca",
+    "Epicteto",
+    "Marco Aurélio",
+    "Sócrates",
+    "Platão",
+    "Aristóteles",
+    "Friedrich Nietzsche",
+    "Arthur Schopenhauer",
+    "Immanuel Kant",
+    "René Descartes",
+    "Baruch Spinoza",
+    "Albert Camus"
+  ],
+  "meme_subreddits": [
+    "eu_nvr"
+  ],
+  "wikiquote_api": "https://pt.wikiquote.org/w/api.php",
+  "wikipedia_api": "https://pt.wikipedia.org/w/api.php",
+  "trivia_api": "https://opentdb.com/api.php",
+  "meme_api": "https://meme-api.com/gimme"
+}

@@ -1,0 +1,1254 @@
+{
+  "schema": 1,
+  "sources": "Questões editoriais revisadas; fatos estáveis e cálculos verificáveis",
+  "items": [
+    {
+      "tier": "easy",
+      "subject": "Matemática",
+      "question": "Quanto é 15% de 200?",
+      "options": [
+        "30",
+        "20",
+        "35",
+        "45"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Matemática",
+      "question": "Se 2x + 7 = 31, qual é x?",
+      "options": [
+        "12",
+        "11",
+        "13",
+        "14"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Matemática",
+      "question": "A soma dos ângulos internos de um hexágono convexo é:",
+      "options": [
+        "720°",
+        "540°",
+        "600°",
+        "900°"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Português",
+      "question": "Qual palavra está grafada corretamente?",
+      "options": [
+        "Exceção",
+        "Excessão",
+        "Eceção",
+        "Excesão"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Português",
+      "question": "Em “Embora chovesse, saímos”, a oração inicial expressa:",
+      "options": [
+        "Concessão",
+        "Causa",
+        "Finalidade",
+        "Condição"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Português",
+      "question": "Em “Precisam-se de voluntários”, conforme a norma-padrão, a correção é:",
+      "options": [
+        "Precisa-se de voluntários",
+        "Precisam-se voluntários",
+        "Precisam-se por voluntários",
+        "Precisa-se voluntários"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "História do Brasil",
+      "question": "Em que ano o Brasil declarou sua independência?",
+      "options": [
+        "1822",
+        "1808",
+        "1889",
+        "1831"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "História do Brasil",
+      "question": "A Lei Áurea, de 1888, determinou:",
+      "options": [
+        "A abolição legal da escravidão",
+        "O voto universal",
+        "A proclamação da República",
+        "O fim do Império"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "História do Brasil",
+      "question": "A Constituição brasileira promulgada após a ditadura militar data de:",
+      "options": [
+        "1988",
+        "1964",
+        "1979",
+        "1994"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "História Mundial",
+      "question": "A Revolução Francesa começou em:",
+      "options": [
+        "1789",
+        "1815",
+        "1776",
+        "1848"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "História Mundial",
+      "question": "A Guerra Fria se caracterizou principalmente pela rivalidade entre:",
+      "options": [
+        "Estados Unidos e União Soviética",
+        "França e Alemanha",
+        "Portugal e Espanha",
+        "China e Japão"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "História Mundial",
+      "question": "O Tratado de Versalhes foi assinado ao final de qual conflito?",
+      "options": [
+        "Primeira Guerra Mundial",
+        "Segunda Guerra Mundial",
+        "Guerra da Coreia",
+        "Guerra do Vietnã"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Geografia",
+      "question": "Qual é o maior oceano da Terra?",
+      "options": [
+        "Pacífico",
+        "Atlântico",
+        "Índico",
+        "Ártico"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Geografia",
+      "question": "Uma escala cartográfica 1:100.000 significa que 1 cm no mapa equivale a:",
+      "options": [
+        "1 km no terreno",
+        "100 km no terreno",
+        "100 m no terreno",
+        "10 km no terreno"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Geografia",
+      "question": "Por que cidades litorâneas tendem a ter menor amplitude térmica anual?",
+      "options": [
+        "Pela inércia térmica da água",
+        "Pela ausência de ventos",
+        "Pela falta de umidade",
+        "Pelo aumento da altitude"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Biologia",
+      "question": "Qual organela produz a maior parte do ATP na respiração celular aeróbica?",
+      "options": [
+        "Mitocôndria",
+        "Lisossomo",
+        "Ribossomo",
+        "Complexo golgiense"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Biologia",
+      "question": "Em humanos, os cromossomos de células somáticas normalmente ocorrem em:",
+      "options": [
+        "23 pares",
+        "23 unidades",
+        "46 pares",
+        "22 unidades"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Biologia",
+      "question": "A seleção natural modifica populações porque:",
+      "options": [
+        "Traços herdáveis afetam reprodução diferencial",
+        "Indivíduos mudam genes por necessidade",
+        "Todo traço novo é benéfico",
+        "Espécies evoluem com objetivo fixo"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Química",
+      "question": "O símbolo químico do sódio é:",
+      "options": [
+        "Na",
+        "S",
+        "So",
+        "Sn"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Química",
+      "question": "Uma solução com pH 3 é, em geral:",
+      "options": [
+        "Ácida",
+        "Neutra",
+        "Básica",
+        "Sem íons"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Química",
+      "question": "Na reação 2H₂ + O₂ → 2H₂O, 4 mol de H₂ consomem quantos mol de O₂?",
+      "options": [
+        "2 mol",
+        "1 mol",
+        "3 mol",
+        "4 mol"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Física",
+      "question": "Qual é a unidade de força no SI?",
+      "options": [
+        "Newton",
+        "Joule",
+        "Watt",
+        "Pascal"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Física",
+      "question": "Um objeto percorre 120 m em 10 s a velocidade constante. Qual é a velocidade?",
+      "options": [
+        "12 m/s",
+        "10 m/s",
+        "15 m/s",
+        "120 m/s"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Física",
+      "question": "Em um circuito resistivo, dobrar a tensão com resistência constante faz a corrente:",
+      "options": [
+        "Dobrar",
+        "Cair à metade",
+        "Quadruplicar",
+        "Permanecer igual"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Filosofia",
+      "question": "Qual filósofo é associado ao método de diálogo por perguntas?",
+      "options": [
+        "Sócrates",
+        "Descartes",
+        "Kant",
+        "Hume"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Filosofia",
+      "question": "Na ética, o utilitarismo avalia atos principalmente por:",
+      "options": [
+        "Consequências para o bem-estar",
+        "Origem familiar do agente",
+        "Autoridade do governante",
+        "Tradição sem consequências"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Filosofia",
+      "question": "Em epistemologia, uma crença verdadeira por acaso não basta para conhecimento devido à:",
+      "options": [
+        "Falta de justificação adequada",
+        "Ausência de linguagem técnica",
+        "Necessidade de unanimidade",
+        "Existência de uma autoridade"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Sociologia",
+      "question": "Socialização é o processo de:",
+      "options": [
+        "Aprender normas e práticas sociais",
+        "Perder vínculos sociais",
+        "Abolir instituições políticas",
+        "Criar leis penais"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Sociologia",
+      "question": "Mobilidade social intergeracional compara:",
+      "options": [
+        "Posições sociais de gerações distintas",
+        "Renda dentro de um só mês",
+        "Altura de irmãos",
+        "Mudança de endereço na mesma rua"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Sociologia",
+      "question": "O conceito de anomia em Durkheim está associado a:",
+      "options": [
+        "Enfraquecimento de normas sociais",
+        "Controle total de toda ação",
+        "Harmonia sem conflitos",
+        "Herança genética da cultura"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Literatura",
+      "question": "Quem escreveu “Dom Casmurro”?",
+      "options": [
+        "Machado de Assis",
+        "José de Alencar",
+        "Clarice Lispector",
+        "Graciliano Ramos"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Literatura",
+      "question": "Uma marca frequente do Realismo literário é:",
+      "options": [
+        "Análise crítica das relações sociais",
+        "Idealização romântica constante",
+        "Ausência de conflitos humanos",
+        "Uso exclusivo de versos"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Literatura",
+      "question": "Em “Memórias Póstumas de Brás Cubas”, o narrador se apresenta como:",
+      "options": [
+        "Defunto autor",
+        "Observador onisciente externo",
+        "Criança sem memória",
+        "Narrador documental anônimo"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Inglês",
+      "question": "Qual é o passado simples de “go”?",
+      "options": [
+        "Went",
+        "Goed",
+        "Going",
+        "Gone"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Inglês",
+      "question": "Complete: “If I ___ more time, I would study.”",
+      "options": [
+        "had",
+        "have",
+        "will have",
+        "having"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Inglês",
+      "question": "Em “She has lived here since 2018”, “since” indica:",
+      "options": [
+        "Ponto inicial no tempo",
+        "Duração aproximada",
+        "Contraste obrigatório",
+        "Probabilidade futura"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Economia",
+      "question": "Inflação é o aumento persistente do:",
+      "options": [
+        "Nível geral de preços",
+        "Preço de um único produto",
+        "Número de lojas",
+        "Volume de exportação"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Economia",
+      "question": "Se a demanda cresce e a oferta permanece igual, o preço de equilíbrio tende a:",
+      "options": [
+        "Subir",
+        "Cair",
+        "Zerar",
+        "Permanecer necessariamente igual"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Economia",
+      "question": "Custo de oportunidade significa:",
+      "options": [
+        "Valor da melhor alternativa renunciada",
+        "Valor de todo gasto passado",
+        "Apenas o preço monetário",
+        "Custo sem comparação de escolhas"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Direito Constitucional",
+      "question": "O texto constitucional brasileiro de 1988 define o Brasil como:",
+      "options": [
+        "Estado democrático de direito",
+        "Monarquia absolutista",
+        "Confederação sem Constituição",
+        "Estado colonial"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Direito Constitucional",
+      "question": "O controle de constitucionalidade verifica a compatibilidade de normas com:",
+      "options": [
+        "A Constituição",
+        "A opinião de qualquer autoridade",
+        "Regras de uma empresa",
+        "Tradições sem força normativa"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Direito Constitucional",
+      "question": "Uma emenda constitucional federal, em regra, exige aprovação em cada Casa do Congresso por:",
+      "options": [
+        "Três quintos em dois turnos",
+        "Maioria simples em um turno",
+        "Unanimidade em um turno",
+        "Metade exata em turno único"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Psicologia",
+      "question": "Memória de trabalho é importante para:",
+      "options": [
+        "Manter e manipular informação brevemente",
+        "Armazenar todos os eventos para sempre",
+        "Substituir toda atenção",
+        "Impedir aprendizagem"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Psicologia",
+      "question": "Viés de confirmação é a tendência de:",
+      "options": [
+        "Favorecer evidências alinhadas a crenças prévias",
+        "Lembrar apenas números pares",
+        "Decidir sempre por sorteio",
+        "Ignorar toda experiência passada"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Psicologia",
+      "question": "O reforço negativo na aprendizagem operante ocorre quando:",
+      "options": [
+        "Retirar um estímulo aversivo aumenta um comportamento",
+        "Punir reduz qualquer comportamento",
+        "Recompensa sempre reduz a ação",
+        "Um reflexo é aprendido geneticamente"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Artes",
+      "question": "Pintura, escultura e arquitetura são exemplos de:",
+      "options": [
+        "Artes visuais",
+        "Artes marciais",
+        "Esportes de precisão",
+        "Ciências formais"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Artes",
+      "question": "Perspectiva linear em desenho serve para sugerir:",
+      "options": [
+        "Profundidade espacial",
+        "Apenas intensidade sonora",
+        "Peso químico",
+        "Velocidade do movimento"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Artes",
+      "question": "O claro-escuro (chiaroscuro) enfatiza:",
+      "options": [
+        "Contrastes de luz e sombra",
+        "Ritmo das palavras",
+        "Simetria do som",
+        "Repetição cromática uniforme"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Raciocínio Lógico",
+      "question": "Se todo mamífero é vertebrado e baleia é mamífero, então:",
+      "options": [
+        "Baleia é vertebrado",
+        "Todo vertebrado é baleia",
+        "Baleia é peixe",
+        "Nenhum mamífero é vertebrado"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Raciocínio Lógico",
+      "question": "A negação de “Todos os alunos chegaram” é:",
+      "options": [
+        "Algum aluno não chegou",
+        "Nenhum aluno chegou",
+        "Todos faltaram",
+        "Exatamente um chegou"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Raciocínio Lógico",
+      "question": "Se P implica Q e Q é falso, pela contraposição podemos concluir:",
+      "options": [
+        "P é falso",
+        "P é verdadeiro",
+        "Q é verdadeiro",
+        "P e Q são verdadeiros"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Estatística",
+      "question": "Qual é a mediana de 1, 3, 5, 7, 9?",
+      "options": [
+        "5",
+        "3",
+        "7",
+        "9"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Estatística",
+      "question": "Um valor extremo tende a afetar mais qual medida?",
+      "options": [
+        "Média aritmética",
+        "Mediana",
+        "Moda",
+        "Quartil inferior"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Estatística",
+      "question": "Uma correlação forte entre A e B, sozinha, demonstra:",
+      "options": [
+        "Associação, não causalidade",
+        "Causalidade obrigatória",
+        "Ausência de viés",
+        "Relação mecânica comprovada"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Probabilidade",
+      "question": "Em um dado honesto, a chance de sair 6 é:",
+      "options": [
+        "1/6",
+        "1/3",
+        "1/2",
+        "1/12"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Probabilidade",
+      "question": "Duas moedas honestas são lançadas. Probabilidade de ambas serem cara:",
+      "options": [
+        "1/4",
+        "1/2",
+        "1/3",
+        "3/4"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Probabilidade",
+      "question": "Se A e B são independentes, P(A)=0,4 e P(B)=0,5, então P(A∩B) é:",
+      "options": [
+        "0,20",
+        "0,45",
+        "0,90",
+        "0,10"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Educação Financeira",
+      "question": "Um orçamento serve principalmente para:",
+      "options": [
+        "Planejar receitas e despesas",
+        "Impedir toda compra",
+        "Garantir lucro financeiro",
+        "Substituir comprovantes"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Educação Financeira",
+      "question": "R$ 1.000 rendem 10% ao ano a juros simples por dois anos. Montante:",
+      "options": [
+        "R$ 1.200",
+        "R$ 1.100",
+        "R$ 1.210",
+        "R$ 1.020"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Educação Financeira",
+      "question": "Com juros compostos de 10% por período, R$ 1.000 tornam-se após dois períodos:",
+      "options": [
+        "R$ 1.210",
+        "R$ 1.200",
+        "R$ 1.100",
+        "R$ 1.020"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Informática",
+      "question": "O sistema operacional gerencia principalmente:",
+      "options": [
+        "Recursos e processos do computador",
+        "Somente páginas da internet",
+        "A cor do monitor",
+        "A linguagem de um documento"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Informática",
+      "question": "Em banco de dados relacional, uma chave primária deve identificar:",
+      "options": [
+        "Cada registro de forma única",
+        "Somente a primeira coluna",
+        "O nome do arquivo",
+        "Todas as linhas juntas"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Informática",
+      "question": "Uma operação O(log n) cresce, em termos assintóticos, de forma:",
+      "options": [
+        "Logarítmica",
+        "Quadrática",
+        "Exponencial",
+        "Fatorial"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Segurança Digital",
+      "question": "Autenticação multifator combina:",
+      "options": [
+        "Fatores de categorias distintas",
+        "Duas senhas iguais",
+        "Dois nomes de usuário",
+        "Dois e-mails alternativos"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Segurança Digital",
+      "question": "Phishing tenta principalmente:",
+      "options": [
+        "Enganar para obter dados ou ações",
+        "Aumentar largura de banda",
+        "Verificar o antivírus",
+        "Compactar arquivos"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Segurança Digital",
+      "question": "O princípio do menor privilégio recomenda:",
+      "options": [
+        "Conceder somente acessos necessários",
+        "Dar acesso total por padrão",
+        "Compartilhar senhas na equipe",
+        "Desligar o registro de eventos"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Astronomia",
+      "question": "Qual planeta é conhecido como planeta vermelho?",
+      "options": [
+        "Marte",
+        "Vênus",
+        "Júpiter",
+        "Saturno"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Astronomia",
+      "question": "Um ano-luz mede:",
+      "options": [
+        "Distância",
+        "Tempo",
+        "Temperatura",
+        "Massa"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Astronomia",
+      "question": "A sequência principal das estrelas representa principalmente a fase de:",
+      "options": [
+        "Fusão de hidrogênio no núcleo",
+        "Formação dos planetas",
+        "Resfriamento de anãs brancas",
+        "Colapso de buracos negros"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Ecologia",
+      "question": "Produtores de ecossistemas realizam geralmente:",
+      "options": [
+        "Fotossíntese ou quimiossíntese",
+        "Predação obrigatória",
+        "Decomposição exclusiva",
+        "Respiração sem energia"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Ecologia",
+      "question": "Uma cadeia alimentar descreve principalmente:",
+      "options": [
+        "Transferência de matéria e energia",
+        "Reprodução de uma só espécie",
+        "Formação de montanhas",
+        "Movimento dos continentes"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Ecologia",
+      "question": "Biomagnificação significa que certas substâncias:",
+      "options": [
+        "Aumentam de concentração em níveis tróficos altos",
+        "Desaparecem em predadores",
+        "Viraram nutrientes benéficos",
+        "Reduzem o número de átomos"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Cidadania",
+      "question": "Participação cidadã inclui:",
+      "options": [
+        "Acompanhar decisões públicas e cobrar transparência",
+        "Apenas votar uma vez",
+        "Ignorar serviços locais",
+        "Substituir instituições por boatos"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Cidadania",
+      "question": "Uma audiência pública busca, em geral:",
+      "options": [
+        "Receber contribuições da sociedade",
+        "Substituir julgamentos criminais",
+        "Aprovar automaticamente leis",
+        "Eliminar todo debate"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Cidadania",
+      "question": "Transparência pública contribui para:",
+      "options": [
+        "Fiscalização e prestação de contas",
+        "Sigilo irrestrito",
+        "Ausência de dados",
+        "Proibição de questionamentos"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Método Científico",
+      "question": "Uma hipótese científica deve ser, em princípio:",
+      "options": [
+        "Testável por evidências",
+        "Imune a qualquer teste",
+        "Sempre verdadeira",
+        "Uma opinião não examinável"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Método Científico",
+      "question": "Um grupo controle permite:",
+      "options": [
+        "Comparar resultados com ausência de intervenção",
+        "Eliminar todo erro experimental",
+        "Dispensar coleta de dados",
+        "Comprovar qualquer hipótese"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Método Científico",
+      "question": "Em ensaio randomizado, a distribuição aleatória ajuda a:",
+      "options": [
+        "Reduzir vieses de seleção",
+        "Garantir resultados positivos",
+        "Eliminar erros de medida",
+        "Impedir perdas de seguimento"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Geopolítica",
+      "question": "A ONU foi criada em:",
+      "options": [
+        "1945",
+        "1919",
+        "1989",
+        "2001"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Geopolítica",
+      "question": "Soberania estatal refere-se, em geral, à:",
+      "options": [
+        "Autoridade política sobre seu território",
+        "Supressão de fronteiras em todos os casos",
+        "Proibição de relações externas",
+        "Ausência de instituições públicas"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Geopolítica",
+      "question": "A diferença básica entre tratado e costume internacional é que o primeiro:",
+      "options": [
+        "É formalizado por acordo entre sujeitos de direito internacional",
+        "É sempre oral e informal",
+        "Vale somente para municípios",
+        "Dispensa manifestação de consentimento"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Engenharia",
+      "question": "Um desenho técnico usa escala para:",
+      "options": [
+        "Representar dimensões proporcionalmente",
+        "Indicar somente cores",
+        "Substituir medições",
+        "Calcular energia química"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Engenharia",
+      "question": "Em estrutura, carga distribuída significa força aplicada:",
+      "options": [
+        "Ao longo de uma extensão",
+        "Apenas em um ponto matemático",
+        "Somente por atrito",
+        "Exclusivamente em rotação"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Engenharia",
+      "question": "O fator de segurança compara, em geral:",
+      "options": [
+        "Resistência disponível e solicitação de projeto",
+        "Altura e largura da folha",
+        "Temperatura e pressão atmosférica",
+        "Custo e impostos"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Saúde Pública",
+      "question": "Vacinação coletiva ajuda a reduzir:",
+      "options": [
+        "Circulação de agentes infecciosos",
+        "Toda causa de doença",
+        "Necessidade de água potável",
+        "Diversidade genética humana"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Saúde Pública",
+      "question": "Incidência epidemiológica refere-se a:",
+      "options": [
+        "Casos novos em determinado período",
+        "Todos os casos já existentes",
+        "Apenas óbitos totais",
+        "A razão entre hospitais"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Saúde Pública",
+      "question": "Uma taxa por 100 mil habitantes é usada principalmente para:",
+      "options": [
+        "Comparar populações de tamanhos distintos",
+        "Esconder denominadores",
+        "Substituir qualquer diagnóstico",
+        "Eliminar variação temporal"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Argumentação",
+      "question": "Uma conclusão bem sustentada depende de:",
+      "options": [
+        "Premissas e evidências pertinentes",
+        "Volume de voz",
+        "Popularidade do autor",
+        "Tamanho do título"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Argumentação",
+      "question": "Ataque ad hominem procura:",
+      "options": [
+        "Desqualificar a pessoa em vez de responder ao argumento",
+        "Testar uma hipótese",
+        "Examinar evidências primárias",
+        "Repetir um experimento"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Argumentação",
+      "question": "Petição de princípio ocorre quando:",
+      "options": [
+        "A conclusão é presumida nas premissas",
+        "Dados são coletados em dois lugares",
+        "A hipótese pode ser refutada",
+        "O argumento apresenta fontes independentes"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Ciência de Dados",
+      "question": "Em uma tabela, cada linha costuma representar:",
+      "options": [
+        "Uma observação",
+        "Uma linguagem de programação",
+        "Uma fórmula geral",
+        "Um gráfico inteiro"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Ciência de Dados",
+      "question": "Separar dados de treino e teste ajuda a avaliar:",
+      "options": [
+        "Generalização para dados novos",
+        "Apenas velocidade de digitação",
+        "Tamanho do monitor",
+        "Ordem alfabética das variáveis"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Ciência de Dados",
+      "question": "Vazamento de dados em aprendizado de máquina acontece quando:",
+      "options": [
+        "Informação do conjunto de teste influencia o treino",
+        "O modelo usa muitas variáveis",
+        "Os dados são numéricos",
+        "O algoritmo recebe poucos exemplos"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "easy",
+      "subject": "Música",
+      "question": "Em música, andamento se relaciona à:",
+      "options": [
+        "Velocidade da pulsação",
+        "Intensidade do som apenas",
+        "Altura física do instrumento",
+        "Duração da apresentação inteira"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "medium",
+      "subject": "Música",
+      "question": "Um intervalo de oitava corresponde à relação de frequências aproximada de:",
+      "options": [
+        "2:1",
+        "3:2",
+        "4:3",
+        "5:4"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    },
+    {
+      "tier": "hard",
+      "subject": "Música",
+      "question": "Uma escala maior diatônica possui quantas notas distintas antes de repetir a tônica?",
+      "options": [
+        "7",
+        "5",
+        "8",
+        "12"
+      ],
+      "correct": 0,
+      "explanation": "Resposta verificada na curadoria local."
+    }
+  ]
+}

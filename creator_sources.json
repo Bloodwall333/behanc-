@@ -1,0 +1,18 @@
+{
+  "posts": [],
+  "youtube_channels": [
+    {
+      "name": "BBC News",
+      "channel_id": "UC16niRr50-MSBwiO3YDb3RA",
+      "kind": "news",
+      "enabled": true
+    },
+    {
+      "name": "DW News",
+      "channel_id": "UCknLrEdhRCp1aegoMqRaCZg",
+      "kind": "news",
+      "enabled": true
+    }
+  ],
+  "_instructions": "Add operator-approved public TikTok/Instagram/YouTube/Vimeo/Dailymotion/Reddit post URLs to posts. Add UC channel IDs to youtube_channels. No credentials required; private/login-only content cannot be downloaded. Use the exact kind edits or news. Strict filters require informative titles."
+}

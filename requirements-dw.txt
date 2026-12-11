@@ -1,0 +1,5 @@
+# Optional isolated downloader; versions recorded from the exported environment.
+yt-dlp==2026.8.19
+yt-dlp-ejs==0.8.0
+httpx==0.28.1
+mutagen==1.48.1

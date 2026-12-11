@@ -1,0 +1,9 @@
+{
+  "name": "media-guard-mega-support",
+  "private": true,
+  "version": "4.6.1",
+  "description": "Optional public MEGA share adapter for screen playback",
+  "dependencies": {
+    "megajs": "^1.0.0"
+  }
+}

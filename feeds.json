@@ -1,0 +1,77 @@
+[
+  {
+    "name": "G1 World",
+    "url": "https://g1.globo.com/rss/g1/mundo/",
+    "language": "pt"
+  },
+  {
+    "name": "G1 Politics",
+    "url": "https://g1.globo.com/rss/g1/politica/",
+    "language": "pt"
+  },
+  {
+    "name": "G1 Economy",
+    "url": "https://g1.globo.com/rss/g1/economia/",
+    "language": "pt"
+  },
+  {
+    "name": "BBC World",
+    "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "language": "en"
+  },
+  {
+    "name": "Al Jazeera",
+    "url": "https://www.aljazeera.com/xml/rss/all.xml",
+    "language": "en"
+  },
+  {
+    "name": "BBC Technology",
+    "url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    "language": "en"
+  },
+  {
+    "name": "BBC Science",
+    "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+    "language": "en"
+  },
+  {
+    "name": "BBC Entertainment",
+    "url": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
+    "language": "en"
+  },
+  {
+    "name": "BleepingComputer",
+    "url": "https://www.bleepingcomputer.com/feed/",
+    "language": "en"
+  },
+  {
+    "name": "The Guardian World",
+    "url": "https://www.theguardian.com/world/rss",
+    "language": "en"
+  },
+  {
+    "name": "DW World",
+    "url": "https://rss.dw.com/rdf/rss-en-all",
+    "language": "en"
+  },
+  {
+    "name": "France 24 World",
+    "url": "https://www.france24.com/en/rss",
+    "language": "en"
+  },
+  {
+    "name": "TechCrunch",
+    "url": "https://techcrunch.com/feed/",
+    "language": "en"
+  },
+  {
+    "name": "NASA News",
+    "url": "https://www.nasa.gov/feed/",
+    "language": "en"
+  },
+  {
+    "name": "The Guardian Technology",
+    "url": "https://www.theguardian.com/uk/technology/rss",
+    "language": "en"
+  }
+]

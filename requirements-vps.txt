@@ -1,0 +1,6 @@
+# Runtime for Python 3.11+ Linux. Native FFmpeg/FFprobe are installed separately.
+-r requirements.txt
+-r requirements-voice.txt
+-r requirements-behanc-tts.txt
+python-chess>=1.999,<2
+sympy>=1.12,<2

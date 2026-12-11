@@ -1,0 +1,7 @@
+# Ambiente isolado do TTS, separado das dependências de chamadas do bot.
+# Para restaurar depois de exportar a source (ajuste DATA_DIR, se personalizado):
+# .venv/bin/python -m venv data/tts/runtime
+# data/tts/runtime/bin/python -m pip install -r requirements-behanc-tts.txt
+edge-tts==7.3.1
+gTTS==2.5.4
+langdetect==1.0.9

@@ -1,0 +1,39 @@
+{
+  "DisplayItalic.ttf": {
+    "upstream": "https://github.com/google/fonts/tree/main/ofl/tinos",
+    "file": "Tinos-Italic.ttf",
+    "license": "SIL OFL 1.1",
+    "modified": false
+  },
+  "Unicode.ttf": {
+    "upstream": "https://github.com/google/fonts/tree/main/ofl/notosans",
+    "license": "SIL OFL 1.1",
+    "modified": "Static weight 400/width 100; renamed Ville Actv Unicode"
+  },
+  "Emoji.ttf": {
+    "upstream": "https://github.com/google/fonts/tree/main/ofl/notoemoji",
+    "license": "SIL OFL 1.1",
+    "modified": "Static weight 400; renamed Ville Actv Emoji"
+  },
+  "CJK.ttf": {
+    "upstream": "https://github.com/google/fonts/tree/main/ofl/notosanssc",
+    "license": "SIL OFL 1.1",
+    "modified": "Static weight 400; renamed Ville Actv CJK"
+  },
+  "Arabic.ttf": {
+    "upstream": "https://github.com/google/fonts/tree/main/ofl/notosansarabic",
+    "license": "SIL OFL 1.1",
+    "modified": "Static weight 400/width 100; renamed Ville Actv Arabic"
+  },
+  "Display.ttf": {
+    "upstream": "https://github.com/google/fonts/tree/main/ofl/tinos",
+    "file": "Tinos-Regular.ttf",
+    "license": "SIL OFL 1.1",
+    "modified": false
+  },
+  "Bold.ttf": {
+    "upstream": "https://github.com/google/fonts/tree/main/ofl/notosans",
+    "license": "SIL OFL 1.1",
+    "modified": "Static weight 700 width 100; renamed Ville Ranking Bold"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "project": "sherlock-project/sherlock",
+  "source": "https://raw.githubusercontent.com/sherlock-project/sherlock/master/sherlock_project/resources/data.json",
+  "retrieved_date": "2026-10-16",
+  "catalogue_sites": 481,
+  "last_file_commit": "4e2a4f6b66433849abe46cae76ed557c6c8313c8",
+  "sha256": "3fdfc6694c5cd99798881215554b09e617c6d5284a6219fae309882566a9fb30",
+  "licence_file": "SHERLOCK_LICENSE.txt",
+  "adapter": "Independent MediaGuard async adapter; no Sherlock executable vendored."
+}

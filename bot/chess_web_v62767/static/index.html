@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="color-scheme" content="dark"><title>chess · private room</title><script src="https://telegram.org/js/telegram-web-app.js?64"></script><style>
+:root{--bg:#08090b;--panel:#141519;--line:#28292e;--muted:#8a8e98;--white:#f5f5f4;--accent:#b3bfcd;--light:#777b82;--dark:#292b31;--safe:#7f9b8b}*{box-sizing:border-box}html,body{padding:0;margin:0;background:var(--bg);color:var(--white);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,"Segoe UI",sans-serif;min-height:100%}body{background:radial-gradient(ellipse at 50% -20%,#282b32 0%,#08090b 49%);-webkit-tap-highlight-color:transparent}button{font:inherit;cursor:pointer}button:disabled{cursor:default;opacity:.35}.page{max-width:680px;margin:0 auto;padding:12px 15px 55px}.header{display:flex;align-items:center;justify-content:space-between;padding:9px 1px 20px}.brand{display:flex;align-items:center;gap:13px}.monogram{width:42px;height:42px;border:1px solid #6a6c74;border-radius:14px;background:linear-gradient(145deg,#565c64,#101215 48%);display:grid;place-items:center;font-weight:850;letter-spacing:-4px;padding-right:4px;font-size:21px;text-shadow:0 0 10px #b7c9dd}.brandtxt{font-weight:750;font-size:15px;letter-spacing:1.5px}.sub{display:block;font-weight:500;color:var(--muted);font-size:10px;letter-spacing:2px;margin-top:3px}.chip{color:#a8afbc;font-size:10px;border:1px solid #30343a;background:#16181d;border-radius:99px;padding:7px 9px}.hero{overflow:hidden;border:1px solid #292b32;border-radius:23px;position:relative;background:#111}.hero:before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,5,5,.86),transparent 68%);z-index:1}.hero img{width:100%;height:174px;object-fit:cover;object-position:center 44%;display:block;filter:grayscale(1) brightness(.82)}.hero .copy{position:absolute;bottom:15px;left:17px;z-index:2}.eyebrow{font-size:10px;letter-spacing:3px;color:#b6b8bd;text-transform:uppercase}.hero h1{font-weight:730;font-size:29px;margin:6px 0 0;letter-spacing:-.8px}.quote{margin-top:14px;border-left:3px solid #8f9fac;color:#adb1ba;border-radius:6px;background:#1a1c21;padding:13px 15px;font-size:13px;line-height:1.55}.panel{margin-top:16px;background:#111215;border:1px solid #292b32;border-radius:21px;overflow:hidden}.panelhead{padding:17px 17px 12px;display:flex;justify-content:space-between;align-items:center}.sectionname{font-size:10px;letter-spacing:2.4px;color:#9ea4af;font-weight:700}.state{font-size:12px;color:#d4d8dd}.badge{display:inline-block;margin-left:7px;width:7px;height:7px;background:#87a69a;border-radius:50%;box-shadow:0 0 9px #7c9f90}.boardwrap{padding:0 8px 10px}.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;border-radius:7px;overflow:hidden;border:1px solid #33363e}.sq{position:relative;display:grid;place-items:center;min-width:0;padding:0;border:0;border-radius:0;aspect-ratio:1;color:inherit}.sq.light{background:#85878b}.sq.dark{background:#393b41}.sq.selected{background:#abb3bb}.sq.target:after{content:'';width:24%;height:24%;border-radius:50%;background:#b8e6baaa;position:absolute}.sq.capture:after{content:'';position:absolute;inset:5px;border:4px solid #b8e6baaa;border-radius:50%}.sq.last{box-shadow:inset 0 0 0 4px #b9c8d164}.sq .piece{position:relative;z-index:1;font-family:"DejaVu Sans","Noto Sans Symbols 2","Segoe UI Symbol",serif;font-size:clamp(24px,9vw,59px);font-weight:normal;line-height:1.1;pointer-events:none}.sq .piece{font-weight:400!important;font-style:normal!important;text-shadow:none!important;filter:none!important;-webkit-text-stroke:.8px #777!important;paint-order:stroke fill;transform:none!important;opacity:1!important}.piece.white{color:#fff!important}.piece.black{color:#000!important}.coord{position:absolute;z-index:2;bottom:2px;right:3px;color:#eee9;font-size:clamp(8px,2.1vw,12px);font-weight:650;pointer-events:none}.under{display:flex;justify-content:space-between;gap:6px;padding:11px 15px 16px}.players{display:flex;align-items:center;gap:7px;font-size:12px;color:#bbb}.turnpill{font-size:10px;color:#ced3d6;background:#292c31;padding:5px 9px;border-radius:99px}.controls{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;padding:0 14px 16px}.btn{min-height:43px;border-radius:13px;border:1px solid #353942;background:#262930;color:#e3e5e6;font-size:12px;font-weight:650}.btn.primary{background:linear-gradient(130deg,#8a9ba9,#c8d2da);color:#11151c;border-color:#aab9c5}.btn.warn{color:#dedede;background:#2b2629;border-color:#463238}.btn.full{grid-column:1/-1}.log{margin-top:14px;border:1px solid #26282e;border-radius:18px;padding:17px}.logtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.moves{font-family:ui-monospace,monospace;font-size:12px;color:#cdd0d4;line-height:1.8;display:grid;grid-template-columns:repeat(2,1fr);gap:0 8px;max-height:145px;overflow:auto}.moves span{padding:2px 0}.empty{color:#787d86;font-size:12px}.foot{text-align:center;margin-top:15px;color:#61656f;font-size:10px;letter-spacing:1px}.overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(15px);display:grid;place-items:center;z-index:20;padding:22px}.modal{max-width:430px;width:100%;border-radius:23px;background:#191b20;border:1px solid #4b4e56;padding:25px 22px}.modal h2{font-weight:750;margin:8px 0 7px;font-size:23px}.modal p{color:#aab0bb;line-height:1.6;font-size:13px}.modal .btn{width:100%;margin-top:10px;min-height:52px;font-size:14px}.modeico{font-size:25px}.hidden{display:none!important}.error{color:#ed9e9e}.loading{animation:pulse 1.2s infinite alternate}@keyframes pulse{from{opacity:.5}to{opacity:1}}@media(min-width:650px){.page{padding-top:22px}.hero img{height:205px}.boardwrap{padding:0 20px 12px}.sq .piece{font-size:56px}}
+.brandtxt,.sub,.chip,.eyebrow,.sectionname,.turnpill,.foot{ text-transform:none } .panel,.log,.modal{box-shadow:0 16px 48px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.025)} .monogram{font-family:Georgia,serif;font-size:24px} .foot{letter-spacing:1.2px}.btn{background:linear-gradient(135deg,#2464b8,#1855a5)!important;color:#f5faff!important;border-color:#4f83cc!important;box-shadow:inset 0 1px 0 #ffffff2e,0 3px 12px #11437b55}.btn.primary{background:linear-gradient(135deg,#2269bf,#174b9c)!important;color:#fff!important;border-color:#5591d7!important}.btn.success{background:linear-gradient(135deg,#15875f,#126d4f)!important;color:#fff!important;border-color:#40af87!important}.btn.warn,.btn.danger{background:linear-gradient(135deg,#b93647,#912435)!important;color:#fff!important;border-color:#db6977!important}.btn:disabled{opacity:.55;cursor:not-allowed}.sq{box-shadow:none}
+/* MG80 · Glass chess UI only. Board engine, data contracts and banner remain unchanged. */
+:root {
+  --mg80-rim: rgba(255,255,255,.24);
+  --mg80-rim-soft: rgba(255,255,255,.13);
+  --mg80-milk: rgba(241,244,247,.84);
+  --mg80-muted: rgba(232,235,240,.79);
+  --mg80-board-light: rgba(224,225,230,.52);
+  --mg80-board-dark: rgba(46,48,55,.70);
+}
+html,body {min-height:100%;background:#09090b!important;}
+body {isolation:isolate; background:transparent!important;color:#f6f6f7;overflow-x:hidden;}
+body::before {
+  content:"";position:fixed;inset:-5vh -5vw;z-index:-2;pointer-events:none;
+  background-image:linear-gradient(180deg,rgba(7,8,10,.44),rgba(9,10,13,.57) 45%,rgba(6,7,9,.78)),url("data:image/jpeg;base64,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KvF8DGMYxjGMYxYsWLF4vg4xjGMYxixYsWLGL4WMYxjGMWLFixYsXw8YxjGMWLFixYsWLPGxjFixYsWLFixZ4ucYxYsWLFixYs4zszifOxVixYsWLFizjOrERET62LFixYsWLFjGcZ0pxEROJ86qrFixYsWMZxnRicRETifSqqrFixYsYxnTiJ+J9LxVVYsWMYxnGdGJxERPtV5sWMYxjGdSJ1cYxjGMZ1YidPGMYxjOpE6+MYxnGdSJxOrjGcVenEROtnFirF6URE6+KvFi9GIiJ17xVVfvERETs1VXnPrERE7FVeLzn1iIiJ17zV+8RERE7+fOIiIidzOMZ84iIiJ3MYxnziIiInbxjGM+cRERETs4xjGM+kRERE7OMYxjPnERERE7GMYxjGfSIiIiJ1sYxjGMZ9IiIiIidTGMYxjGM+sRERETp4xjGMYxjPrERERET75xjGMYxjGMZ9oiIiInzzjOMYxjGMYxjGM+8RERE+eMYxjGMYxjGc4z7xERET4YxjGMYxjGMZ1oiIiIifrGMYxjGMYzsRERERE/eMYxjGcZ2YiIiIiIn5xjGM4zuRERERERE4kYxngRERERERERPEiIiIiIiIieHERERERERPEiIiIiIiIieJERERERERPEiIiIiIiJ4sRERERERE8SIiIiIiIidu/GIiIiIiInbq/GIiInCIiInaqr8IiInJERETtVV+ERET8CIiduqvF/URET8CIiJ2qqqv7iIn4ERETt1VX9xE/IREROzeKqr+4iJ+BERE6f/9oADAMBAAIAAwAAABChKhQH1WFIqBVPdYKYJddeOuqgDxRVVUG94Yh3PcsLvNdcOv8A8AoQRJVFHbC2wx/rzvzyXT778Aooppp9DnXzO4gNfH7L3qriwEgpvHnpBBdTzWwgNfDnHTbfMhdHXXfDBdFP77WwgFjDnD/TLTjbLLrHDVbFPrzG4wtHffzA+++aG2G73XHTPP3jOkYoMcUgZx//AGrtjj42x6x2x73kGBMBOBYGPf0zjjsn+x10463w1z8cXWm2SMAV/wCra4r9cf8APj73/wD+56bkn5GMMGwxmsll4w0x818665EaZs8/ZbSFh8oniwww8211022GHQRT1wlmVFMzpgwww/w9z4/04APMbTVvzmSD5pjj34zz/Qxy+iq/2z5jUPj0CehjmsghDO30oQIaUDbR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");
+  background-repeat:no-repeat;background-size:cover;background-position:50% 38%;
+  filter:saturate(.75) blur(7px);transform:scale(1.035);
+}
+body::after {
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 18% 20%,rgba(227,219,218,.075),transparent 48%),
+             radial-gradient(ellipse at 80% 72%,rgba(220,223,226,.06),transparent 45%),
+             linear-gradient(180deg,rgba(0,0,0,.13),rgba(0,0,0,.18));
+}
+.page {position:relative;isolation:isolate;max-width:680px;padding:12px 13px calc(44px + env(safe-area-inset-bottom));}
+.header {padding:10px 4px 17px;}
+.monogram,.chip {
+  background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(24,26,31,.6));
+  border:1px solid rgba(255,255,255,.21);box-shadow:inset 0 1px 1px rgba(255,255,255,.13);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+}
+.brandtxt {font-weight:720;letter-spacing:.025em}.sub{color:var(--mg80-muted)}
+/* Existing banner image and title are intentionally retained. */
+.hero {
+  border-radius:27px;border:1px solid rgba(255,255,255,.29);
+  box-shadow:0 12px 38px rgba(0,0,0,.38), inset 0 1px 1px rgba(255,255,255,.18);
+}
+.hero img {filter:grayscale(1) brightness(.82);}
+.hero .copy {bottom:17px;left:19px}
+.hero h1 {font-size:clamp(29px,6vw,38px);letter-spacing:-.037em}
+.hero::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;z-index:2;pointer-events:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.36),inset 1px 0 0 rgba(255,255,255,.1);
+}
+/* Deep frosted glass with reflective border and real backdrop sampling. */
+.quote,.panel,.log,.modal {
+  border:1px solid var(--mg80-rim-soft)!important;
+  background:linear-gradient(135deg,rgba(67,66,70,.30),rgba(22,23,27,.48) 48%,rgba(83,84,90,.23))!important;
+  backdrop-filter:blur(16px) saturate(.8);-webkit-backdrop-filter:blur(16px) saturate(.8);
+  box-shadow:0 19px 47px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.21)!important;
+}
+.quote {margin-top:14px; padding:16px 16px 16px 21px;border-radius:15px!important;
+        border-left:3px solid rgba(244,245,249,.56)!important;
+        color:#e5e6e8;font-size:clamp(13px,2.8vw,15px);line-height:1.55;}
+.panel {margin-top:17px;border-radius:27px!important;overflow:hidden;padding-top:3px;}
+.panelhead {padding:19px 17px 16px;}
+.sectionname {font-size:11px;letter-spacing:.25em;color:#d4d4d9; font-weight:600;}
+.state{font-weight:620;font-size:12px;color:var(--mg80-milk)}
+.boardwrap {padding:0 12px 14px;}
+.board {
+  position:relative;border:1px solid rgba(255,255,255,.18);border-radius:12px;
+  background:rgba(22,24,28,.25);
+  box-shadow:0 11px 29px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.07);
+}
+/* Translucency never comes at the expense of readable chess pieces. */
+.sq.light {background:var(--mg80-board-light)!important;}
+.sq.dark {background:var(--mg80-board-dark)!important;}
+.sq.selected {background:rgba(199,210,222,.72)!important;
+              box-shadow:inset 0 0 0 2px rgba(255,255,255,.60)!important;}
+.sq.last {box-shadow:inset 0 0 0 3px rgba(216,223,233,.37)!important;}
+.sq.target:after {background:rgba(183,216,179,.76)!important;
+                  box-shadow:0 0 14px rgba(174,205,180,.2);}
+.sq.capture:after {border:3px solid rgba(190,219,191,.7)!important;}
+.sq .piece {font-size:clamp(23px,8.4vw,55px);text-rendering:geometricPrecision;}
+.piece.white {color:#fff;text-shadow:0 2px 1px #08090a,1px 0 #111,-1px 0 #111,0 0 2px #060708;
+              filter:drop-shadow(0 2px 2px #000);}
+.piece.black {color:#101115;text-shadow:1px 0 #f3f3f3,-1px 0 #efefef,0 1px #efefef,0 -1px #efefef;
+              filter:drop-shadow(0 2px 2px rgba(0,0,0,.55));}
+.coord {color:rgba(250,250,250,.86);text-shadow:0 1px 2px rgba(0,0,0,.5);}
+.under {align-items:center;padding:12px 16px 17px;gap:10px;}
+.players {color:#e7e7eb;font-size:clamp(11px,2.65vw,13px);font-weight:620;line-height:1.4;overflow-wrap:anywhere;}
+.turnpill {color:#f0f0f2;background:rgba(188,190,195,.17);border:1px solid rgba(255,255,255,.16);
+           border-radius:999px;padding:7px 11px;flex-shrink:0;
+           backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
+.controls {gap:11px;padding:0 14px 18px;}
+/* Muted, non-transparent silver-gray buttons; intentional override of MG79 color classes. */
+html body .btn,html body .btn.primary,html body .btn.success,html body .btn.warn,
+html body .btn.danger {
+  background:linear-gradient(135deg,#55565e 0%,#43454d 55%,#3b3d45 100%)!important;
+  border:1px solid rgba(245,246,249,.40)!important;
+  color:#f6f6f8!important;border-radius:16px;min-height:51px;font-size:14px;font-weight:650;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 14px rgba(0,0,0,.27)!important;
+  text-shadow:0 1px 1px rgba(0,0,0,.36);
+  transition:filter .16s ease,transform .12s ease;
+}
+html body .btn:disabled {opacity:.38!important;cursor:not-allowed;}
+html body .btn:not(:disabled):active{filter:brightness(1.11);transform:translateY(1px)}
+html body .btn:focus-visible,.sq:focus-visible {
+  outline:2px solid #f4f4fa;outline-offset:-3px;
+}
+#resign::before {content:'⚑';font-family:Arial,sans-serif;margin-right:10px;}
+#flip::before {content:'↻';font-family:Arial,sans-serif;font-size:19px;margin-right:9px;vertical-align:-1px;}
+#undo::before {content:'↶';font-family:Arial,sans-serif;font-size:19px;margin-right:9px;vertical-align:-1px;}
+.log {margin-top:15px;border-radius:22px!important;padding:19px 17px;}
+.logtop {margin-bottom:14px;}
+.moves {color:#eff0f2}.empty{color:#bec0c6}.foot{color:#c0c0c7;font-weight:500}
+.overlay {background:rgba(9,10,12,.68);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);}
+.modal {border-radius:24px!important;padding:26px 22px;max-width:430px;}
+.modal p{color:#e3e4e8}.modal h2{color:#fff}
+.modal .btn{font-size:14px!important;min-height:50px!important}
+@media (min-width:650px){.page{padding-top:21px}.boardwrap{padding:0 21px 16px}}
+@media (max-width:390px){.page{padding-inline:9px}.boardwrap{padding:0 8px 12px}
+  .panelhead{padding-inline:13px}.under{padding-inline:12px}.controls{padding-inline:10px;gap:8px}
+  html body .btn{font-size:12px!important;min-height:47px}.hero img{height:165px}
+}
+@media (prefers-reduced-motion:reduce){.btn,.sq{transition:none!important}.loading{animation:none!important}}
+/* END MG80 */
+
+/* MG20_CHESS_MUSIC_62820 COLOR NORMALIZATION */</style></head><body><div class="page"><div class="header"><div class="brand"><div class="monogram">♞</div><div><div class="brandtxt">Chess</div><small class="sub">Private room</small></div></div><div class="chip">Live</div></div><div class="hero"><img src="/banner.png" alt="chess banner"><div class="copy"><span class="eyebrow">Quiet strategy</span><h1>Your move.</h1></div></div><div class="quote" id="hint">One board. Two minds. Every move matters.</div><div class="panel"><div class="panelhead"><div class="sectionname">The board</div><div class="state" id="status">Connecting<span class="badge"></span></div></div><div class="boardwrap"><div class="board" id="board" aria-label="Chess board"></div></div><div class="under"><div class="players" id="players">Loading players</div><div class="turnpill" id="turn">—</div></div><div class="controls"><button class="btn" id="flip">Flip board</button><button class="btn" id="undo">Undo</button><button class="btn warn full" id="resign">Resign</button></div></div><div class="log"><div class="logtop"><span class="sectionname">Move history</span><span style="font-size:11px;color:#737982" id="count">0 moves</span></div><div class="moves" id="moves"><div class="empty">Awaiting the first move.</div></div></div><div class="foot">Chess · private mini app</div></div>
+<div class="overlay hidden" id="overlay"><div class="modal"><div class="eyebrow">Private match</div><h2 id="modalTitle">Choose your match</h2><p id="modalText">Play a friend or the engine. Each move is saved.</p><div id="modalActions"><button class="btn success" data-choose="pvp">Player vs player</button><button class="btn" data-choose="engine">Play vs engine</button></div></div></div>
+<script src="/app.js"></script></body></html>
