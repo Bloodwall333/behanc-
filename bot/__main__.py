@@ -93,6 +93,9 @@ async def initialize_telegram_with_retry(app, attempts=3):
 
 
 from .silent_core import install as _silent_core_install
+_STOPPED_BY = []  # signals that asked the bot to stop; Ctrl+C exits 130 so the launcher stays down
+
+
 async def run(cfg):
     from concurrent.futures import ThreadPoolExecutor
     asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(
@@ -310,9 +313,12 @@ async def run(cfg):
     _behanc_erros_install(app, service)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
+    def stop_by(sig):
+        _STOPPED_BY.append(sig)
+        stop.set()
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
-            loop.add_signal_handler(sig, stop.set)
+            loop.add_signal_handler(sig, stop_by, sig)
         except NotImplementedError:
             pass
     tasks = []
@@ -595,11 +601,15 @@ def main():
                     runner.run(run(cfg))
         finally:
             screen.stop()
+        if signal.SIGINT in _STOPPED_BY:
+            raise SystemExit(130)
     except KeyboardInterrupt:
-        pass
+        raise SystemExit(130)
     except Exception as exc:
         logging.error("Falha na inicialização: %s", redact(exc))
-        raise SystemExit(1)
+        from telegram.error import InvalidToken
+        # A rejected token is configuration: religar não resolve, the launcher stops and shows it.
+        raise SystemExit(2 if isinstance(exc, InvalidToken) else 1)
 
 if __name__ == "__main__":
     main()

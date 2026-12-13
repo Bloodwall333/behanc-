@@ -1,4 +1,4 @@
-python-telegram-bot[rate-limiter,socks]==22.8
+python-telegram-bot[rate-limiter,socks,job-queue]==22.8
 aiosqlite>=0.21,<1
 python-dotenv>=1.1,<2
 httpx==0.28.1

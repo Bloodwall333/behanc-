@@ -1,21 +1,16 @@
-# Behanc 7.4
+# Behanc 7.6
 
 Bot de Telegram do grupo, com voz MTProto, música, tela, quiz, ranking e moderação.
 
 ## Instalar ou atualizar (tablet, Termux + Ubuntu)
 
-No **Termux**, uma vez só (cria o atalho `behanc`):
+Coloque `behanc_v7.6.zip` na pasta **Download** e cole no **Termux** (não precisa parar o bot antes):
 
 ```
-printf '#!%s/bin/sh\ntermux-wake-lock 2>/dev/null\nexec proot-distro login ubuntu -- /usr/local/bin/behanc "$@"\n' "$PREFIX" > $PREFIX/bin/behanc && chmod +x $PREFIX/bin/behanc
-proot-distro login ubuntu
+proot-distro login ubuntu -- bash -c 'rm -rf /root/behanc_pkg && python3 -m zipfile -e /sdcard/Download/behanc_v7.6.zip /root/behanc_pkg && bash /root/behanc_pkg/behanc/install.sh' && proot-distro login ubuntu -- cat /root/behanc/bin/termux-behanc > $PREFIX/bin/behanc && chmod +x $PREFIX/bin/behanc && behanc
 ```
 
-Pare o bot antes (Ctrl+C na tela dele). Com o zip na pasta Download, dentro do **Ubuntu**:
-
-```
-cp /sdcard/Download/behancV5.zip /root/ && cd /root && rm -rf behanc_pkg && python3 -m zipfile -e behancV5.zip behanc_pkg && bash behanc_pkg/behanc/install.sh
-```
+Ele para o bot que estiver rodando, instala, cria o atalho `behanc` do Termux e liga o bot com a tela do olho.
 
 O instalador:
 
@@ -28,7 +23,7 @@ O instalador:
 
 | Comando | O que faz |
 | --- | --- |
-| `behanc` | Limpa a tela, sobe o bot com o boneco e o log ao vivo. Se cair, religa sozinho para sempre (3 s, 6 s... até 60 s) |
+| `behanc` | Limpa a tela e sobe o bot com o olho. Se cair, religa sozinho para sempre (3 s, 6 s... até 60 s); se o Android derrubar o Ubuntu, o atalho do Termux o traz de volta |
 | `behanc restart` | Para e liga de novo, com a tela |
 | `behanc check` | Verificação offline, sem conectar |
 | `behanc logs` | Log completo ao vivo |
@@ -36,7 +31,30 @@ O instalador:
 | `behanc stop` | Desliga |
 | `behanc status` | Rodando ou parado, e as últimas paradas |
 
-No Termux, depois do passo acima, basta digitar `behanc`. Ctrl+C desliga.
+No Termux, basta digitar `behanc`. Ctrl+C ou `behanc stop` desligam de verdade; qualquer outra parada religa sozinha.
+
+## Android matando o bot
+
+Se o `behanc` mostrar "O Android matou o Behanc (sinal 9)" ou o Termux voltar para a pasta inicial sozinho, foi o Android (Android 12 ou mais novo mata processos filhos do Termux). Nenhum código resolve isso por dentro; desligue no tablet:
+
+- **Android 14 ou mais novo:** Configurações → Opções do desenvolvedor → **Desativar restrições de processos filhos** (ligado).
+- **Android 12 e 13:** com depuração por Wi-Fi ativa, no Termux: `pkg install android-tools`, pareie com `adb pair` e rode
+  `adb shell settings put global settings_enable_monitor_phantom_procs false`
+  `adb shell "/system/bin/device_config set_sync_disabled_for_tests persistent; /system/bin/device_config put activity_manager max_phantom_processes 2147483647"`
+- **Bateria:** Configurações → Apps → Termux → Bateria → **Sem restrições**.
+
+## O que mudou na 7.6
+
+- **7.6.1:** o olho não sai mais torto ou rasgado no Termux (quadros bem menores, desenhados de uma vez onde o terminal permite) e a tela gasta metade da CPU. As tarefas agendadas (faxina de hora em hora, check de saúde) voltaram a rodar: faltava o `job-queue` do python-telegram-bot.
+- Tela nova: um olho gigante de caracteres, vermelho, igual ao vídeo de referência (cores medidas glifo por glifo). Ele olha em volta, pisca, o fundo pulsa e escurece quando ele pisca, gotas vermelhas escorrem. Feito para o tablet deitado: o olho cresce até onde a altura deixa, sem deformar.
+- O log aparece em branco em lugares aleatórios ao redor do olho, montando letra por letra, e some depois de 14 s (erros, em vermelho, ficam 45 s). Sem barra de memória e status.
+- Só as células que mudaram são redesenhadas, e duas linhas por quadro são reescritas sempre: se o Termux perder o desenho (troca de app, redimensionar), a tela se conserta sozinha em 2 s, sem piscar.
+- Fundo preto e letras em negrito, como no vídeo, mesmo com tema escuro-azulado no Termux.
+- Corrigido: na primeira versão da 7.5 o olho saía em faixas e partes da tela ficavam vazias. O desenho dependia da quebra automática de linha, que a tela desliga.
+- O bot saía de vez a cada algumas horas: qualquer parada "limpa" que ninguém pediu (sinal do Android, conflito de polling depois de queda de Wi-Fi) fazia o `behanc` encerrar. Agora só Ctrl+C ou `behanc stop` desligam; o resto religa.
+- O atalho do Termux traz o Ubuntu de volta se o Android o derrubar, em vez de largar você na pasta inicial.
+- Atualizar com o bot ligado não corrompe mais o lançador: o instalador para o bot antes de trocar o código.
+- Instalação e início em um comando só, colado no Termux.
 
 ## O que mudou na 7.4
 

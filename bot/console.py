@@ -1,16 +1,18 @@
-"""Behanc console: a walking figure on top, a live log tail below.
+"""Behanc console: a giant red eye made of characters, the live log assembling
+in white under it and fading out.
 
 Designed for Termux / Ubuntu (PRoot) on a tablet, standard library only.
 
 * One daemon thread draws at a fixed rate. It never touches the asyncio loop,
   so a stalled loop cannot freeze the screen and the bot never waits on it.
-* The figure is a person in profile walking in place at the centre, drawn
-  with flowing code characters, 16-frame cycle computed from joint angles.
-  It scales with the terminal as a whole and is never squeezed: if the
-  terminal is too small for it, it is hidden instead of deformed.
-* Log lines fill every row left below the figure (at least 5). New lines enter
-  at the bottom and the oldest leaves at the top.
-* White for normal lines, red for errors. Routine noise stays in logs/bot.log.
+* The whole terminal is the scene: a dark red field of code characters, an eye
+  that looks around and blinks, red drips falling from under it. Colours are
+  measured glyph by glyph from the reference video. The eye keeps its
+  proportions at any size: it shrinks as a whole, never squeezed.
+* Only cells that changed since the last frame are written: a few KB a frame,
+  so the drawing thread stays light on the tablet's CPU and the GIL.
+* Log lines decode in white at random places around the eye, stay a while and
+  fade back into the field. Errors are red and stay longer.
 * Anything else that prints to the terminal (warnings, child processes, crash
   dumps) is redirected to logs/terminal.log so it cannot tear the layout.
 """
@@ -21,6 +23,7 @@ import collections
 import logging
 import math
 import os
+import random
 import re
 import sys
 import threading
@@ -30,141 +33,252 @@ import unicodedata
 ESC = "\x1b["
 WHITE = ESC + "97m"
 RED = ESC + "1;91m"
-SOFT = ESC + "37m"
 GREY = ESC + "90m"
-EDGE = ESC + "1;97m"
-BODY = ESC + "37m"
-FAR = ESC + "90m"
 RESET = ESC + "0m"
 HIDE, SHOW = ESC + "?25l", ESC + "?25h"
+SYNC_ON, SYNC_OFF = ESC + "?2026h", ESC + "?2026l"   # synchronized output: no half-drawn frames
+THEME_BLACK, THEME_BACK = "\x1b]11;#000000\x07", "\x1b]111\x07"   # Termux theme background: black while we draw
 ALT_ON, ALT_OFF = ESC + "?1049h", ESC + "?1049l"
-CLEAR_ALL = ESC + "2J" + ESC + "3J" + ESC + "H"
-CLEAR_LINE = ESC + "2K"
+BLACK_BG = ESC + "1;48;2;0;0;0m"  # the video's black whatever the Termux theme is; bold, like its heavy glyphs
+CLEAR_ALL = ESC + "0m" + BLACK_BG + ESC + "2J" + ESC + "3J" + ESC + "H"
 WRAP_OFF, WRAP_ON = ESC + "?7l", ESC + "?7h"
 
-MIN_LOG_LINES = 5
 HISTORY = 400
+LIFE = 14.0          # seconds a normal line stays bright
+LIFE_ERROR = 45.0    # errors stay longer
+FADE = 2.5           # seconds to sink back into the field
+REVEAL = 90.0        # characters decoded per second
 
 
 # --------------------------------------------------------------------------
-# Figure: a person in profile, walking in place, drawn with code characters.
-# The pose is a set of capsules (head, torso, limbs) evaluated per terminal
-# cell, so the figure scales to any height without changing its proportions.
+# Palette: truecolor (Termux renders it), measured from the reference video
+# glyph by glyph. Index 0 is "nothing": a blank cell.
 # --------------------------------------------------------------------------
-CODE = "01{}[]()<>;:=+-*/#$%&@0xFFdefasyncawaitreturnimportclassself"
-CYCLE = 16
-FIG_W_UNITS = 72.0   # figure box, in body units
-FIG_H_UNITS = 104.0
+def _rgb(hexcode):
+    r, g, b = (int(hexcode[i:i + 2], 16) for i in (1, 3, 5))
+    return f"{ESC}38;2;{r};{g};{b}m"
 
 
-def _seg(px, py, ax, ay, bx, by):
-    vx, vy = bx - ax, by - ay
-    length = vx * vx + vy * vy
-    t = 0.0 if not length else max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / length))
-    return math.hypot(px - ax - t * vx, py - ay - t * vy)
+PALETTE = [ESC + "38;2;0;0;0m"]   # 0: an empty black cell (pupil, padding); never resets the black background
 
 
-def _limb(x, y, a1, l1, a2, l2):
-    kx, ky = x + l1 * math.sin(a1), y + l1 * math.cos(a1)
-    return (x, y, kx, ky), (kx, ky, kx + l2 * math.sin(a2), ky + l2 * math.cos(a2))
+def _block(*hexcodes):
+    start = len(PALETTE)
+    PALETTE.extend(_rgb(h) for h in hexcodes)
+    return start, len(hexcodes)
 
 
-def _pose(phase):
-    """(far limbs, body, near limbs) as ('c', x, y, r) circles or ('s', seg, radius)."""
-    cx = 33.0
-    hy = 9.0 - 1.6 * abs(math.sin(phase))  # the body rises mid-stride
-    body = [('c', cx, hy, 10.0),
-            ('s', (cx, hy + 8, cx + 0.5, hy + 14), 4.4),
-            ('s', (cx + 0.5, hy + 20, cx + 1.0, hy + 38), 10.5)]
-    hip, shoulder = (cx + 1.0, hy + 42), (cx + 0.8, hy + 19)
-    near, far = [], []
-    for side, store in ((0, near), (1, far)):
-        p = phase + side * math.pi
-        s = math.sin(p)
-        thigh = 0.5 * s
-        shin = thigh - max(0.0, math.sin(p - 1.2))       # knee folds on the back swing
-        a, b = _limb(*hip, thigh, 21, shin, 21)
-        fx, fy = b[2], b[3]
-        store += [('s', a, 7.0), ('s', b, 5.4), ('s', (fx - 2, fy, fx + 9, fy + 0.5), 3.4)]
-        upper = -0.65 * s                                  # arms swing against the legs
-        a, b = _limb(*shoulder, upper, 15, upper + 0.35 + 0.4 * max(0.0, s), 14)
-        store += [('s', a, 4.8), ('s', b, 4.2)]
-    return far, body, near
+# The field: video percentiles 5 / 25 / 50 / 75 / 90 / 95 / 99, compensated for
+# Termux glyphs covering less of a cell than the video's.
+_FIELD_HEX = ("#460a10", "#620c14", "#7e0f18", "#8c111b", "#b0141f", "#c81622", "#f01a28")
 
 
-def _inside(parts, x, y):
-    for part in parts:
-        if part[0] == 'c':
-            if math.hypot(x - part[1], y - part[2]) <= part[3]:
-                return True
-        elif _seg(x, y, *part[1]) <= part[2]:
-            return True
-    return False
+def _dim(hexcode, f):
+    return "#" + "".join(f"{round(int(hexcode[i:i + 2], 16) * f):02x}" for i in (1, 3, 5))
 
 
-def figure_frame(phase, rows):
-    """Grid rows x cols of 0 empty, 1 far limb, 2 body, 3 near limb; edges negative."""
-    unit = FIG_H_UNITS / rows
-    cols = int(round(FIG_W_UNITS / unit * 2))  # a terminal cell is about half as wide as tall
-    layers = _pose(phase)
-    grid = [[0] * cols for _ in range(rows)]
-    for value, parts in enumerate(layers, 1):
+BG0, BGN = _block(*_FIELD_HEX)
+DRIP0, DRIPN = _block("#3a0a14", "#5a0c1c", "#7a0f24", "#8d0d26", "#a2142c")
+# Iris, rim to pupil (the video's iris is brightest next to the pupil).
+IRIS0, IRISN = _block("#881418", "#9b1d21", "#ae1f1f", "#bf2a2a", "#d53530", "#e83e34", "#ff4836")
+EMBER = len(PALETTE); PALETTE.append(_rgb("#c8844c"))          # the orange sparks next to the pupil
+PUPIL_EDGE = len(PALETTE); PALETTE.append(_rgb("#2e0b0a"))
+SCL0, SCLN = _block("#695453", "#745d5d", "#886d6d", "#a08384", "#b39c9b", "#c8b3b2", "#dac5c4")
+SHINE = SCL0 + SCLN - 1
+TXT0, TXTN = _block("#270c11", "#4b1119", "#6e3a3e", "#977a7c", "#c2b8b8", "#e4dedc", "#f6f4f4")
+STAMP0, STAMPN = _block("#1d090f", "#2c0e12", "#44191d", "#5c2c2f", "#764446", "#8e5c5c", "#a07272")
+ERR0, ERRN = _block("#270c11", "#4b1119", "#731622", "#8d0d26", "#b01830", "#d82a3c", "#ff4652")
+SCRAMBLE = DRIP0 + DRIPN - 1                                     # glyphs still decoding
+
+# The video's field is thin code symbols, with a dense glyph here and there.
+FIELD = "()[]{}<>/\\|;:=~+-*!1il,." * 3 + "0@&$"
+SCLERA_CH = "&W8B$M@#%MWB&$8"
+# The iris in the video: dense glyphs at the pupil, thinner ones out to a fine rim.
+IRIS_CH = ("08BW@&$%S3", "ZSC30715t", "il1t7:!;i")
+CODE = "01{}[]()<>;:=+-*/#$%&@xFdefasyncawaitreturnimportclassself"
+
+ASPECT = 2.0          # a terminal cell is about twice as tall as it is wide
+EYE_RATIO = 0.15      # half-height in rows per column of eye width (the eye is 0.6 as tall as wide)
+IRIS = 0.175          # iris radius per column of eye width
+PUPIL = 0.29          # pupil radius per iris radius (measured: 27 px of 95)
+MIN_EYE_W = 28
+
+
+class Eye:
+    """The scene for one terminal size. frame(t, tick) returns (chars, colours)."""
+
+    def __init__(self, cols, rows, seed=812):
+        self.cols, self.rows = cols, rows
+        self.rng = rng = random.Random(seed)
+        self.layout = lay = self.plan(cols, rows)
+        n = cols * rows
+        cy = lay['eye_cy'] if lay['eye_w'] else rows / 2
+        hh = lay['eye_hh'] or rows / 6
+        # The field is lit around the eye's band and sinks into black away from it.
+        # Light, measured in the video: the field glows from the eye's outline and
+        # fades with distance from it (red 115 at the outline, 60 three rows out,
+        # 30 fifteen rows out). It varies in short runs of 1 to 4 cells: same
+        # look, a third of the colour codes.
+        red = [int(h[1:3], 16) for h in _FIELD_HEX]
+        half_w = (lay['eye_w'] or cols * 0.6) / 2
+        self.base_lv = []
         for r in range(rows):
-            y = (r + 0.5) * unit
-            row = grid[r]
+            run, jitter = 0, 0.0
             for c in range(cols):
-                if _inside(parts, (c + 0.5) * unit / 2, y):
-                    row[c] = value
-    out = []
-    for r in range(rows):
-        line = []
-        for c in range(cols):
-            v = grid[r][c]
-            if v:
-                for rr, cc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
-                    n = grid[rr][cc] if 0 <= rr < rows and 0 <= cc < cols else 0
-                    if n < v:
-                        v = -v  # outline: drawn brighter
-                        break
-            line.append(v)
-        out.append(line)
-    return out
-
-
-class Figure:
-    """All walk frames for one height, built in the drawing thread."""
-
-    def __init__(self, rows):
-        self.rows = rows
-        self.frames = [None] * CYCLE  # built on first use: the screen appears at once
-        self.cols = int(round(FIG_W_UNITS / (FIG_H_UNITS / rows) * 2))
+                if run == 0:
+                    run, jitter = rng.randint(1, 4), rng.gauss(0, 0.9) + (3 if rng.random() < 0.015 else 0)
+                run -= 1
+                q = math.hypot((c + 0.5 - cols / 2) / half_w, (r - cy) / hh)
+                out = max(0.0, q - 1.0) * hh                 # rows away from the eye's outline
+                target = 24 + 56 * math.exp(-out / 2) + 45 * math.exp(-out / 8)
+                level = min(range(BGN), key=lambda k: abs(red[k] - target))
+                self.base_lv.append(max(0, min(BGN - 1, int(round(level + jitter)))))
+        self.bg_ch = [rng.choice(FIELD) for _ in range(n)]
+        self.bg_lv = self.base_lv[:]
+        self.cells = []
+        self.drips = []
+        w = lay['eye_w']
+        if w:
+            left = (cols - w) // 2
+            for r in range(lay['eye_cy'] - lay['eye_hh'] - 1, lay['eye_cy'] + lay['eye_hh'] + 2):
+                for c in range(left, left + w):
+                    u = (c + 0.5 - cols / 2) / (w / 2)
+                    if abs(u) < 1 and 0 <= r < rows:
+                        base = lay['eye_hh'] * (1 - u * u) ** 0.8          # the lid's reach at this column
+                        av = abs(r - lay['eye_cy'])
+                        self.cells.append([r * cols + c, c, r, u, base, av,
+                                           SCLERA_CH[((c * 2654435761) ^ (r * 40503)) % len(SCLERA_CH)],
+                                           self._sclera(c, u, base, av, w, cols)])
+            for _ in range(max(3, w // 14)):
+                self.drips.append(self._new_drip(first=True))
+        # Gaze, blink and pupil follow their own clocks.
+        self.gaze = self.target = self.move_from = (0.0, 0.0)
+        self.move_at = 0.0
+        self.next_move = 1.2
+        self.next_blink = 2.5 + rng.random() * 2
 
     @staticmethod
-    def width_for(rows):
-        return int(round(FIG_W_UNITS / (FIG_H_UNITS / rows) * 2))
+    def plan(cols, rows):
+        """Eye size and place: centred, as wide as the screen allows, never squeezed."""
+        w = int(min(cols * 0.94, (rows * 0.36) / EYE_RATIO))   # lying tablet: the height decides
+        if w < MIN_EYE_W or rows < 14:
+            return {'eye_w': 0, 'eye_hh': 0, 'eye_cy': 0, 'title': rows}
+        hh = max(3, round(w * EYE_RATIO))
+        return {'eye_w': w, 'eye_hh': hh, 'eye_cy': (rows - 1) // 2, 'title': rows}
 
-    def lines(self, tick, left):
-        index = tick % CYCLE
-        if self.frames[index] is None:
-            self.frames[index] = figure_frame(2 * math.pi * index / CYCLE, self.rows)
-        frame = self.frames[index]
-        n = len(CODE)
-        out = []
-        for r, row in enumerate(frame):
-            parts, colour = [], None
-            for c, v in enumerate(row):
-                if not v:
-                    ch, want = " ", None
-                else:
-                    # code flows down through the body, like a terminal stream
-                    ch = CODE[(c * 7 + r * 3 - tick * 2) % n]
-                    want = FAR if abs(v) == 1 else (EDGE if v < 0 else BODY)
-                if want and want != colour:
-                    parts.append(want)
-                    colour = want
-                parts.append(ch)
-            out.append(" " * left + "".join(parts).rstrip() + RESET)
-        return out
+    def _new_drip(self, first=False):
+        rng, lay = self.rng, self.layout
+        w = lay['eye_w']
+        c = (self.cols - w) // 2 + int(w * (0.15 + 0.7 * rng.random()))
+        top = lay['eye_cy'] + int(lay['eye_hh'] * 0.7)
+        y = top + (rng.random() * (self.rows - top) if first else 0)
+        return [c, top, y, 3.0 + rng.random() * 7.0, 3 + rng.randrange(8)]  # col, origin, head, speed, length
+
+    def _gaze(self, t):
+        rng = self.rng
+        if t >= self.next_move:
+            self.move_from, self.move_at = self.gaze, t
+            # Measured in the video: holds 1 to 2.6 s, often back to the centre, ±13 % of the width.
+            self.target = (rng.uniform(-0.6, 0.6), rng.uniform(-0.25, 0.45)) if rng.random() < 0.65 else (0.0, 0.0)
+            self.next_move = t + 1.0 + rng.random() * 1.6
+        k = min(1.0, (t - self.move_at) / 0.2)           # saccade: fast, then still
+        k = 1 - (1 - k) ** 3
+        self.gaze = tuple(a + (b - a) * k for a, b in zip(self.move_from, self.target))
+        return self.gaze
+
+    def _open(self, t):
+        if t >= self.next_blink + 0.26:
+            self.next_blink = t + 3.4 + self.rng.random() * 1.6   # the video blinks every 3.6 to 4.9 s
+        if t < self.next_blink:
+            return 1.0
+        return 1.0 - 0.93 * math.sin(math.pi * (t - self.next_blink) / 0.26)
+
+    def frame(self, t, tick):
+        rng, cols, rows = self.rng, self.cols, self.rows
+        ch, lv = self.bg_ch, self.bg_lv
+        # The field shimmers: a few cells change character and light every frame.
+        for _ in range(max(4, min(48, cols * rows // 90))):   # a fixed few: big screens stay light
+            i = rng.randrange(cols * rows)
+            ch[i] = rng.choice(FIELD)
+            if rng.random() < 0.25:
+                lv[i] = max(0, min(BGN - 1, self.base_lv[i] + rng.choice((-1, 1))))
+            else:
+                lv[i] = self.base_lv[i]
+        chars = ch[:]
+        # The field stays still (the video's faint pulse repainted the whole screen
+        # several times a second, and Termux showed those frames half drawn).
+        colours = [BG0 + v for v in lv]
+        for d in self.drips:
+            col, origin, head, speed, length = d
+            d[2] = head = head + speed / 10.0
+            if head - length > rows:
+                d[:] = self._new_drip()
+                continue
+            for k in range(length + 1):
+                r = int(head) - k
+                if origin <= r < rows:
+                    i = r * cols + col
+                    colours[i] = DRIP0 + max(0, DRIPN - 1 - (k * DRIPN) // (length + 1))
+                    chars[i] = "|" if k else rng.choice("$&8B%")
+        if self.cells:
+            self._eye(t, tick, chars, colours)
+        return chars, colours
+
+    @staticmethod
+    def _sclera(c, u, lid, av, w, cols):
+        """White of the eye: lit near the centre, darker toward the corners and lids."""
+        edge = min(1.0, (lid - av) / max(1.0, lid * 0.45))
+        near = max(0.0, 1.0 - abs(c + 0.5 - cols / 2) / (w * 0.42))
+        light = (0.4 + 0.6 * edge) * (0.6 + 0.4 * near) * (1 - 0.45 * abs(u) ** 3)
+        return SCL0 + max(0, min(SCLN - 1, int(light * SCLN)))
+
+    def _eye(self, t, tick, chars, colours):
+        lay, cols = self.layout, self.cols
+        w, hh, cy = lay['eye_w'], lay['eye_hh'], lay['eye_cy']
+        opening = self._open(t)
+        gx, gy = self._gaze(t)
+        ix = cols / 2 + gx * w * 0.2
+        iy = cy + gy * hh * 0.35
+        r_iris = w * IRIS
+        r_pupil = PUPIL + 0.03 * math.sin(t * 1.3)       # the pupil breathes
+        shine_x, shine_y = ix - r_iris * 0.33, iy - r_iris * 0.33 / ASPECT
+        reach = r_iris + 1.5                               # only cells this close can be iris or pupil
+        for i, c, r, u, base, av, sclera_ch, sclera_col in self.cells:
+            lid = base * opening
+            if av > lid + 0.15:
+                if opening < 1.0 and av <= base + 0.15:
+                    colours[i] = BG0 + 1                   # under a closing lid: one dark colour, cheap to draw
+                continue
+            dx = c + 0.5 - ix
+            if -reach < dx < reach:
+                dy = (r + 0.5 - iy) * ASPECT
+                d = math.hypot(dx, dy) / r_iris
+                if d < r_pupil:
+                    chars[i], colours[i] = " ", 0
+                    continue
+                if d < 1.0:
+                    k = (d - r_pupil) / (1.0 - r_pupil)      # 0 at the pupil, 1 at the rim
+                    if abs(c + 0.5 - shine_x) < 1.6 and abs(r + 0.5 - shine_y) < 0.6:
+                        chars[i], colours[i] = "@", SHINE
+                        continue
+                    # Each iris glyph changes every 16 frames, staggered: a sixteenth of them per frame.
+                    phase = ((c * 7 + r * 13) & 15)
+                    noise = ((c * 73856093) ^ (r * 19349663) ^ (((tick + phase) >> 4) * 83492791)) & 0xFFFF
+                    glyphs = IRIS_CH[0 if k < 0.35 else 1 if k < 0.65 else 2]
+                    chars[i] = glyphs[noise % len(glyphs)]
+                    if k < 0.07:
+                        colours[i] = PUPIL_EDGE
+                    else:
+                        # Smooth rings (long runs of one colour), a darker or lighter glyph now and then.
+                        band = int((1 - k) * (IRISN - 1) + 0.5) + (noise % 8 == 0) - (noise % 8 == 1)
+                        colours[i] = EMBER if k < 0.35 and noise % 11 == 0 else IRIS0 + max(0, min(IRISN - 1, band))
+                    continue
+                if d < 1.07:
+                    chars[i], colours[i] = " ", 0          # the dark ring between iris and white
+                    continue
+            chars[i] = sclera_ch
+            # Lit around the eye's centre, not the iris: a glance only repaints the iris.
+            colours[i] = sclera_col if opening == 1.0 else self._sclera(c, u, lid, av, w, cols)
 
 
 # --------------------------------------------------------------------------
@@ -249,6 +363,8 @@ def describe(record: logging.LogRecord):
 # --------------------------------------------------------------------------
 # Console
 # --------------------------------------------------------------------------
+# Console
+# --------------------------------------------------------------------------
 class Console:
     def __init__(self, log_dir=None, fps=None, stream=None):
         enabled = os.environ.get("BEHANC_CONSOLE", "1").strip().lower() not in ("0", "off", "false", "no")
@@ -277,20 +393,25 @@ class Console:
         self._fd = None
         self._saved_fds = None
         self._termios = None
-        self._rss = 0
-        self._rss_at = 0.0
+        self._glyphs = random.Random(7)
+        self._spots = {}
+        self._spots_for = None
+        self._gone = set()
+        self._failed = False
 
     # ---- feeding ---------------------------------------------------------
     def push(self, text: str, critical: bool = False) -> None:
         if not text:
             return
         stamp = time.strftime("%H:%M:%S")
+        now = time.monotonic()
         with self.lock:
             last = self.lines[-1] if self.lines else None
             if last and last[1] == text and last[2] == critical:
-                self.lines[-1] = (stamp, text, critical, last[3] + 1)
+                # Same line again: count it and keep it lit, without decoding again.
+                self.lines[-1] = (stamp, text, critical, last[3] + 1, now - 5.0)
             else:
-                self.lines.append((stamp, text, critical, 1))
+                self.lines.append((stamp, text, critical, 1, now))
             if critical:
                 self.errors += 1
             self.version += 1
@@ -302,10 +423,10 @@ class Console:
                 pass
 
     def set_phase(self, phase: str) -> None:
-        self.phase = phase
+        self.phase = phase  # kept for callers; the screen shows only the eye and the log
 
     def set(self, key: str, value) -> None:
-        """Extra status field shown on the status line, e.g. set('voz', 'na call')."""
+        """Extra status field, kept for callers; not drawn."""
         if value is None:
             self.extra.pop(key, None)
         else:
@@ -361,14 +482,22 @@ class Console:
             self._saved_fds = None
 
     def _write(self, data: str) -> bool:
+        """Write everything. A non-blocking terminal (shared with some other
+        program) makes us wait, never drop half a frame."""
         raw = data.encode("utf-8", "replace")
-        try:
-            while raw:
+        while raw:
+            try:
                 done = os.write(self._fd, raw)
-                raw = raw[done:]
-            return True
-        except (OSError, TypeError):
-            return False
+            except (BlockingIOError, InterruptedError):
+                import select
+                select.select([], [self._fd], [], 0.5)
+                if self.stop_event.is_set():
+                    return False
+                continue
+            except (OSError, TypeError):
+                return False
+            raw = raw[done:]
+        return True
 
     def _size(self):
         try:
@@ -377,120 +506,189 @@ class Console:
         except OSError:
             return 80, 24
 
-    # ---- layout ------------------------------------------------------------
-    def _memory_mb(self):
-        now = time.monotonic()
-        if now - self._rss_at > 2:
-            self._rss_at = now
-            try:
-                with open("/proc/self/statm") as fh:
-                    pages = int(fh.read().split()[1])
-                self._rss = pages * os.sysconf("SC_PAGE_SIZE") / 1048576
-            except (OSError, ValueError, IndexError):
-                pass
-        return self._rss
-
-    @staticmethod
-    def _uptime(seconds):
-        seconds = int(seconds)
-        if seconds < 60:
-            return f"{seconds}s"
-        minutes, seconds = divmod(seconds, 60)
-        if minutes < 60:
-            return f"{minutes}m {seconds:02d}s"
-        hours, minutes = divmod(minutes, 60)
-        if hours < 24:
-            return f"{hours}h {minutes:02d}m"
-        days, hours = divmod(hours, 24)
-        return f"{days}d {hours}h"
-
-    def _status(self, cols):
-        parts = [self.phase, self._uptime(time.monotonic() - self.started)]
-        mem = self._memory_mb()
-        if mem:
-            parts.append(f"{mem:.0f} MB")
-        parts.extend(f"{k} {v}" for k, v in list(self.extra.items()))
-        if self.errors:
-            parts.append(f"{self.errors} erro" + ("s" if self.errors > 1 else ""))
-        return fit("   ·   ".join(parts), cols)
-
-    @staticmethod
-    def _fit(text, cols):
-        return fit(text, cols)
-
     def _plan(self, cols, rows):
-        """Rows for each block: figure, title, status, then the log fills the rest."""
-        overhead = 5  # top margin, gap under the figure, title, status, gap
-        fig = min(40, max(16, int(rows * 0.58)), rows - overhead - MIN_LOG_LINES)
-        while fig >= 16 and Figure.width_for(fig) > cols - 2:
-            fig -= 1  # shrink as a whole; never squeeze one axis
-        if fig < 16:
-            # Too small for the figure: hide it rather than deform it.
-            return {'fig': 0, 'fig_top': 0, 'title': 1, 'status': 2, 'log_top': 4,
-                    'log_count': max(1, rows - 3)}
-        return {'fig': fig, 'fig_top': 2, 'title': fig + 3, 'status': fig + 4,
-                'log_top': fig + 6, 'log_count': rows - fig - overhead}
+        return Eye.plan(cols, rows)
+
+    # ---- text on the scene -------------------------------------------------
+    @staticmethod
+    def _cells(text):
+        """Characters with their column width; wide ones take a second, empty cell."""
+        out = []
+        for ch in text:
+            if unicodedata.combining(ch):
+                continue
+            out.append(ch)
+            if unicodedata.east_asian_width(ch) in ("W", "F"):
+                out.append(None)
+        return out
+
+    @staticmethod
+    def _put(chars, colours, cols, row, start, cells, paint):
+        """Write cells on one row with a blank cell each side, so text reads on the field."""
+        base = (row - 1) * cols
+        for k in range(-1, len(cells) + 1):
+            c = start + k
+            if not 0 <= c < cols:
+                continue
+            if k < 0 or k >= len(cells) or cells[k] == " ":
+                chars[base + c], colours[base + c] = " ", 0
+            elif cells[k] is None:
+                chars[base + c], colours[base + c] = "", 0      # second half of a wide character
+            else:
+                chars[base + c], colours[base + c] = cells[k], paint(k)
+
+    def _visible(self, now, count):
+        with self.lock:
+            recent = list(self.lines)[-count:]
+        alive = []
+        for stamp, text, critical, n, born in recent:
+            age = now - born
+            if age < (LIFE_ERROR if critical else LIFE) + FADE:
+                alive.append((stamp, text, critical, n, age, born))
+        return alive
+
+    def _spot(self, born, length, plan, cols, rows, taken):
+        """A random free row away from the eye, and a random column where the line fits."""
+        spot = self._spots.get(born)
+        if spot:
+            return spot
+        rng = self._glyphs
+        eye_top = plan['eye_cy'] - plan['eye_hh'] if plan['eye_w'] else -9
+        eye_bottom = plan['eye_cy'] + plan['eye_hh'] + 2 if plan['eye_w'] else -9
+        free = [r for r in range(1, plan['title'] - 1)
+                if not eye_top <= r <= eye_bottom and r not in taken]
+        if free:
+            row = rng.choice(free)
+        elif not self._spots:
+            return None                                  # no row outside the eye at all: tiny screen
+        else:
+            # Every row is in use: the oldest line leaves now and gives its row up.
+            oldest = min(self._spots)
+            row = self._spots.pop(oldest)[0]
+            self._gone.add(oldest)
+        col = 2 + rng.randrange(max(1, cols - length - 3))
+        self._spots[born] = (row, col)
+        return row, col
+
+    def _draw_text(self, chars, colours, cols, rows, plan, now):
+        if self._spots_for != (cols, rows):
+            self._spots, self._spots_for, self._gone = {}, (cols, rows), set()
+        lines = self._visible(now, rows)
+        alive = {line[5] for line in lines}
+        for born in [b for b in self._spots if b not in alive]:
+            del self._spots[born]
+        self._gone &= alive
+        lines = [line for line in lines if line[5] not in self._gone]
+        rng = self._glyphs
+        width_max = max(10, cols - 6)
+        taken = [spot[0] for spot in self._spots.values()]
+        # Places first, drawing after: a line that gives up its row is never drawn under the new one.
+        placed = []
+        for stamp, text, critical, n, age, born in lines:
+            tail = f"  ×{n}" if n > 1 else ""
+            body = fit(f"{text}{tail}", width_max - 14)
+            cells = self._cells(f"{stamp}  {'✕' if critical else '›'}  " + body)
+            fresh = born not in self._spots
+            spot = self._spot(born, len(cells), plan, cols, rows, taken)
+            if spot is None:
+                continue
+            if fresh:
+                taken.append(spot[0])
+            placed.append((stamp, critical, age, born, cells))
+        for stamp, critical, age, born, cells in placed:
+            if born in self._gone:
+                continue
+            row, start = self._spots[born]
+            life = LIFE_ERROR if critical else LIFE
+            fade = max(0.0, min(1.0, (age - life) / FADE))
+            level = int(round((1 - fade) * 6))
+            shown = int(age * REVEAL)
+            ink0 = ERR0 if critical else TXT0
+            stamp_len = len(stamp)
+
+            def paint(k, level=level, shown=shown, ink0=ink0, stamp_len=stamp_len):
+                if k >= shown:
+                    return SCRAMBLE
+                return (STAMP0 if k < stamp_len else ink0) + level
+
+            if shown < len(cells):
+                # Decoding: the next characters flicker as code before they settle.
+                cells = cells[:shown] + [rng.choice(CODE) if ch not in (" ", None) and k < shown + 6 else
+                                         (" " if ch is not None else None)
+                                         for k, ch in enumerate(cells[shown:], shown)]
+            self._put(chars, colours, cols, row, start, cells, paint)
+        title = self._cells("b e h a n c")
+        self._put(chars, colours, cols, plan['title'], (cols - len(title)) // 2, title,
+                  lambda k: STAMP0 + STAMPN - 1)
 
     # ---- drawing -----------------------------------------------------------
-    def _draw_logs(self, cols, top, count):
-        with self.lock:
-            visible = list(self.lines)[-count:]
-        width = max(10, cols - 4)
-        buf = []
-        # Fill from the top; once full, the oldest line leaves at the top.
-        for i in range(count):
-            buf.append(f"{ESC}{top + i};1H{CLEAR_LINE}")
-            if i >= len(visible):
+    @staticmethod
+    def _diff(chars, colours, prev_chars, prev_colours, cols, heal=(0, 0)):
+        """Escape codes for the cells that changed, one cursor jump per run.
+
+        Cells in the heal range are rewritten even if unchanged: if the terminal
+        ever lost what was drawn (resize, app switch, a stray write), the screen
+        mends itself a few rows per frame, without a blank flash."""
+        heal_from, heal_to = heal[0] * cols, min(len(chars), heal[1] * cols)
+        if prev_chars is None:
+            todo = range(len(chars))
+        else:
+            todo = [i for i, (a, b, c, d) in enumerate(zip(chars, colours, prev_chars, prev_colours))
+                    if a != c or b != d]
+            if heal_to > heal_from:
+                todo = sorted(set(todo).union(range(heal_from, heal_to)))
+        out = []
+        colour = None
+        last = -2
+        for i in todo:
+            ch = chars[i]
+            if ch == "":
+                last = -2                                    # covered by the wide character before it
                 continue
-            stamp, text, critical, n = visible[i]
-            tail = f"  ×{n}" if n > 1 else ""
-            body = fit(f"{text}{tail}", width - 14)
-            if critical:
-                buf.append(f"  {GREY}{stamp}{RESET}  {RED}✕  {body}{RESET}")
-            else:
-                buf.append(f"  {GREY}{stamp}{RESET}  {WHITE}›  {body}{RESET}")
-        return "".join(buf)
+            # A jump at every gap and every row start: wrap is off, nothing may rely on it.
+            if i != last + 1 or i % cols == 0:
+                out.append(f"{ESC}{i // cols + 1};{i % cols + 1}H")
+            last = i
+            if PALETTE[colours[i]] != colour:
+                colour = PALETTE[colours[i]]
+                out.append(colour)
+            out.append(ch)
+        return "".join(out)
 
     def _loop(self):
         period = 1.0 / self.fps
         tick = 0
-        layout = None
-        figure = None
-        seen_version = -1
-        next_full = 0.0
-        last_status = ""
-        deadline = time.monotonic()
+        scene = None
+        prev = (None, None)
+        heal_row = 0
+        t0 = time.monotonic()
+        deadline = t0
         while not self.stop_event.is_set():
             now = time.monotonic()
             cols, rows = self._size()
-            plan = self._plan(cols, rows)
-            buf = []
-            full = (cols, rows, plan['fig']) != layout or now >= next_full
-            if full:
-                # Full repaint on resize, and every few seconds to heal any
-                # stray write that slipped past the redirect.
-                if layout is None or (cols, rows, plan['fig']) != layout:
-                    figure = Figure(plan['fig']) if plan['fig'] else None
-                layout = (cols, rows, plan['fig'])
+            buf = [SYNC_ON, BLACK_BG]            # one atomic frame where Termux supports it; black re-asserted
+            if scene is None or (scene.cols, scene.rows) != (cols, rows):
+                scene = Eye(cols, rows)          # resized: one clear, then everything
                 buf.append(CLEAR_ALL)
-                seen_version = -1
-                last_status = ""
-                next_full = now + 5.0
-                title = "b e h a n c"
-                buf.append(f"{ESC}{plan['title']};{max(1, (cols - len(title)) // 2 + 1)}H{EDGE}{title}{RESET}")
-            if figure is not None:
-                left = max(0, (cols - figure.cols) // 2)
-                for i, line in enumerate(figure.lines(tick, left)):
-                    buf.append(f"{ESC}{plan['fig_top'] + i};1H{CLEAR_LINE}{line}")
-            status = self._status(cols - 2)
-            if status != last_status:
-                col = max(1, (cols - width(status)) // 2 + 1)
-                buf.append(f"{ESC}{plan['status']};1H{CLEAR_LINE}{ESC}{plan['status']};{col}H{GREY}{status}{RESET}")
-                last_status = status
-            if self.version != seen_version:
-                seen_version = self.version
-                buf.append(self._draw_logs(cols, plan['log_top'], plan['log_count']))
-            if buf and not self._write("".join(buf)):
+                prev = (None, None)
+            step = 1                             # one row per frame is rewritten anyway: a lost screen mends itself
+            heal = (heal_row, heal_row + step)
+            heal_row = 0 if heal_row + step >= rows else heal_row + step
+            try:
+                chars, colours = scene.frame(now - t0, tick)
+                self._draw_text(chars, colours, cols, rows, scene.layout, now)
+                buf.append(self._diff(chars, colours, prev[0], prev[1], cols, heal))
+                prev = (chars, colours)
+            except Exception:
+                # A drawing bug must never freeze the screen: note it once, start the scene over.
+                if not self._failed:
+                    self._failed = True
+                    logging.getLogger("behanc.console").exception("Console: falha ao desenhar, recomeçando a cena")
+                scene, prev = None, (None, None)
+                self.stop_event.wait(1.0)
+                continue
+            buf.append(SYNC_OFF)
+            if not self._write("".join(buf)):
                 return  # terminal is gone; the bot keeps running
             tick += 1
             deadline += period
@@ -508,7 +706,7 @@ class Console:
         except (OSError, AttributeError, ValueError):
             self.tty = False
             return self
-        self._write(ALT_ON + WRAP_OFF + HIDE + CLEAR_ALL)
+        self._write(ALT_ON + THEME_BLACK + WRAP_OFF + HIDE + CLEAR_ALL)
         self.thread = threading.Thread(target=self._loop, name="behanc-console", daemon=True)
         self.thread.start()
         atexit.register(self.stop)
@@ -520,11 +718,11 @@ class Console:
         self.stop_event.set()
         self.thread.join(timeout=2)
         self.thread = None
-        self._write(RESET + WRAP_ON + SHOW + ALT_OFF)
+        self._write(RESET + WRAP_ON + SHOW + THEME_BACK + ALT_OFF)
         with self.lock:
             tail = list(self.lines)[-8:]
         lines = []
-        for stamp, text, critical, n in tail:
+        for stamp, text, critical, n, _born in tail:
             tail_count = f"  ×{n}" if n > 1 else ""
             lines.append(f"{RED if critical else WHITE}{stamp}  {'✕' if critical else '›'}  {text}{tail_count}{RESET}\n")
         self._write("".join(lines))
@@ -615,7 +813,7 @@ if __name__ == "__main__":  # quick look: python3 -m bot.console
         while True:
             n += 1
             milestone(demo, "/play · pedido %d", n)
-            time.sleep(1.5)
+            time.sleep(2.5)
     except KeyboardInterrupt:
         pass
     finally:

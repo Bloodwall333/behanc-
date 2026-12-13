@@ -52,8 +52,8 @@ Os valores na tabela são os padrões do modelo. Campos vazios precisam ser pree
 | `SCREEN_PROGRESSIVE_AUTO` | `1` | Ultra P3: secure progressive playback (720p-only for regular /screen). /screen fast HTTPS_URL permits a 360p progressive source for earlier startup. |
 | `SCREEN_PROGRESSIVE_BUFFER_MB` | `10` |  |
 | `SCREEN_PROGRESSIVE_FAST_MIN_HEIGHT` | `360` |  |
-| `BEHANC_CONSOLE` | `1` | --- Behanc 7 --------------------------------------------------------------- Tela do terminal: boneco andando + log ao vivo (0 desliga e volta ao texto simples) |
-| `BEHANC_CONSOLE_FPS` | `10` | Quadros por segundo do boneco (2 a 20) |
+| `BEHANC_CONSOLE` | `1` | --- Behanc 7 --------------------------------------------------------------- Tela do terminal: olho gigante + log ao vivo (0 desliga e volta ao texto simples) |
+| `BEHANC_CONSOLE_FPS` | `10` | Quadros por segundo do olho (2 a 20) |
 | `BEHANC_UVLOOP` | `1` | Loop de eventos uvloop quando instalado (0 usa o asyncio padrão) |
 | `BEHANC_MEMBER_CACHE_SECONDS` | `15` | Segundos que uma consulta getChatMember fica em cache (0 desliga) |
 | `BEHANC_TEXT_STYLE` | `1` | Estilo de texto da casa nas mensagens enviadas (0 desliga) |
