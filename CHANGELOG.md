@@ -1,5 +1,21 @@
 # Changelog
 
+## 7.6.1
+
+- Olho torto/rasgado no Termux: quadros grandes chegavam em pedaços e o Termux desenhava metade velha, metade nova. Quadros agora 3 a 5 vezes menores (fundo sem pulso, íris em anéis lisos, branco do olho iluminado pelo centro, piscada barata), e cada quadro vai entre marcadores de saída sincronizada (DEC 2026).
+- Metade da CPU da tela: células do olho pré-calculadas, diff por lista de mudanças.
+- Cura de tela: uma linha por quadro.
+- Tarefas agendadas nunca rodavam: faltava o `job-queue` do python-telegram-bot. Sem ele, a faxina de hora em hora, o check de saúde de 5 em 5 minutos e o aquecimento do xadrez ficavam desligados em silêncio. Instalado.
+
+## 7.6
+
+- Console: olho gigante de caracteres (cores medidas do vídeo de referência), olhar, piscada, pulso do fundo, gotas. Ajustado ao tablet deitado. Log em lugares aleatórios, montando e sumindo; sem barra de status.
+- Redesenho só das células que mudaram, com cura contínua (2 linhas por quadro). Cada linha começa com posicionamento próprio: com autowrap desligado, uma sequência que atravessava o fim da linha deixava a linha seguinte sem desenho (olho em faixas no Termux).
+- Fundo preto explícito (e OSC 11), negrito, cores calibradas por região contra o vídeo; pupila 0,29 da íris; olhar, piscadas e pulso medidos no vídeo.
+- `bin/behanc`: só Ctrl+C (código 130) ou `behanc stop` (arquivo `logs/.stop`) encerram; saída 0 não pedida religa. Código 137 avisa sobre o Android.
+- `bin/termux-behanc`: atalho do Termux que religa o Ubuntu se ele cair.
+- `install.sh` para o bot e o lançador antes de trocar o código.
+
 ## 7.4
 
 - Travadas de 1,5 s no bot inteiro: a biblioteca HTTP tentava importar um pacote ausente (`sniffio`) a cada chamada ao Telegram e varria o disco toda vez. Corrigido (pacote instalado + proteção no código).

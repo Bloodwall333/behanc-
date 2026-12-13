@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB">
   <img alt="python-telegram-bot" src="https://img.shields.io/badge/python--telegram--bot-22.8-26A5E4">
-  <img alt="Version" src="https://img.shields.io/badge/version-7.4-111111">
+  <img alt="Version" src="https://img.shields.io/badge/version-7.6.1-111111">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Termux%20%7C%20Linux-555555">
 </p>
 
@@ -75,11 +75,10 @@ Details in [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
 ### Android tablet (Termux + Ubuntu via proot-distro)
 
-In **Termux**, once (creates the `behanc` shortcut and keeps the tablet awake):
+In **Termux**, once:
 
 ```sh
 pkg install proot-distro && proot-distro install ubuntu
-printf '#!%s/bin/sh\ntermux-wake-lock 2>/dev/null\nexec proot-distro login ubuntu -- /usr/local/bin/behanc "$@"\n' "$PREFIX" > $PREFIX/bin/behanc && chmod +x $PREFIX/bin/behanc
 proot-distro login ubuntu
 ```
 
@@ -90,7 +89,13 @@ apt-get update && apt-get install -y git
 git clone https://github.com/Bloodwall333/behanc.git /root/behanc_src
 cd /root/behanc_src && bash install.sh
 cp /root/behanc/.env.example /root/behanc/.env && nano /root/behanc/.env
-behanc check && behanc
+behanc check && exit
+```
+
+Back in **Termux**, install the shortcut (keeps the tablet awake and brings Ubuntu back if Android kills it), then start:
+
+```sh
+proot-distro login ubuntu -- cat /root/behanc/bin/termux-behanc > $PREFIX/bin/behanc && chmod +x $PREFIX/bin/behanc && behanc
 ```
 
 ### Linux / VPS

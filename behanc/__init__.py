@@ -1,3 +1,3 @@
 """Behanc Telegram bot."""
-__version__ = '7.4.0'
+__version__ = '7.6.1'
 

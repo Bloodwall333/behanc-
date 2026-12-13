@@ -41,7 +41,7 @@ bin/behanc ──► python -m behanc
 | `xp/`, `rankings_glass_*/`, `actv_glass_*/` | XP, níveis e cards de ranking renderizados com Pillow |
 | `games.py`, `quiz_*`, `arena_core.py`, `party.py`, `chess_web_*/` | Jogos e quizzes |
 | `errors.py`, `incident_core_*`, `integrity_*` | Registro de erros com referência, `RedactFilter` que oculta segredos, relatórios ao dono |
-| `console.py` | Console ao vivo no terminal (animação e cauda do log) |
+| `console.py` | Console ao vivo no terminal: olho de caracteres e log que surge e some |
 | `perf_guard_*`, `responsive_*`, `runtime_maintenance_*` | Limites de CPU e memória, latência dos handlers, limpeza periódica |
 
 ## Dados

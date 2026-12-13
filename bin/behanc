@@ -4,6 +4,7 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd -P)"
 cd -- "$ROOT"
 PY="$ROOT/.venv/bin/python"
+STOP_FLAG="$ROOT/logs/.stop"
 [[ -x "$PY" ]] || { printf '✕  Ambiente não instalado · rode: bash %s/install.sh\n' "$ROOT" >&2; exit 1; }
 export PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1 PYTHONDONTWRITEBYTECODE=0
 export PATH="$HOME/.deno/bin:$PATH"
@@ -17,7 +18,7 @@ restore_terminal() {
 }
 
 run_once() {
-  printf '\033[2J\033[3J\033[H'          # tela limpa antes do boneco aparecer
+  printf '\033[2J\033[3J\033[H'          # tela limpa antes do olho aparecer
   set +e
   "$PY" -m behanc "$@"
   local code=$?
@@ -37,15 +38,19 @@ case "${1:-start}" in
     trap '' HUP
     trap 'exit 0' INT TERM
     mkdir -p "$ROOT/logs"
+    rm -f -- "$STOP_FLAG"
     failures=0
     while true; do
       started=$SECONDS
       code=0
       run_once "$@" || code=$?
       printf '%s exit=%s ran=%ss\n' "$(date '+%F %T')" "$code" "$((SECONDS - started))" >> "$ROOT/logs/launcher.log"
-      (( code == 0 || code == 130 )) && exit 0
+      # Only you stop it for good: Ctrl+C (130) or `behanc stop` (flag). A clean
+      # exit nobody asked for (SIGTERM from Android, polling conflict) restarts.
+      if (( code == 130 )) || [[ -e "$STOP_FLAG" ]]; then rm -f -- "$STOP_FLAG"; exit 0; fi
       # 2 = configuração inválida, 3 = banco ausente: reiniciar não resolve.
       if (( code == 2 || code == 3 )); then exit "$code"; fi
+      (( code == 137 )) && printf '\033[1;91m✕  O Android matou o Behanc (sinal 9) · veja "Android matando o bot" no LEIA-ME\033[0m\n'
       # Never give up: Wi-Fi off at night, Telegram down, the device asleep...
       # Back off 3 s, 6 s, 12 s ... up to 60 s; a run of 10 min resets it.
       (( SECONDS - started > 600 )) && failures=0
@@ -78,6 +83,7 @@ print('\n'.join(lines[start:end]))
 PY
     ;;
   stop)
+    mkdir -p "$ROOT/logs" && : > "$STOP_FLAG"
     if pkill -TERM -f "$ROOT/.venv/bin/python -m behanc" 2>/dev/null || pkill -TERM -f -- "-m behanc" 2>/dev/null; then
       printf '›  Sinal de parada enviado\n'
     else

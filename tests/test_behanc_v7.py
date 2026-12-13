@@ -6,25 +6,54 @@ from bot import console
 from bot.text_style import style
 
 
-def test_figure_scales_without_deforming():
-    for rows in (16, 27, 40):
-        fig = console.Figure(rows)
-        lines = fig.lines(0, 0)
-        assert len(lines) == rows
-        frame = console.figure_frame(0.7, rows)
-        assert all(len(r) == fig.cols for r in frame)
-        assert any(any(v for v in r) for r in frame[-rows // 4:])   # legs reach the bottom quarter
-    # width grows in proportion to height
-    assert abs(console.Figure.width_for(40) / 40 - console.Figure.width_for(20) / 20) < 0.1
+def test_eye_fills_the_screen_and_keeps_its_shape():
+    for cols, rows in ((140, 44), (120, 34), (100, 56), (64, 30)):
+        eye = console.Eye(cols, rows)
+        chars, colours = eye.frame(0.5, 5)
+        assert len(chars) == len(colours) == cols * rows
+        assert colours.count(0) < cols * rows * 0.05          # the field covers everything but the pupil
+        lay = eye.layout
+        assert lay['eye_w'] <= cols and abs(lay['eye_hh'] - round(lay['eye_w'] * console.EYE_RATIO)) <= 1
+        assert lay['eye_hh'] * 2 + 1 <= rows * 0.75           # room left around it for the log
+        centre = lay['eye_cy'] * cols + cols // 2
+        assert any(colours[lay['eye_cy'] * cols + c] >= console.SCL0 for c in range(cols))   # the white is drawn
+        assert chars[centre] == " " or colours[centre] >= console.IRIS0                    # pupil or iris in the middle
+    assert console.Eye(40, 10).layout['eye_w'] == 0          # too small: hidden, never squeezed
 
 
-def test_layout_never_squeezes_the_figure():
+def test_eye_blinks_and_looks_around():
+    eye = console.Eye(100, 56)
+    blink = eye.next_blink
+    assert eye._open(0.0) == 1.0
+    assert eye._open(blink + 0.13) < 0.2
+    first = eye.next_move
+    eye._gaze(first + 1)
+    assert eye.next_move > first + 1 and eye.move_at == first + 1   # a new saccade was planned
+
+
+def test_lines_assemble_at_random_places_then_fade_out():
+    import time
     c = console.Console(stream=io.StringIO())
-    plan = c._plan(64, 50)
-    assert plan['fig'] >= 16 and plan['log_count'] >= console.MIN_LOG_LINES
-    assert plan['log_top'] + plan['log_count'] - 1 <= 50
-    assert c._plan(30, 12)['fig'] == 0          # too small: hidden, not deformed
-    assert console.Figure.width_for(c._plan(40, 60)['fig']) <= 38
+    c.push("Polling ativo")
+    born = c.lines[-1][4]
+    assert c._visible(born + 1, 10)
+    assert not c._visible(born + console.LIFE + console.FADE + 0.1, 10)
+    c.push("falhou", critical=True)
+    assert c._visible(c.lines[-1][4] + console.LIFE + console.FADE + 1, 10)   # errors stay longer
+    for i in range(6):
+        c.push(f"linha {i}")
+    eye = console.Eye(140, 44)
+    chars, colours = eye.frame(1.0, 10)
+    c._draw_text(chars, colours, 140, 44, eye.layout, time.monotonic() + 1)
+    lay = eye.layout
+    rows = [r for r, _ in c._spots.values()]
+    assert len(set(rows)) == len(rows)                                        # one row each, never stacked
+    assert len(rows) + len(c._gone) == 8                                      # full: the oldest gave its row up
+    assert all(not lay['eye_cy'] - lay['eye_hh'] <= r <= lay['eye_cy'] + lay['eye_hh'] + 2 for r in rows)
+    screen = "".join(ch or "" for ch in chars)
+    assert "b e h a n c" in screen and "linha 5" in screen
+    out = console.Console._diff(chars, colours, None, None, 140)
+    assert out.count("\x1b[") > 10 and console.Console._diff(chars, colours, chars, colours, 140) == ""
 
 
 def test_lines_scroll_and_repeat_counter():
@@ -68,3 +97,54 @@ def test_decorate_bolds_headers_and_escapes():
     assert decorate('a | b', 'MarkdownV2') == ('a | b', 'MarkdownV2')
     long = 'x <' * 1500
     assert decorate('T | X\n' + long, None)[1] is None   # too long once escaped: stays plain
+
+
+def _terminal_without_wrap(data, cols, rows, grid=None):
+    """A tiny terminal with autowrap off, like Termux under the console: past the
+    last column every character lands on that column."""
+    import re
+    grid = grid or [[" "] * cols for _ in range(rows)]
+    r = c = 0
+    for m in re.finditer(r"\x1b\[(\d+);(\d+)H|\x1b\[[0-9;]*m|(.)", data, re.S):
+        if m.group(1):
+            r, c = int(m.group(1)) - 1, int(m.group(2)) - 1
+        elif m.group(3) is not None:
+            grid[r][min(c, cols - 1)] = m.group(3)
+            c += 1
+    return grid
+
+
+def test_frames_land_on_a_terminal_without_autowrap():
+    """Regression: a run of cells crossing a row end left every next row undrawn on
+    Termux (wrap off), so only changed cells showed: the eye came out in stripes."""
+    import time
+    cols, rows = 140, 44
+    eye = console.Eye(cols, rows)
+    c = console.Console(stream=io.StringIO())
+    prev = (None, None)
+    grid = None
+    for tick in range(40):
+        chars, colours = eye.frame(tick / 10, tick)
+        c._draw_text(chars, colours, cols, rows, eye.layout, time.monotonic())
+        grid = _terminal_without_wrap(console.Console._diff(chars, colours, *prev, cols, (0, 2)), cols, rows, grid)
+        prev = (chars, colours)
+        want = [[(ch or " ") for ch in chars[y * cols:(y + 1) * cols]] for y in range(rows)]
+        assert grid == want, f"frame {tick} differs from what the terminal shows"
+
+
+def test_frames_stay_small_so_termux_never_shows_half_a_frame():
+    """Termux draws whatever bytes it has: big frames show torn (half old, half new)."""
+    import time
+    for cols, rows, median_kb, worst_kb in ((140, 44, 4, 20), (250, 80, 8, 45)):
+        eye = console.Eye(cols, rows)
+        c = console.Console(stream=io.StringIO())
+        prev, sizes = (None, None), []
+        for tick in range(200):
+            chars, colours = eye.frame(tick / 10, tick)
+            c._draw_text(chars, colours, cols, rows, eye.layout, time.monotonic())
+            out = console.Console._diff(chars, colours, *prev, cols, (tick % rows, tick % rows + 1))
+            prev = (chars, colours)
+            if tick:
+                sizes.append(len(out.encode()))
+        sizes.sort()
+        assert sizes[len(sizes) // 2] < median_kb * 1024 and sizes[-1] < worst_kb * 1024, (cols, rows, sizes[len(sizes) // 2], sizes[-1])

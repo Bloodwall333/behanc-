@@ -1,0 +1,17 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux side of `behanc`: keeps the tablet awake and brings Ubuntu back if
+# Android kills it. Installed by the one-line install command in LEIA-ME.
+termux-wake-lock 2>/dev/null
+case "${1:-start}" in
+  start|restart) ;;
+  *) exec proot-distro login ubuntu -- /usr/local/bin/behanc "$@" ;;
+esac
+while :; do
+  proot-distro login ubuntu -- /usr/local/bin/behanc "$@"
+  code=$?
+  # 0 = you stopped it (Ctrl+C or behanc stop); 2/3 = configuration to fix.
+  case "$code" in 0|2|3) exit "$code" ;; esac
+  printf '\033[97m›  Ubuntu caiu (código %s) · voltando em 3 s\033[0m\n' "$code"
+  sleep 3
+  set -- start
+done

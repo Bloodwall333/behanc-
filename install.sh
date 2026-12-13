@@ -55,6 +55,16 @@ command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || fail "FFmpeg au
 # ---------------------------------------------------------------------------
 # Code: copy the release, keep everything in KEEP.
 mkdir -p "$DEST"
+# A running bot must stop first: bash reads its launcher while it runs, and
+# overwriting that file mid-run breaks it.
+if pgrep -f -- "-m behanc" >/dev/null 2>&1; then
+  say "Parando o Behanc em execução"
+  mkdir -p "$DEST/logs" && : > "$DEST/logs/.stop"
+  pkill -TERM -f -- "bin/behanc" 2>/dev/null || true   # the launcher, so it does not restart it
+  pkill -TERM -f -- "-m behanc" 2>/dev/null || true
+  for _ in $(seq 1 30); do pgrep -f -- "-m behanc" >/dev/null 2>&1 || break; sleep 1; done
+  pkill -KILL -f -- "-m behanc" 2>/dev/null || true
+fi
 if [[ -f "$DEST/bot/__main__.py" ]]; then
   stamp="$(date +%Y%m%d_%H%M%S)"
   backup="$(dirname "$DEST")/behanc_code_backup_$stamp.tar.gz"
@@ -204,7 +214,7 @@ if command -v npm >/dev/null 2>&1 && [[ -f package-lock.json ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-chmod +x bin/behanc
+chmod +x bin/behanc bin/termux-behanc
 ln -sf "$DEST/bin/behanc" /usr/local/bin/behanc 2>/dev/null || true
 say "Verificação offline"
 trap - ERR
