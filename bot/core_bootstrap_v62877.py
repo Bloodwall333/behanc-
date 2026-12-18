@@ -55,8 +55,8 @@ async def start_polling(updater, **kwargs):
     # observability point. We own the retry and wait for its RetryAfter.
     kwargs['bootstrap_retries'] = 0
 
-    max_attempts = int(os.environ.get('BEHANC_CORE77_ATTEMPTS', '8'))
-    max_attempts = min(max(1, max_attempts), 20)
+    max_attempts = int(os.environ.get('BEHANC_CORE77_ATTEMPTS', '20'))
+    max_attempts = min(max(1, max_attempts), 60)
     max_retry_seconds = 3600.0
     LOG.info('CORE77 | iniciando polling | tentativas_max=%d | fila_preservada=%d', max_attempts, int(not kwargs['drop_pending_updates']))
     for attempt in range(1, max_attempts + 1):
@@ -80,7 +80,11 @@ async def start_polling(updater, **kwargs):
                 LOG.error('CORE77 | RetryAfter longo (%.0fs). Não repetindo antes do prazo.', delay)
                 raise
             LOG.warning('CORE77 | Telegram HTTP 429 | retry_after=%.1fs | tentativa=%d', delay, attempt)
-        except (Conflict, Forbidden, InvalidToken):
+        except Conflict:
+            # Another copy holds the token right now; cut in again shortly.
+            delay = 2.0
+            LOG.warning('TAKEOVER | conflict at bootstrap | retrying in %.0fs | attempt=%d', delay, attempt)
+        except (Forbidden, InvalidToken):
             LOG.exception('CORE77 | falha permanente de credencial/permissão ou conflito de polling; sem retry')
             raise
         except (TimedOut, NetworkError) as exc:

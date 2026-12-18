@@ -13,6 +13,8 @@
 - Faxina no boot: pastas temporárias de música, tela, links e downloads, rascunhos no /tmp, travas velhas, contador de reinícios da voz e logs que só cresciam. Bancos, sessões, .env e estado ficam.
 - Olho do console a 6 quadros por segundo (era 10).
 - Agendador de conteúdo consulta o banco a cada 5 s (era 1 s).
+- Outra cópia com o mesmo token não derruba mais o Behanc: no conflito ele segura o polling e volta a puxar em segundos, cortando a outra (uma cópia antiga do Behanc sai sozinha a cada conflito). Aviso ao admin no máximo a cada 10 min.
+- `setMyName` só quando o nome muda (chamar a cada boot rendeu bloqueio de 6 h).
 - Removido: OSINT (/dork e variantes, /research, /sherlock, /domain, /synth) e o remendo morto music_fast_v617.
 
 ## 7.6.1

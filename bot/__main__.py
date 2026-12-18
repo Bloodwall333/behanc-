@@ -421,12 +421,23 @@ async def run(cfg):
                     else:
                         logging.debug('PERFORMANCE | event_loop_lag=%.2fs | peak_rss=%.1fMiB', lag, rss_mib)
 
+            conflicts = {'count': 0, 'reported': 0.0}
+
             def polling_error(exc):
                 from .runtime_maintenance_v62841 import track_task
-                track_task(tasks, service.errors.record("polling", exc))
                 if isinstance(exc, Conflict):
-                    logging.error("Outra instância do bot está usando o mesmo token. Encerre a duplicata.")
-                    stop.set()
+                    # Takeover: another process polls with this token. We never
+                    # yield; each retry of ours cuts its getUpdates, and a copy
+                    # that exits on Conflict (any older Behanc) stays down.
+                    conflicts['count'] += 1
+                    now = time.monotonic()
+                    if now - conflicts['reported'] > 600:
+                        conflicts['reported'] = now
+                        logging.error('TAKEOVER | another process is polling this token | holding the line (conflicts=%d)',
+                                      conflicts['count'])
+                        track_task(tasks, service.errors.record("polling", exc))
+                    return
+                track_task(tasks, service.errors.record("polling", exc))
             try:
                 logging.info('STARTUP | Telegram application')
                 await _behanc62.start()
