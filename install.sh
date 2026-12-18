@@ -215,6 +215,19 @@ fi
 
 # ---------------------------------------------------------------------------
 chmod +x bin/behanc bin/termux-behanc
+
+# Chess needs a free Cloudflare quick tunnel; fetch cloudflared once if missing.
+if [[ ! -x "$DEST/.tools/cloudflared" ]] && ! command -v cloudflared >/dev/null 2>&1; then
+  case "$(uname -m)" in aarch64|arm64) cf=arm64 ;; armv7l|armv8l) cf=arm ;; x86_64) cf=amd64 ;; *) cf= ;; esac
+  if [[ -n "$cf" ]]; then
+    mkdir -p "$DEST/.tools"
+    if "$DEST/.venv/bin/python" -c "import urllib.request,sys;urllib.request.urlretrieve('https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-'+sys.argv[1],sys.argv[2])" "$cf" "$DEST/.tools/cloudflared.part"; then
+      mv -f "$DEST/.tools/cloudflared.part" "$DEST/.tools/cloudflared" && chmod +x "$DEST/.tools/cloudflared"
+    else
+      rm -f "$DEST/.tools/cloudflared.part"; printf '›  cloudflared not downloaded · chess stays offline\n'
+    fi
+  fi
+fi
 ln -sf "$DEST/bin/behanc" /usr/local/bin/behanc 2>/dev/null || true
 say "Verificação offline"
 trap - ERR

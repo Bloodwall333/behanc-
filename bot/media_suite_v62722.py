@@ -60,7 +60,7 @@ async def resolve_collection(url, *, max_items=None):
     from .music_media import command, source_query, MusicError
     source_query(url)
     if not is_collection(url):
-        raise MusicError('Informe uma URL de playlist ou mix público do YouTube com list=.')
+        raise MusicError('send a public YouTube playlist or mix link with list=')
     maximum = min(_limit(),int(max_items or _limit()))
     args = ['--ignore-config','--flat-playlist','--dump-single-json',
             '--skip-download','--playlist-end',str(maximum),
@@ -70,19 +70,19 @@ async def resolve_collection(url, *, max_items=None):
         raise MusicError('Metadados da playlist excederam o limite seguro.')
     try: data=json.loads(raw)
     except (ValueError, UnicodeDecodeError) as exc:
-        raise MusicError('Não foi possível ler os metadados da playlist.') from exc
+        raise MusicError('could not read the playlist') from exc
     if not isinstance(data,dict):
-        raise MusicError('A fonte não retornou uma playlist válida.')
+        raise MusicError('not a valid playlist')
     entries=data.get('entries')
     if not isinstance(entries,list):
-        raise MusicError('A fonte não expôs os vídeos da playlist ou mix.')
+        raise MusicError('the playlist did not list its videos')
     out=[]; seen=set()
     for item in entries[:maximum]:
         uri=video_url(item)
         if uri and uri not in seen:
             seen.add(uri); out.append((uri,item))
     if not out:
-        raise MusicError('Nenhum vídeo público identificável na playlist.')
+        raise MusicError('no public videos in this playlist')
     title=str(data.get('title') or 'YouTube playlist')[:110]
     return title,out
 
@@ -105,7 +105,7 @@ async def queue_collection(music,url,requester,chat_id):
     from .music_media import MusicError
     music.check_group(chat_id,voice=True)
     if getattr(music.s,'screen',None) and music.s.screen.busy:
-        raise MusicError('Há uma transmissão /screen ativa. Use /screen stop antes.')
+        raise MusicError('/screen is running · use /screen stop first')
     maximum=min(_limit(),8)
     title,items=await resolve_collection(url,max_items=maximum)
     # Avoid downloading any media before queueing, and never claim an inaccessible item.
@@ -125,7 +125,7 @@ async def queue_collection(music,url,requester,chat_id):
         batch.extend(await asyncio.gather(*(prepare(entry) for entry in items[offset:offset+2])))
     valid=[track for track in batch if track is not None]
     if not valid:
-        raise MusicError('A playlist não possui faixas públicas compatíveis com o limite de duração.')
+        raise MusicError('no public tracks within the length limit')
     await music.s.db.ensure_group(chat_id)
     async with music.lock:
         pending=15-len(music.queue)
@@ -214,29 +214,29 @@ def install_screen_collection():
                               'reason':type(exc).__name__})
         LOG.info('YT SCREEN SUMMARY | playable=%d candidates=%d',successes,len(items))
         if not successes:
-            raise LinkMediaError('Nenhum vídeo da playlist pôde ser preparado; verifique restrições da origem.')
+            raise LinkMediaError('could not prepare any video from this playlist')
 
     screen_sources._mg62722=True
     LinkMedia.screen_sources=screen_sources
 
 
-PLAY_HELP=('PLAY | GUIA\n'
-    '/play nome da música: pesquisa e adiciona 1 faixa\n'
-    '/play https://www.youtube.com/playlist?list=...: adiciona até 8 vídeos à fila\n'
-    '/play https://www.youtube.com/watch?v=...&list=RD...: reconhece mixes\n'
-    '/queue: fila atual; /nowplaying: faixa ativa\n'
-    '/skip: próxima; /pause e /resume: controle\n'
-    'Fontes públicas somente. A qualidade do áudio original é preservada em bestaudio.\n'
-    'Faixas indisponíveis, live, privadas ou acima do limite serão ignoradas.')
-SCREEN_HELP=('SCREEN | GUIA\n'
-    '/screen HTTPS_URL: vídeo, álbum ou página pública\n'
-    '/screen https://www.youtube.com/playlist?list=...: sequência de vídeos\n'
-    '/screen https://www.youtube.com/watch?v=...&list=RD...: mix\n'
-    '/screen status | panel | next | pause | resume | stop\n'
-    '/screen forward 10 | back 10 | seek 01:30\n'
-    '/screen upload: enviar MP4 no privado\n'
-    'A fila respeita os limites originais de armazenamento, duração e rede.\n'
-    'A sequência usa os mesmos codecs, bitrate configurado, resolução e FPS do /screen.')
+PLAY_HELP=('/play\n'
+    '/play song name · search and queue 1 track\n'
+    '/play https://www.youtube.com/playlist?list=... · queue up to 8 videos\n'
+    '/play https://www.youtube.com/watch?v=...&list=RD... · mixes work too\n'
+    '/queue · the queue · /nowplaying · current track\n'
+    '/skip · next · /pause and /resume\n'
+    'public sources only · original audio quality kept\n'
+    'unavailable, live, private or too-long tracks are skipped')
+SCREEN_HELP=('/screen\n'
+    '/screen link · video, album or public page\n'
+    '/screen https://www.youtube.com/playlist?list=... · a sequence of videos\n'
+    '/screen https://www.youtube.com/watch?v=...&list=RD... · mix\n'
+    '/screen status · panel · next · pause · resume · stop\n'
+    '/screen forward 10 · back 10 · seek 01:30\n'
+    '/screen upload · send an MP4 in private\n'
+    'the queue keeps the usual size, length and network limits\n'
+    'same codecs, bitrate, resolution and FPS as /screen')
 
 
 def install_suite(handlers,app):
@@ -261,42 +261,42 @@ def install_suite(handlers,app):
         self.s.music.check_group(update.effective_chat.id)
         title,items=await resolve_collection(args[0])
         await safe_reply(update.effective_message,
-            f'PLAYLIST | {title}\nIdentificados: {len(items)} (limite {_limit()})\n'
-            'Use /play URL para música ou /screen URL para vídeos.\n'
-            'Disponibilidade depende da região e do provedor.')
+            f'{title}\n{len(items)} items · limit {_limit()}\n'
+            '/play link for audio · /screen link for video\n'
+            'availability depends on region and provider')
 
     @protected
     async def musicdiag(self,update,context):
         import importlib.metadata
         self.s.music.check_group(update.effective_chat.id)
         try: version=importlib.metadata.version('yt-dlp')
-        except importlib.metadata.PackageNotFoundError: version='não instalado'
+        except importlib.metadata.PackageNotFoundError: version='not installed'
         from .music_reliability_v577 import runtime_args
-        runtime='Node' if '--js-runtimes' in runtime_args('youtube') else ('Deno' if shutil.which('deno') else 'automático/ausente')
+        runtime='Node' if '--js-runtimes' in runtime_args('youtube') else ('Deno' if shutil.which('deno') else 'auto/missing')
         await safe_reply(update.effective_message,
-            'MUSIC | DIAGNÓSTICO LOCAL\n'
+            'music local check\n'
             f'yt-dlp: {version}\n'
-            f'FFmpeg: {"OK" if shutil.which("ffmpeg") else "AUSENTE"}\n'
-            f'FFprobe: {"OK" if shutil.which("ffprobe") else "AUSENTE"}\n'
+            f'FFmpeg: {"OK" if shutil.which("ffmpeg") else "missing"}\n'
+            f'FFprobe: {"OK" if shutil.which("ffprobe") else "missing"}\n'
             f'JS: {runtime}\n'
-            f'Fila: {len(self.s.music.queue)} itens\n'
-            'Rede, restrições e disponibilidade não são verificadas neste comando.')
+            f'queue · {len(self.s.music.queue)} items\n'
+            'network and availability are not checked here')
 
     @protected
     async def medialimits(self,update,context):
         await safe_reply(update.effective_message,
-            'MEDIA | LIMITES DE ORIGEM\n'
-            'SourceUnavailable: transfer limit significa arquivo maior que o teto autorizado pelo módulo.\n'
-            'Para mídia pública grande, use /download ou /screen com endereço compatível.\n'
-            'Não é falha de codec nem de FPS; não é seguro remover o limite de rede.\n'
-            'Veja também /playhelp, /screenhelp e /errors.')
+            'media limits\n'
+            'transfer limit · the file is bigger than allowed\n'
+            'for big public media use /download or /screen\n'
+            'not a codec or FPS problem · the network limit stays\n'
+            'see also /playhelp, /screenhelp and /errors')
 
     from .handlers import COMMON
-    for entry in [('playhelp','Guia de música e playlists'),
-                  ('screenhelp','Guia de transmissão e vídeos'),
-                  ('playlistinfo','Informações da playlist do YouTube'),
-                  ('musicdiag','Diagnóstico local da música'),
-                  ('medialimits','Explica limites seguros de mídia')]:
+    for entry in [('playhelp','music and playlist guide'),
+                  ('screenhelp','screen and video guide'),
+                  ('playlistinfo','YouTube playlist info'),
+                  ('musicdiag','local music check'),
+                  ('medialimits','media limits explained')]:
         if entry[0] not in {name for name,_ in COMMON}:COMMON.append(entry)
 
     for name,handler in [('playhelp',playhelp),('screenhelp',screenhelp),

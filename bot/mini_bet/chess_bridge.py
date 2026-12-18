@@ -45,16 +45,16 @@ def mount_chess(chess,app):
     async def api(req):
         public=chess.url
         if not isinstance(public,str) or not public.startswith('https://'):
-            return web.json_response({'ok':False,'error':'HTTPS Indisponível.'},status=503,headers=HEADERS)
+            return web.json_response({'ok':False,'error':'https unavailable'},status=503,headers=HEADERS)
         from urllib.parse import urlsplit
         parsed=urlsplit(public)
         origin=f'{parsed.scheme}://{parsed.netloc}'
         if req.headers.get('Origin')!=origin:
-            return web.json_response({'ok':False,'error':'Origem Inválida.'},status=403,headers=HEADERS)
+            return web.json_response({'ok':False,'error':'invalid origin'},status=403,headers=HEADERS)
         if req.content_type!='application/json':
-            return web.json_response({'ok':False,'error':'Formato Inválido.'},status=415,headers=HEADERS)
+            return web.json_response({'ok':False,'error':'invalid format'},status=415,headers=HEADERS)
         if req.content_length is None or not 1<=req.content_length<=4096:
-            return web.json_response({'ok':False,'error':'Tamanho Inválido.'},status=413,headers=HEADERS)
+            return web.json_response({'ok':False,'error':'invalid size'},status=413,headers=HEADERS)
         try:
             uid=validate_init_data(req.headers.get('X-Telegram-Init-Data',''),chess.feature.bot.token)
             now=time.monotonic()
@@ -64,13 +64,13 @@ def mount_chess(chess,app):
             if now-begin>=15:begin,count=now,0
             rates[uid]=(begin,count+1)
             if count>=35:
-                return web.json_response({'ok':False,'error':'Muitas Solicitações.'},status=429,headers=HEADERS)
+                return web.json_response({'ok':False,'error':'too many requests'},status=429,headers=HEADERS)
             body=json.loads(await req.read())
             if not isinstance(body,dict) or len(body)>5:
-                raise ArenaError('Solicitação Inválida.')
+                raise ArenaError('invalid request')
             mid=body.get('match')
             if not isinstance(mid,str) or not re.fullmatch('[0-9a-f]{24}',mid):
-                raise ArenaError('Partida Inválida.')
+                raise ArenaError('invalid match')
             action=body.get('action')
             engine=mini.engine
             if action=='state':
@@ -84,14 +84,14 @@ def mount_chess(chess,app):
                     await asyncio.to_thread(engine.close_invite,mid,uid,'declined' if action=='decline' else 'cancelled')
                 # Mutation methods return limited fields. Refresh full view including balance.
                 result=await asyncio.to_thread(engine.state,mid,uid)
-            else:raise ArenaError('Ação Inválida.')
+            else:raise ArenaError('invalid action')
             return web.json_response({'ok':True,'data':result},headers=HEADERS)
         except (ArenaError,ValueError,TypeError,json.JSONDecodeError) as exc:
             return web.json_response({'ok':False,'error':str(exc)[:200]},status=400,headers=HEADERS)
         except asyncio.CancelledError:raise
         except Exception:
             LOG.exception('Mini Bet HTTP request failed')
-            return web.json_response({'ok':False,'error':'Falha Interna.'},status=503,headers=HEADERS)
+            return web.json_response({'ok':False,'error':'internal error'},status=503,headers=HEADERS)
     app.router.add_get('/arena/',assets)
     app.router.add_get('/arena/index.html',assets)
     app.router.add_get('/arena/app.css',assets)

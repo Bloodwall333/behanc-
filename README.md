@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB">
   <img alt="python-telegram-bot" src="https://img.shields.io/badge/python--telegram--bot-22.8-26A5E4">
-  <img alt="Version" src="https://img.shields.io/badge/version-7.6.1-111111">
+  <img alt="Version" src="https://img.shields.io/badge/version-8.0-111111">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Termux%20%7C%20Linux-555555">
 </p>
 
@@ -40,7 +40,7 @@
 | **Games** | Tic-tac-toe, cognitive quiz (easy, medium, hard and written), coin flip, web chess, money-free betting, call party mode |
 | **Rankings** | Voice-call (`/cw`), quiz (`/qw`) and activity ranking cards, `/ship`, profile cards, "glass" rendering with CJK, Arabic and emoji font fallback |
 | **Content** | Portuguese news with video, headlines, science, cybersecurity, history (Wikimedia), trivia, memes, debate topics and philosophy quotes, each schedulable per group |
-| **Operations** | Live animated console, infinite auto-restart with backoff, offline self-check (`behanc check`), error reports with secrets redacted, aggressive Telegram API caching |
+| **Operations** | Minimal scrolling console log, infinite auto-restart with backoff, offline self-check (`behanc check`), error reports with secrets redacted, aggressive Telegram API caching |
 
 The full command list is in [docs/COMANDOS.md](docs/COMANDOS.md).
 
@@ -148,7 +148,7 @@ Every limit (video size, minutes, screen quality, timeouts, restarts) is documen
 
 | Command | What it does |
 | --- | --- |
-| `behanc` | Starts the bot with the live console and restarts it if it crashes |
+| `behanc` | Starts the bot with the console log and restarts it if it crashes |
 | `behanc restart` | Stops and starts again |
 | `behanc check` | Offline check, without connecting to Telegram |
 | `behanc logs` | Full live log |
@@ -170,7 +170,6 @@ behanc/
 │   ├── screen*.py     Screen broadcasting
 │   ├── voice_worker_p3.py   Isolated voice process
 │   ├── xp/ rankings_glass_*/ actv_glass_*/   Rankings and cards
-│   ├── research_hub/  Content research and curation
 │   └── chess_web_*/   Web-page chess
 ├── scripts/           configure.py, voice_session.py
 ├── assets/            Welcome and cover images

@@ -172,10 +172,11 @@ async def reliable_command(args: list[str], *, timeout: int, cwd: Path | None = 
     metadata_lookup = '--dump-single-json' in args
     if metadata_lookup:
         try:
-            metadata_budget = int(os.getenv('MG_MUSIC_METADATA_TIMEOUT', '65'))
+            metadata_budget = int(os.getenv('MG_MUSIC_METADATA_TIMEOUT', '15'))
         except ValueError:
-            metadata_budget = 30
-        timeout = max(8, min(90, metadata_budget))
+            metadata_budget = 15
+        # Callers' own deadlines win; the env value is only a ceiling.
+        timeout = max(8, min(int(timeout), metadata_budget))
     attempts = 2
     for attempt in range(attempts):
         argv = [sys.executable, '-m', 'bot.download_worker', *values]

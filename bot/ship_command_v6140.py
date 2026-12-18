@@ -2,7 +2,6 @@
 from __future__ import annotations
 import asyncio,logging,re,html
 from telegram.ext import CommandHandler
-from .ship_cards_v6140 import render_ship
 from .ship_cover_v6142 import W_COVER_ADMIN_ID, load_ship_cover, save_ship_cover, remove_ship_cover
 from .xp.photo_delivery_v6132 import deliver_photo
 LOG=logging.getLogger('media_guard.ship')
@@ -41,7 +40,9 @@ class ShipCommand:
             photos=await asyncio.gather(*(self.s.xp.avatar(row['user_id']) for row in results))
             names=[('@'+r['username'] if r['username'] else r['name']) for r in results]
             icon = await asyncio.to_thread(load_ship_cover, self.s.config.data_dir, chat.id)
-            data=await asyncio.to_thread(render_ship,names[0],names[1],*photos,None,icon)
+            from .ultraviolet.runtime import render_ship, _score
+            score=_score(results[0]['user_id'],results[1]['user_id'])
+            data=await asyncio.to_thread(render_ship,names[0],names[1],*photos,score,icon)
             sent=await deliver_photo(message=m,bot=self.s.bot,chat_id=chat.id,
                        data=data,filename='ship_result.jpg',logger=LOG,label='ship')
             if sent is None: LOG.warning('SHIP | Telegram photo delivery unavailable')

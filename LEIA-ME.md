@@ -4,13 +4,13 @@ Bot de Telegram do grupo, com voz MTProto, música, tela, quiz, ranking e modera
 
 ## Instalar ou atualizar (tablet, Termux + Ubuntu)
 
-Coloque `behanc_v7.6.zip` na pasta **Download** e cole no **Termux** (não precisa parar o bot antes):
+Coloque `behanc_v8.0.zip` na pasta **Download** e cole no **Termux** (não precisa parar o bot antes):
 
 ```
-proot-distro login ubuntu -- bash -c 'rm -rf /root/behanc_pkg && python3 -m zipfile -e /sdcard/Download/behanc_v7.6.zip /root/behanc_pkg && bash /root/behanc_pkg/behanc/install.sh' && proot-distro login ubuntu -- cat /root/behanc/bin/termux-behanc > $PREFIX/bin/behanc && chmod +x $PREFIX/bin/behanc && behanc
+proot-distro login ubuntu -- bash -c 'rm -rf /root/behanc_pkg && python3 -m zipfile -e /sdcard/Download/behanc_v8.0.zip /root/behanc_pkg && bash /root/behanc_pkg/behanc/install.sh' && proot-distro login ubuntu -- cat /root/behanc/bin/termux-behanc > $PREFIX/bin/behanc && chmod +x $PREFIX/bin/behanc && behanc
 ```
 
-Ele para o bot que estiver rodando, instala, cria o atalho `behanc` do Termux e liga o bot com a tela do olho.
+Ele para o bot que estiver rodando, instala, cria o atalho `behanc` do Termux e liga o bot.
 
 O instalador:
 
@@ -23,7 +23,7 @@ O instalador:
 
 | Comando | O que faz |
 | --- | --- |
-| `behanc` | Limpa a tela e sobe o bot com o olho. Se cair, religa sozinho para sempre (3 s, 6 s... até 60 s); se o Android derrubar o Ubuntu, o atalho do Termux o traz de volta |
+| `behanc` | Limpa a tela e sobe o bot com o log rolando (uma linha por evento: hora, nível, mensagem). Se cair, religa sozinho para sempre (3 s, 6 s... até 60 s); se o Android derrubar o Ubuntu, o atalho do Termux o traz de volta |
 | `behanc restart` | Para e liga de novo, com a tela |
 | `behanc check` | Verificação offline, sem conectar |
 | `behanc logs` | Log completo ao vivo |
@@ -45,6 +45,8 @@ Se o `behanc` mostrar "O Android matou o Behanc (sinal 9)" ou o Termux voltar pa
 
 ## O que mudou na 7.6
 
+- **Console simples:** o olho animado saiu. O terminal agora mostra só o log rolando, uma linha por evento (`hora  nível  mensagem`), com avisos em amarelo e erros em vermelho. Sem animação nem thread desenhando: o bot não divide mais a CPU com a tela. `BEHANC_CONSOLE` e `BEHANC_CONSOLE_FPS` não existem mais (para tirar as cores, `NO_COLOR=1`).
+- **7.7:** /play não corta mais a música atual (entra na fila), buscas e downloads bem mais rápidos, sem mudo depois do /skip nem silêncio no meio da faixa, voz sobe sem varrer conversas e sem castigo de 15 minutos, moderação volta a ver texto comum, faxina pesada a cada boot e olho a 6 quadros. OSINT removido.
 - **7.6.1:** o olho não sai mais torto ou rasgado no Termux (quadros bem menores, desenhados de uma vez onde o terminal permite) e a tela gasta metade da CPU. As tarefas agendadas (faxina de hora em hora, check de saúde) voltaram a rodar: faltava o `job-queue` do python-telegram-bot.
 - Tela nova: um olho gigante de caracteres, vermelho, igual ao vídeo de referência (cores medidas glifo por glifo). Ele olha em volta, pisca, o fundo pulsa e escurece quando ele pisca, gotas vermelhas escorrem. Feito para o tablet deitado: o olho cresce até onde a altura deixa, sem deformar.
 - O log aparece em branco em lugares aleatórios ao redor do olho, montando letra por letra, e some depois de 14 s (erros, em vermelho, ficam 45 s). Sem barra de memória e status.

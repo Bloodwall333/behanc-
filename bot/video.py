@@ -177,7 +177,7 @@ class Videos:
         with source.open('rb') as stream:
             signature = stream.read(32)
         if not (signature.startswith((b'\x1a\x45\xdf\xa3', b'OggS')) or signature[4:8] == b'ftyp'):
-            raise SourceUnavailable('A fonte não forneceu um contêiner de vídeo válido.')
+            raise SourceUnavailable('no valid video container from the source')
         command = ['ffmpeg' , '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
             '-protocol_whitelist', 'file,pipe', '-format_whitelist', 'mov,matroska,webm,ogg', '-i', str(source), '-t', str(cfg.video_clip_seconds),
             '-map', '0:v:0', '-map', '0:a:0?', '-vf', "scale='min(640,iw)':-2,setsar=1",
@@ -193,7 +193,7 @@ class Videos:
                 await proc.wait()
             raise
         if proc.returncode or not output.is_file() or output.stat().st_size < 100:
-            raise SourceUnavailable('O vídeo não pôde ser convertido em MP4 compatível.')
+            raise SourceUnavailable('could not convert the video to MP4')
         if output.stat().st_size > cfg.video_max_mb*1024*1024:
             raise SourceUnavailable('O MP4 convertido excedeu o limite permitido.')
         # Verify a real video stream; a renamed file is never accepted as MP4.
@@ -206,7 +206,7 @@ class Videos:
                 await probe.wait()
             raise
         if probe.returncode or b'h264' not in stdout:
-            raise SourceUnavailable('O arquivo não contém vídeo H.264 válido.')
+            raise SourceUnavailable('no valid H.264 video in the file')
 
     @asynccontextmanager
     async def prepare(self, article):

@@ -467,7 +467,7 @@ class ModerationExtension:
             settings = self.config(chat.id)
             length = duration(rest[0], settings['mute_minutes']) if rest else settings['mute_minutes']
             await self._mute_user(chat.id, uid, length)
-            await self._say(update, f'{mention(uid,name)} Has Muted', reply_markup=markup(
+            await self._say(update, f'{mention(uid,name)} muted', reply_markup=markup(
                 button('Unmute', success=True, callback_data=f'mgmod:unmute:{uid}')))
         await self._execute(update, process)
 
@@ -826,7 +826,7 @@ class ModerationExtension:
                 if action=='mute' and getattr(me,'can_restrict_members',False):
                     await self._mute_user(chat.id,user.id,config['mute_minutes'])
                     await self.s.bot.send_message(chat.id,
-                        f'{mention(user.id, user.username or user.full_name)} Has Muted',
+                        f'{mention(user.id, user.username or user.full_name)} muted',
                         parse_mode='HTML',
                         reply_markup=markup(button('Unmute',success=True,
                             callback_data=f'mgmod:unmute:{user.id}')))

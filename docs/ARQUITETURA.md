@@ -31,7 +31,7 @@ bin/behanc ──► python -m behanc
 | `handlers.py` | Comandos, papéis (membro / admin / dono), decorator `protected` com rate limit, erros referenciados e medição de latência |
 | `moderation.py`, `moderation_ext_*.py` | Apagar mídia com timer, tipos monitorados, antidelete |
 | `automation.py`, `publications.py` | Agendas independentes por grupo; cada módulo mantém uma publicação atual e limpa as anteriores de forma atômica |
-| `news.py`, `research_hub/`, `content_*.py` | Notícias, manchetes, ciência, ciber, história, curiosidades; fontes em `*.json` |
+| `news.py`, `content_*.py` | Notícias, manchetes, ciência, ciber, história, curiosidades; fontes em `*.json` |
 | `translation.py` | Tradução para português com cache persistente só de texto |
 | `web.py`, `network_*`, `wikimedia_guard_*` | Toda requisição externa: só HTTPS, bloqueio de IPs privados, limite de redirecionamentos, tamanho e tempo |
 | `screen*.py`, `progressive.py`, `call_media.py` | Pipeline do `/screen`: resolver o link, baixar ou fazer streaming progressivo, perfis de qualidade, playlists |
@@ -41,7 +41,7 @@ bin/behanc ──► python -m behanc
 | `xp/`, `rankings_glass_*/`, `actv_glass_*/` | XP, níveis e cards de ranking renderizados com Pillow |
 | `games.py`, `quiz_*`, `arena_core.py`, `party.py`, `chess_web_*/` | Jogos e quizzes |
 | `errors.py`, `incident_core_*`, `integrity_*` | Registro de erros com referência, `RedactFilter` que oculta segredos, relatórios ao dono |
-| `console.py` | Console ao vivo no terminal: olho de caracteres e log que surge e some |
+| `console.py` | Console do terminal: log simples rolando, uma linha por evento (`HH:MM:SS  nível  mensagem`) |
 | `perf_guard_*`, `responsive_*`, `runtime_maintenance_*` | Limites de CPU e memória, latência dos handlers, limpeza periódica |
 
 ## Dados

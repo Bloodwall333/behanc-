@@ -63,21 +63,6 @@ def load_brand(base, chat_id):
     return data if data is not None else _read_image(_legacy_brand_path(base, chat_id))
 
 
-def overlay_brand(canvas, data, center, diameter=64):
-    try:
-        with Image.open(io.BytesIO(data)) as original:
-            icon = ImageOps.exif_transpose(original).convert('RGBA')
-            icon.thumbnail((diameter, diameter), Image.Resampling.LANCZOS)
-            x = int(center[0] - icon.width / 2)
-            y = int(center[1] - icon.height / 2)
-            if canvas.mode == 'RGBA':
-                canvas.alpha_composite(icon, (x, y))
-            else:
-                canvas.paste(icon, (x, y), icon)
-    except (OSError, ValueError):
-        LOG.warning('Unable to render the configured logo')
-
-
 def _encode(body):
     with Image.open(io.BytesIO(body)) as original:
         if original.format not in ('PNG', 'JPEG', 'WEBP'):
@@ -281,8 +266,6 @@ class BrandCommands:
 def install(app, service):
     instance = BrandCommands(service)
     app.add_handler(CommandHandler('v', instance.v), group=-1)
-    # /dcover belongs to the /d ranking header (ultraviolet). Both used to run on
-    # the same message and answer twice; the philosophy logo now lives on /flogo.
-    app.add_handler(CommandHandler('flogo', instance.dcover), group=-1)
-    LOG.info('Commands registered: /v and /flogo (group=-1, global branding)')
+    # /flogo was removed: no image draws the logo any more.
+    LOG.info('Commands registered: /v (group=-1)')
     return instance

@@ -14,16 +14,15 @@ LOG=logging.getLogger('media_guard.clean62714')
 BANK_PATH=Path(__file__).with_name('quiz_bank.json')
 HIDE_ALIASES=frozenset({'bot','filosofia','memes','profile','rank','ranking'})
 COVER_DESCRIPTIONS={
-    'tcover':'Capa do guia /help no Telegraph; na DM define padrão global.',
-    'panelcover':'Capa da página Telegraph do Control Center (grupo selecionado).',
-    'xpcover':'Capa de perfil XP no Telegraph; NÃO é a notificação de subida.',
-    'xplevelbg':'Fundo da imagem fixa de subida de nível XP.',
-    'wcover':'Banner do ranking /w (restrito ao proprietário autorizado).',
-    'screencover':'Capa da prévia e dos relatórios de /screen.',
-    'dorkcover':'Capa da página de pesquisa OSINT/dork no Telegraph.',
-    'dcover':'Capa definida pelo módulo visual /d, se presente.',
-    'acover':'Capa do módulo de atividade, se presente.',
-    'cover':'Capa adicional de outro módulo, se presente.',
+    'tcover':'/help Telegraph cover · in DM sets the global default',
+    'panelcover':'control center Telegraph cover',
+    'xpcover':'XP profile Telegraph cover · not the level-up card',
+    'xplevelbg':'level-up card background',
+    'wcover':'/w ranking background (owner only)',
+    'screencover':'/screen preview and report cover',
+    'dcover':'/d podium background',
+    'acover':'/actv logo',
+    'cover':'another module cover',
 }
 
 
@@ -141,18 +140,15 @@ def _wrap_ocr():
             previous=trs.TRS._send
             async def diagnostic(self,bot,message,text):
                 reply=getattr(message,'reply_to_message',None)
-                if (text=='Não encontrei texto para traduzir.' and reply is not None and
+                if (text=='no text to translate' and reply is not None and
                     getattr(reply,'sticker',None)):
                     present=await ocr.langs_available()
                     if not present:
-                        text=('Não consegui ler o texto da figurinha. OCR indisponível; '
-                              'o administrador pode consultar /trscheck.')
+                        text="could not read the sticker · OCR unavailable, admins can see /trscheck"
                     elif 'rus' not in present:
-                        text=('Não consegui ler o texto da figurinha. Para russo, '
-                              'instale tesseract-ocr-rus e consulte /trscheck.')
+                        text="could not read the sticker · Russian needs tesseract-ocr-rus, see /trscheck"
                     else:
-                        text=('Não foi possível reconhecer texto legível nesta figurinha. '
-                              'Tente uma imagem estática mais nítida.')
+                        text='no readable text in this sticker · try a sharper still image'
                 return await previous(self,bot,message,text)
             trs.TRS._send=diagnostic
             trs.TRS._mg_ocr_help_62714=True
@@ -173,7 +169,7 @@ def install(app,service,handlers):
 
     async def _can_manage(update):
         user=update.effective_user
-        if not user:raise PermissionError('Identificação do usuário indisponível.')
+        if not user:raise PermissionError('user unavailable')
         chat=update.effective_chat
         if chat and chat.type in ('group','supergroup'):
             cid=chat.id
@@ -190,22 +186,22 @@ def install(app,service,handlers):
             if len(args)>1:raise ValueError('Use /panelcover URL | status | remover')
             op=args[0] if args else 'status'
             if op.casefold() in ('status','show'):
-                message='Capa do Control Center: '+('configurada' if mgr.get(cid) else 'não configurada')
+                message='control center cover · '+('configurada' if mgr.get(cid) else 'not set')
             elif op.casefold() in ('remove','remover','off','clear'):
-                mgr.remove(cid);message='Capa do Control Center removida.'
+                mgr.remove(cid);message='control center cover removed'
             else:
                 await mgr.set(cid,op)
-                message='Capa do Control Center salva. A próxima publicação Telegraph compatível usará a nova capa.'
+                message='control center cover saved · used on the next Telegraph update'
         except (ValueError,PermissionError) as exc:
             message=str(exc)
         except Exception as exc:
             LOG.warning('panelcover failed: %s',type(exc).__name__)
-            message='Não foi possível validar a URL da imagem.'
+            message='could not check that image link'
         return await service.bot.send_message(chat_id=update.effective_chat.id,text=message)
 
     async def covers(update,context):
         names=registered_commands(app)
-        lines=['<b>CAPAS DISPONÍVEIS | MEDIA GUARD</b>']
+        lines=['<b>covers</b>']
         listed=set()
         for name,desc in COVER_DESCRIPTIONS.items():
             if name in names:
@@ -213,9 +209,9 @@ def install(app,service,handlers):
                 listed.add(name)
         for name in sorted(names-listed):
             if name.endswith('cover') or name.endswith('banner'):
-                lines.append(f'<b>/{html.escape(name)}</b> · Capa opcional registrada por outro módulo; consulte /help.')
-        lines.append('Use <code>/panelcover URL</code> para a capa do Control Center.')
-        lines.append('Comandos não instalados não são listados.')
+                lines.append(f'<b>/{html.escape(name)}</b> · optional cover · see /help')
+        lines.append('<code>/panelcover URL</code> sets the control center cover')
+        lines.append('commands not installed are not listed')
         return await service.bot.send_message(chat_id=update.effective_chat.id,text='\n'.join(lines),parse_mode='HTML')
 
     async def quiztopics(update,context):
@@ -226,20 +222,20 @@ def install(app,service,handlers):
             counts = info["counts"]
             pictures = info["visual"]
             lines = ["QUIZ | MATÉRIAS",
-                f"{sum(counts.values())} questões revisadas no catálogo fixo",
-                f"Fácil: {counts.get('easy',0)} | Médio: {counts.get('medium',0)} | Difícil: {counts.get('hard',0)}",
-                f"Imagens em médio: {pictures.get('medium',0)}/{counts.get('medium',0)}",
-                f"Imagens em difícil: {pictures.get('hard',0)}/{counts.get('hard',0)}",
-                "Mais 30 modelos paramétricos sob demanda, sem reciclagem",
+                f"{sum(counts.values())} reviewed questions",
+                f"easy {counts.get('easy',0)} · medium {counts.get('medium',0)} · hard {counts.get('hard',0)}",
+                f"images in medium · {pictures.get('medium',0)}/{counts.get('medium',0)}",
+                f"images in hard · {pictures.get('hard',0)}/{counts.get('hard',0)}",
+                "plus 30 generated templates on demand",
                 "Comandos: /quizeasy /quizmed /quizhard",
-                "Compatíveis: /quiz easy|medium|hard|random",
-                "", "MATÉRIAS DO CATÁLOGO:"]
+                "/quiz easy · medium · hard · random",
+                "", "subjects"]
             lines.extend(f"{category}: {amount}" for category,amount in sorted(info["subjects"].items()))
             return await service.bot.send_message(chat_id=update.effective_chat.id, text="\n".join(lines)[:3900],
                 message_thread_id=getattr(update.effective_message,"message_thread_id",None))
         from ..quiz_cognitive import OBJECTIVE
         counts=Counter(row[1] for row in OBJECTIVE)
-        lines=['<b>QUIZ | MATÉRIAS</b>',f'{len(OBJECTIVE)} perguntas disponíveis']
+        lines=['<b>quiz subjects</b>',f'{len(OBJECTIVE)} questions']
         lines.extend(f'{html.escape(sub)}: {qty}' for sub,qty in sorted(counts.items()))
         lines.append('Modos: /quiz easy, /quiz medium, /quiz hard, /quiz random.')
         return await service.bot.send_message(chat_id=update.effective_chat.id,text='\n'.join(lines),parse_mode='HTML')
@@ -251,11 +247,11 @@ def install(app,service,handlers):
             return
         available=await ocr.langs_available()
         configured=ocr.languages(available)
-        text=('TRS OCR | Tesseract: '+ ('ativo' if available else 'indisponível') +
-              '\nIdiomas instalados: '+ (', '.join(available) if available else 'nenhum')+
-              '\nIdiomas utilizados: '+ (configured or 'nenhum')+
-              '\nRusso precisa de tesseract-ocr-rus; inglês de tesseract-ocr-eng.'+
-              '\nWEBP e WEBM: OCR. TGS: prévia estática, quando disponível.')
+        text=('<b>sticker OCR</b>\nTesseract · '+ ('on' if available else 'unavailable') +
+              '\ninstalled · '+ (', '.join(available) if available else 'none')+
+              '\nin use · '+ (configured or 'none')+
+              '\nRussian needs tesseract-ocr-rus · English needs tesseract-ocr-eng'+
+              '\nWEBP and WEBM · OCR · TGS · still preview when available')
         return await service.bot.send_message(chat_id=update.effective_chat.id,text=text)
 
     app.add_handler(CommandHandler('panelcover',panelcover))
@@ -264,10 +260,10 @@ def install(app,service,handlers):
     app.add_handler(CommandHandler('trscheck',trscheck))
     from .. import handlers as handlers_mod
     for name,description in (
-        ('covers','Lista capas e funções realmente disponíveis'),
-        ('quiztopics','Lista as matérias do quiz'),
-        ('panelcover','Configura a capa do Control Center no Telegraph'),
-        ('trscheck','Diagnóstico dos idiomas OCR das figurinhas')):
+        ('covers','list the covers you can set'),
+        ('quiztopics','list quiz subjects'),
+        ('panelcover','set the control center Telegraph cover'),
+        ('trscheck','sticker OCR languages')):
         target=handlers_mod.ADMIN if name in ('panelcover','trscheck') else handlers_mod.COMMON
         if not any(k==name for k,_ in target):target.append((name,description))
     service._mg_clean_62714=True

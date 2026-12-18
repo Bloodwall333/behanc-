@@ -17,8 +17,7 @@ from telegram.error import NetworkError, TimedOut, RetryAfter, TelegramError
 from telegram.ext import ApplicationHandlerStop, CommandHandler
 
 from .ranking_manager import get_top_users
-from .w_blackglass_v62726 import generate_w_card, VERSION
-from .w_blackglass_v62726 import BG as _RANK_BG, HERO as _RANK_HERO
+VERSION = 'ui-kit'
 from ..perf_refinement_v62765 import RANKING_CACHE, flag as _mg65_flag
 
 LOG = logging.getLogger('media_guard.xp.blackglass26')

@@ -27,8 +27,7 @@ class MusicTelegraph:
             elements=[]
             if pic:elements.append(node('figure',node('img',src=pic)))
             elements.extend([node('h3',str(track.title)[:180]),node('p','Artist: '+str(track.artist)[:140]),
-                             node('p','Duration: '+duration_label(track.duration)),
-                             node('p','Source: '+str(track.source)[:80]),node('p','Status: playing when published')])
+                             node('p','Duration: '+duration_label(track.duration))])
             try:
                 token=await pub.access_token()
                 data={'access_token':token,'title':str(track.title)[:180],

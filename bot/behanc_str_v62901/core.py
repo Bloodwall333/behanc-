@@ -89,7 +89,7 @@ def _cover_url(url: str) -> tuple[str,str]:
     """Accept only HTTPS ImgBB direct images or its public image landing pages."""
     from urllib.parse import unquote
     if not isinstance(url,str) or len(url)>600 or any(ord(c)<33 for c in url):
-        raise ValueError('Link inválido')
+        raise ValueError('invalid link')
     u=urlsplit(url)
     if (u.scheme!='https' or u.hostname not in IMG_ALLOWED or u.port or
         u.username or u.password or u.query or u.fragment):
@@ -97,13 +97,13 @@ def _cover_url(url: str) -> tuple[str,str]:
     path=unquote(u.path)
     if (not path.startswith('/') or '..' in path or '\\' in path or
         '%' in path or len(path)>400):
-        raise ValueError('Caminho de capa inválido')
+        raise ValueError('invalid cover path')
     if u.hostname!='i.ibb.co':
         if not re.fullmatch(r'/[A-Za-z0-9_-]{3,80}/?',path):
-            raise ValueError('Página ImgBB inválida')
+            raise ValueError('invalid ImgBB page')
         return 'page',url
     if (not re.fullmatch(r'/[A-Za-z0-9_-]{3,100}/[A-Za-z0-9_.-]{1,180}\.(?:jpg|jpeg|png|webp)',path,re.I)):
-        raise ValueError('Imagem ImgBB inválida')
+        raise ValueError('invalid ImgBB image')
     return 'image',url
 
 
@@ -238,19 +238,19 @@ class Converter:
         replied=getattr(msg,'reply_to_message',None)
         media=can_be_media(replied) if replied else None
         if not media:
-            await msg.reply_text('Responda a um vídeo ou áudio com str.',do_quote=False)
+            await msg.reply_text('reply to a video or audio with /str',do_quote=False)
             raise ApplicationHandlerStop
         size=getattr(media,'file_size',None)
         if size is not None and size>SOURCE_LIMIT:
-            await msg.reply_text('Arquivo acima do limite de download da Bot API pública (20 MB).',do_quote=False)
+            await msg.reply_text('file is over the 20 MB Bot API limit',do_quote=False)
             raise ApplicationHandlerStop
         key=(int(msg.chat_id),int(user.id))
         async with self.guard_lock:
             if key in self.jobs:
-                await msg.reply_text('Você já possui uma conversão ativa neste grupo.',do_quote=False)
+                await msg.reply_text('you already have a conversion running here',do_quote=False)
                 raise ApplicationHandlerStop
             if len(self.jobs)>=MAX_GLOBAL_JOBS:
-                await msg.reply_text('Conversor ocupado. Tente novamente quando uma conversão terminar.',do_quote=False)
+                await msg.reply_text('converter busy · try again when one finishes',do_quote=False)
                 raise ApplicationHandlerStop
             if not self._admit(*key):
                 raise ApplicationHandlerStop
@@ -293,13 +293,13 @@ class Converter:
                     field,value=line.decode('utf-8','replace').strip().split('=',1)
                     if field in ('out_time_us','out_time_ms'):
                         seconds=int(value)/1_000_000
-                        await self._status(job,progress_pct(seconds,duration),'Convertendo áudio')
+                        await self._status(job,progress_pct(seconds,duration),'converting audio')
                 except (ValueError,TypeError):pass
             returncode=await asyncio.wait_for(p.wait(),timeout=15)
             stderr=(await errtask).decode('utf-8','replace')
             if returncode!=0:
                 LOG.warning('str ffmpeg failed exit=%s detail=%s',returncode,stderr[-200:])
-                raise RuntimeError('Arquivo sem trilha de áudio utilizável ou falha no FFmpeg')
+                raise RuntimeError('no usable audio track or FFmpeg failed')
         except BaseException:
             if p.returncode is None:
                 p.terminate()
@@ -314,7 +314,7 @@ class Converter:
         try:
             async with self.convert_gate:
                 if job.cancelled:return
-                await self._status(job,2,'Recebendo mídia',True)
+                await self._status(job,2,'receiving media',True)
                 src=job.directory/'source.bin'
                 obj=await self.bot.get_file(job.source_id)
                 if getattr(obj,'file_size',None) and obj.file_size>SOURCE_LIMIT:
@@ -329,23 +329,23 @@ class Converter:
                 del raw
                 if src.stat().st_size>SOURCE_LIMIT:
                     raise RuntimeError('Arquivo acima do limite de download (20 MB)')
-                await self._status(job,15,'Convertendo áudio',True)
+                await self._status(job,15,'converting audio',True)
                 duration=await self._ffprobe(src)
                 if duration>MAX_DURATION:
-                    raise RuntimeError('Áudio maior que 30 minutos: limite conservador para MP3 via Bot API pública')
+                    raise RuntimeError('audio is over 30 minutes')
                 if duration<=0:
                     LOG.info('str ffprobe duration unknown; FFmpeg will validate audio')
                 job.tmp_mp3=job.directory/'converted.mp3'
                 job.stage='encoding'
                 await self._encode(job,src,duration)
                 if not job.tmp_mp3.is_file() or not job.tmp_mp3.stat().st_size:
-                    raise RuntimeError('A mídia não contém áudio válido')
+                    raise RuntimeError('no valid audio in this media')
                 if job.tmp_mp3.stat().st_size>OUTPUT_LIMIT:
-                    raise RuntimeError('MP3 excedeu o limite de envio da Bot API pública')
+                    raise RuntimeError('MP3 is over the Bot API upload limit')
                 src.unlink(missing_ok=True)
                 job.stage='artist'
-                await self._status(job,100,'Áudio pronto',True)
-                prompt_text='Artista\nResponda com o nome (mín. 1 caractere).'
+                await self._status(job,100,'audio ready',True)
+                prompt_text='artist\nreply with the name'
                 try:
                     prompt=await self.bot.send_message(chat_id=job.chat, text=prompt_text,
                         reply_markup=ForceReply(selective=True),reply_to_message_id=job.request_id,
@@ -363,7 +363,7 @@ class Converter:
             raise
         except Exception as exc:
             LOG.warning('str conversion failed: %s',type(exc).__name__)
-            await self._status(job,job.pct,'Não foi possível converter este arquivo.',True)
+            await self._status(job,job.pct,'could not convert this file',True)
             try:await self.bot.send_message(chat_id=job.chat,text=str(exc)[:220],message_thread_id=job.thread_id)
             except Exception:pass
             await self._forget(job)
@@ -372,7 +372,7 @@ class Converter:
         await asyncio.sleep(seconds)
         if self.jobs.get((job.chat,job.user)) is job and job.stage in ('artist','title','cover'):
             await self._forget(job)
-            try:await self.bot.send_message(job.chat,'Conversão expirada. Use str novamente.',message_thread_id=job.thread_id)
+            try:await self.bot.send_message(job.chat,'conversion expired · run /str again',message_thread_id=job.thread_id)
             except Exception:pass
 
     async def _cover_from_url(self, url: str) -> bytes:
@@ -395,18 +395,18 @@ class Converter:
                                 direct=remote;break
                             continue
                         if page.status_code!=200 or 'text/html' not in page.headers.get('content-type','').lower():
-                            raise ValueError('Página ImgBB indisponível')
+                            raise ValueError('ImgBB page unavailable')
                         payload=bytearray()
                         async for chunk in page.aiter_bytes():
                             payload.extend(chunk)
-                            if len(payload)>400_000:raise ValueError('Página ImgBB muito grande')
+                            if len(payload)>400_000:raise ValueError('ImgBB page too large')
                         parser=_ImgBBMeta();parser.feed(payload.decode('utf-8','replace'))
                         for candidate in parser.matches:
                             try:
                                 k,direct=_cover_url(candidate)
                                 if k=='image':break
                             except (ValueError,TypeError):continue
-                        else:raise ValueError('Página não expõe uma imagem ImgBB válida; use o link direto')
+                        else:raise ValueError('no ImgBB image on that page · use the direct link')
                         break
                 else:raise ValueError('Redirecionamentos ImgBB em excesso')
                 # BEHANC_OPTIMIZER_62948: redirect-to-image already sets direct.
@@ -414,17 +414,17 @@ class Converter:
             else:direct=remote
             async with client.stream('GET',direct,headers={'Accept':'image/jpeg,image/png,image/webp'}) as response:
                 if response.status_code!=200:
-                    raise ValueError('Imagem ImgBB indisponível')
+                    raise ValueError('ImgBB image unavailable')
                 ctype=response.headers.get('content-type','').lower().split(';',1)[0].strip()
                 if ctype not in ('image/jpeg','image/png','image/webp','application/octet-stream'):
-                    raise ValueError('Resposta não é uma imagem')
+                    raise ValueError('not an image')
                 sz=response.headers.get('content-length','')
                 if sz.isdigit() and int(sz)>MAX_COVER_BYTES:raise ValueError('Imagem excede 6 MB')
                 data=bytearray()
                 async for chunk in response.aiter_bytes():
                     data.extend(chunk)
                     if len(data)>MAX_COVER_BYTES:raise ValueError('Imagem excede 6 MB')
-                if not _image_magic(data):raise ValueError('Imagem inválida')
+                if not _image_magic(data):raise ValueError('invalid image')
                 return bytes(data)
 
     async def _cover_from_telegram(self, media) -> bytes:
@@ -462,7 +462,7 @@ class Converter:
                     p.kill();await p.wait();raise ValueError('Tempo excedido ao processar a capa')
                 if p.returncode!=0 or not path.is_file():
                     LOG.debug('str cover normalization failed: %s',err[-120:])
-                    raise ValueError('Não foi possível decodificar esta imagem')
+                    raise ValueError('could not read this image')
             if thumb.stat().st_size>=195*1024:
                 raise ValueError('Miniatura muito grande; escolha outra capa')
             if cover.stat().st_size>850*1024:raise ValueError('Imagem de capa muito grande')
@@ -512,7 +512,7 @@ class Converter:
             LOG.warning('str metadata failed code=%s stderr=%s',p.returncode,err[-200:].decode('utf-8','replace'))
             raise RuntimeError('Falha ao inserir os metadados ou a capa no MP3')
         if not target.is_file() or not target.stat().st_size or target.stat().st_size>OUTPUT_LIMIT:
-            raise RuntimeError('MP3 indisponível ou acima de 49 MB')
+            raise RuntimeError('MP3 unavailable or over 49 MB')
         return target
 
     async def text_reply(self,update,context):
@@ -532,25 +532,25 @@ class Converter:
             elif txt.lower().startswith('https://'):
                 action=dict(url=txt)
             else:
-                await msg.reply_text('Capa: envie link ImgBB, JPEG ou Pular.',do_quote=False)
+                await msg.reply_text('cover · send an ImgBB link, a JPEG or Pular to skip',do_quote=False)
                 raise ApplicationHandlerStop
             await self._cover_action(job,msg,action)
             raise ApplicationHandlerStop
         if not reply or job.stage not in ('artist','title') or reply.message_id!=job.prompt_id:return
         if not valid_tag(txt):
-            await msg.reply_text('Nome inválido. Utilize 1 a 100 caracteres.',do_quote=False)
+            await msg.reply_text('name must be 1 to 100 characters',do_quote=False)
             raise ApplicationHandlerStop
         if job.stage=='artist':
             job.artist=txt
             job.stage='title'
-            prompt=await msg.reply_text('Título\nResponda com o nome da música.',
+            prompt=await msg.reply_text('title\nreply with the track name',
                 do_quote=False,reply_markup=ForceReply(selective=True))
             job.prompt_id=prompt.message_id
             self.progress_ids[(job.chat,job.prompt_id)]=key
         elif job.stage=='title':
             job.title=txt
             job.stage='cover'
-            prompt=await msg.reply_text('Capa · opcional\nJPEG, link ImgBB ou Pular.\nPara usar foto do grupo, responda à imagem com /strcapa.',
+            prompt=await msg.reply_text('cover optional\nJPEG, ImgBB link or Pular to skip\nto use a group photo, reply to it with /strcapa',
                 do_quote=False,reply_markup=ForceReply(selective=True))
             job.prompt_id=prompt.message_id
             self.progress_ids[(job.chat,job.prompt_id)]=key
@@ -561,13 +561,13 @@ class Converter:
             succeeded=await self._set_cover(job,**action)
             if succeeded:
                 try:await self.bot.edit_message_text(chat_id=job.chat,message_id=job.prompt_id,
-                    text='Capa aplicada' if job.cover_jpeg else 'Sem capa')
+                    text='cover added' if job.cover_jpeg else 'no cover')
                 except Exception:pass
         except (ValueError,TimeoutError) as exc:
-            await msg.reply_text('Capa inválida: '+str(exc)[:130]+'. Tente novamente ou responda Pular.',do_quote=False)
+            await msg.reply_text('cover rejected · '+str(exc)[:130]+' · try again or reply Pular',do_quote=False)
         except Exception as exc:
             LOG.warning('str cover retrieval failed: %s',type(exc).__name__)
-            await msg.reply_text('Não foi possível obter a capa. Tente outro JPEG/link ou Pular.',do_quote=False)
+            await msg.reply_text('could not get the cover · try another JPEG or link, or Pular',do_quote=False)
 
     async def cover_media_reply(self,update,context):
         if not self._allowed(update) or not update.effective_user:return
@@ -596,7 +596,7 @@ class Converter:
         elif len(args)==1 and args[0].startswith('https://'):
             await self._cover_action(job,msg,dict(url=args[0]))
         else:
-            await msg.reply_text('Responda a uma fotografia JPEG com /strcapa.',do_quote=False)
+            await msg.reply_text('reply to a JPEG photo with /strcapa',do_quote=False)
         raise ApplicationHandlerStop
 
     async def _send(self,job):
@@ -621,7 +621,7 @@ class Converter:
             raise
         except Exception as exc:
             LOG.warning('str sending failed: %s',type(exc).__name__)
-            try:await self.bot.send_message(job.chat,'Falha no envio do MP3. '+str(exc)[:140],message_thread_id=job.thread_id)
+            try:await self.bot.send_message(job.chat,'could not send the MP3 · '+str(exc)[:140],message_thread_id=job.thread_id)
             except Exception:pass
             await self._forget(job)
 
@@ -646,8 +646,8 @@ class Converter:
         chat=int(update.effective_chat.id); uid=int(update.effective_user.id)
         staff=await self._staff(chat,uid)
         jobs=[j for j in self.jobs.values() if j.chat==chat and (staff or j.user==uid)]
-        if not jobs:txt='Nenhuma conversão ativa.'
-        else:txt='Conversões ativas: '+', '.join(f'{j.user} · {j.pct}% · {j.stage}' for j in jobs[:5])
+        if not jobs:txt='no conversions running'
+        else:txt='running conversions · '+', '.join(f'{j.user} · {j.pct}% · {j.stage}' for j in jobs[:5])
         await update.effective_message.reply_text(txt,do_quote=False)
         raise ApplicationHandlerStop
 
@@ -661,19 +661,19 @@ class Converter:
             candidate=self.progress_ids.get((chat,reply.message_id))
             if candidate:
                 if candidate[1]!=uid and not staff:
-                    await update.effective_message.reply_text('Somente o autor ou um administrador autorizado pode cancelar esta conversão.',do_quote=False)
+                    await update.effective_message.reply_text('only the requester or an admin can cancel this',do_quote=False)
                     raise ApplicationHandlerStop
                 key=candidate
         job=self.jobs.get(key)
         if not job:
-            await update.effective_message.reply_text('Nenhuma conversão correspondente.',do_quote=False)
+            await update.effective_message.reply_text('no matching conversion',do_quote=False)
             raise ApplicationHandlerStop
         job.cancelled=True
         if job.task and not job.task.done():
             job.task.cancel()
             await asyncio.gather(job.task,return_exceptions=True)
         await self._forget(job)
-        await update.effective_message.reply_text('Conversão cancelada.',do_quote=False)
+        await update.effective_message.reply_text('conversion cancelled',do_quote=False)
         raise ApplicationHandlerStop
 
     async def staff_commands(self,update,context):
@@ -681,7 +681,7 @@ class Converter:
         chat=int(update.effective_chat.id);uid=int(update.effective_user.id)
         if not await self._staff(chat,uid):
             raise ApplicationHandlerStop
-        txt='Comandos de administração do grupo: '+', '.join(ADMIN_LIST)+'.\nPermissões nativas do Telegram são respeitadas. Comandos exclusivos do proprietário permanecem privados.'
+        txt='group admin commands · '+', '.join(ADMIN_LIST)+'\nTelegram permissions apply · owner commands stay private'
         await update.effective_message.reply_text(txt,do_quote=False)
         raise ApplicationHandlerStop
 

@@ -18,7 +18,7 @@ import sys
 import time
 import threading
 
-from .call_media import ffmpeg_commands, local_media, probe_media, video_dimensions, verify_video_frames, verify_audio_samples
+from .call_media import ffmpeg_commands, local_media, probe_media, video_dimensions, verify_video_frames
 from .voice import VoiceSettings, flood_seconds
 
 PROTOCOL = sys.stdout
@@ -280,7 +280,8 @@ class NativeEngine:
         await open_authenticated_session(self.client)
         # MG_VOICE_PEER_WARM_62711
         from .voice_peer_warm_v62711 import warm_voice_target
-        await warm_voice_target(self.client, self.cfg.chat_id)
+        await warm_voice_target(self.client, self.cfg.chat_id,
+                                cache=Path(self.root) / 'voice_runtime' / 'peer.json')
         self.calls = PyTgCalls(self.client)
 
         async def update(client, event):
@@ -439,20 +440,7 @@ class NativeEngine:
                             self._validated_preflight[str(probe_path)] = identity
                     else:
                         logging.info('Video preflight reused for unchanged local media')
-            # MG39: only pass proven local PCM to the native Shell source.
-            # Do NOT run this on a growing progressive HTTP spool.
-            if has_audio and not (isinstance(path, str) and path.startswith('http://127.0.0.1:')):
-                # A verified, unchanged local file does not need a second decode
-                # on a rapid replay/seek. Progressive HTTP is NEVER cached.
-                self._mg73_stage = 'audio_preflight'
-                stamp = probe_path.stat()
-                _mg73_key = (str(probe_path), stamp.st_size, stamp.st_mtime_ns,
-                             request.get('start_seconds', 0))
-                if self._mg73_audio_preflight.get(str(probe_path)) != _mg73_key:
-                    await verify_audio_samples(path, start_seconds=request.get('start_seconds', 0))
-                    if len(self._mg73_audio_preflight) >= 12:
-                        self._mg73_audio_preflight.clear()
-                    self._mg73_audio_preflight[str(probe_path)] = _mg73_key
+            # Audio was probed once above; extra ffmpeg decodes only delayed the start.
             # Stable profile changes video dimensions, never audio fidelity.
             audio_rate = 48000
             offset = request.get('start_seconds', 0)
@@ -466,19 +454,8 @@ class NativeEngine:
                 has_audio=has_audio, duration=probe.get('format', {}).get('duration'),
                 start_seconds=offset, source_video=video_meta)
             # MG56_AUDIO_SAFE_PATCH: must remain an independent complete statement.
-            from .av_quality_v62856 import verify_audio_pcm, unmute_native_audio
+            from .av_quality_v62856 import unmute_native_audio
             _mg56_pcm = {'status': 'not_checked', 'samples': 0}
-            if has_audio:
-                try:
-                    _mg56_pcm = await verify_audio_pcm(
-                        audio_cmd, has_audio=has_audio, source_path=path,
-                        cache=self._mg56_pcm_cache, timeout=2.0)
-                except asyncio.CancelledError:
-                    raise
-                except Exception as _mg56_error:
-                    # Observability failure must never suppress otherwise playable media.
-                    logging.warning('MG56 AUDIO | pcm_check_failed=%s',
-                                    type(_mg56_error).__name__)
             # MG50: restaura o caminho direto da v6.27.40: FFmpeg ->
             # PCM s16le 48 kHz stereo -> NTgCalls SHELL. Sem cache de PCM,
             # mixagem auxiliar, tail, Matroska sidecar ou transcodificacao

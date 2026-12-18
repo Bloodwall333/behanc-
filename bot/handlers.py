@@ -234,7 +234,7 @@ Group administration commands require actual Telegram group administrator status
 
 # Native command descriptions use English, except Arabic moderation output.
 ADMIN.append(('tcover', 'Set the command directory Telegraph cover'))
-OWNER_ONLY = [('screencover', 'Configure the /screen photo and Telegraph report'), ('tcover', 'Set the command directory Telegraph cover'), ('shipcover', 'Set the ship-result bot icon'), ('visualcover', 'Set XP, level, ranking, philosophy or admin cover'), ('wcover', 'Set the ranking header cover'), ('xpcover', 'Set the XP Telegraph cover'), ('dcover', 'Set the global logo on generated bot images'), ('fcover', 'Definir o banner superior da filosofia'), ('fportrait', 'Definir o retrato da filosofia')]
+OWNER_ONLY = [('screencover', 'Configure the /screen photo and Telegraph report'), ('tcover', 'Set the command directory Telegraph cover'), ('shipcover', 'Set the ship-result bot icon'), ('wcover', 'Set the ranking header cover'), ('xpcover', 'Set the XP Telegraph cover'), ('dcover', 'Set the global logo on generated bot images'), ('fcover', 'Set the philosophy background'), ('fportrait', 'Set the philosophy portrait')]
 
 
 def protected(function):
@@ -260,10 +260,9 @@ def protected(function):
             ref = await self.s.errors.record(
                 'source_size_limit' if oversized else 'source_unavailable',
                 exc, chat.id if chat else None)
-            message = ('A fonte ultrapassou o limite seguro de transferência. '
-                       'Tente outra origem ou consulte /errors. '
+            message = ('source is over the transfer limit · try another link or see /errors '
                        if oversized else
-                       'A fonte externa está indisponível. Consulte /errors. ')
+                       'source unavailable · see /errors ')
             try:
                 if update.callback_query:
                     await update.callback_query.answer((message + f'Ref: {ref}')[:180], show_alert=True)
@@ -393,8 +392,7 @@ class Handlers:
             rows.append([Button('Screen Controls',callback_data=f'sc:show:{cid}')])
             text += '\nUse /play, /screen and /call for media and voice.'
         elif section=='appearance':
-            text += ('\nSet an HTTPS visual cover in the group with\n'
-                     '/visualcover xp|level|ranking|philosophy|admin URL')
+            text += ('\nbackgrounds · /wcover /dcover /xplevelbg /shipcover /acover /fcover')
         elif section=='system':
             text += '\nUse /callhealth and /errors for service diagnostics.'
         for row in (('general','content','media'),('appearance','system')):
@@ -456,8 +454,8 @@ class Handlers:
                 raise ValueError('This upload request is invalid, expired or belongs to another member.')
             self.upload_selection[update.effective_user.id] = token
             return await safe_reply(update.effective_message,
-                'Screen · envio privado\nEnvie um MP4 como vídeo ou documento. '
-                f'Limite: {upload_limit_bytes() // (1024*1024)} MiB via MTProto. '
+                'screen private upload\nsend one MP4 as video or file · '
+                f'limit {upload_limit_bytes() // (1024*1024)} MiB via MTProto. '
                 'The file will be validated and played in your group call, then deleted. '
                 'This request expires in 15 minutes.')
         is_admin = await self.refresh_private_commands(update.effective_user.id)
@@ -510,7 +508,7 @@ class Handlers:
         except Exception as exc:
             logging.getLogger('media_guard.help').warning('Telegraph help unavailable: %s',type(exc).__name__)
             return await safe_reply(update.effective_message,
-                'O guia de comandos está temporariamente indisponível. Tente novamente mais tarde.')
+                'command guide unavailable · try again later')
 
     @protected
     async def tcover_command(self, update, context):
@@ -527,13 +525,13 @@ class Handlers:
             if arg.casefold() in ('status','show'):
                 configured=bool(helper.cover(scope))
                 return await safe_reply(update.effective_message,
-                    'Capa de comandos: configurada.' if configured else 'Capa de comandos: não configurada.')
+                    'commands cover · set' if configured else 'commands cover · not set')
             if arg.casefold() in ('remove','off','clear','remover'):
                 await helper.change_cover(scope,'remove')
-                return await safe_reply(update.effective_message,'Capa de comandos removida.')
+                return await safe_reply(update.effective_message,'commands cover removed')
             await helper.change_cover(scope,arg)
             return await safe_reply(update.effective_message,
-                'Capa salva. A página será atualizada na próxima consulta, respeitando os limites do Telegraph.')
+                'commands cover saved · the page updates on next view')
         except (ValueError,PermissionError) as exc:
             return await safe_reply(update.effective_message,str(exc))
 
@@ -545,12 +543,12 @@ class Handlers:
         try:
             await self._help_publisher().send_link(query.message,context.application,query.message.chat.id)
         except Exception:
-            await query.answer('Página indisponível no momento.',show_alert=True)
+            await query.answer('page unavailable right now',show_alert=True)
 
     @protected
     async def id_command(self, update, context):
         await safe_reply(update.effective_message, 
-            f"<b>Identificadores</b>\nUsuário: <code>{update.effective_user.id}</code>\nGrupo: <code>{update.effective_chat.id}</code>", parse_mode="HTML")
+            f"<b>ids</b>\nuser · <code>{update.effective_user.id}</code>\ngroup · <code>{update.effective_chat.id}</code>", parse_mode="HTML")
 
     @protected
     async def groups_command(self, update, context):
@@ -1156,9 +1154,8 @@ class Handlers:
             self.upload_selection[user.id] = token
             uri = f'https://t.me/{self.s.bot.username}?start=upload_{token}'
             return await safe_reply(msg,
-                'Screen · upload\nOpen the private chat, press START and send one MP4 '
-                f'(até {upload_limit_bytes() // (1024*1024)} MiB). '
-                'Arquivo temporário eliminado após a transmissão.',
+                'screen upload\nopen the private chat, press START and send one MP4 '
+                f'(up to {upload_limit_bytes() // (1024*1024)} MiB) · the file is deleted after playing',
                 reply_markup=Markup([[Button('Send MP4 privately', url=uri)]]))
         is_photo = action == 'photo'
         is_fast = action == 'fast'
@@ -1374,7 +1371,7 @@ class Handlers:
             uri = f'https://t.me/{self.s.bot.username}?start=upload_{token}'
             await query.answer('Open the private-chat upload link in the new message.')
             await self.s.bot.send_message(cid,
-                f'Screen · envio privado\nEnvie um MP4 de até {upload_limit_bytes() // (1024*1024)} MiB.',
+                f'screen private upload\nsend one MP4 up to {upload_limit_bytes() // (1024*1024)} MiB',
                 reply_markup=Markup([[Button('UPLOAD YOUR MP4', url=uri)]]))
             return
         if action == 'show':
@@ -1424,7 +1421,7 @@ class Handlers:
             sent = await self.s.music_yesorno.ask(cid,update.effective_user.id,source='manual')
             if sent:
                 return None
-            return await safe_reply(update.effective_message,'Music · Nenhuma faixa ativa ou confirmação pendente.')
+            return await safe_reply(update.effective_message,'music nothing playing')
         elif command == 'volume':
             if len(context.args) != 1 or not context.args[0].isdigit():
                 raise ValueError('Use /volume 1-200.')

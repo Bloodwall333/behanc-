@@ -1,5 +1,29 @@
 # Changelog
 
+## 8.0
+
+- Novo design em todas as imagens: fundo vinho, pílulas de vidro, trilho com destaque brilhante, fonte Inter embutida (assets/fonts). Kit único em bot/ui (kit.py, cards.py); rankings, top 3, membro, subida de nível, perfil, ship, citação, filosofia, quiz, atividade, chamadas, mensagens do dia, integridade, hub e boas-vindas refeitos.
+- Removidos: foto nua padrão do /philosophy, foto real embutida no /w, cópia da tela de perfil do Telegram no /profile, marca "ville", renders mortos.
+- Página de música no Telegraph removida: a música só toca.
+- Console: olho ASCII removido; log simples linha por linha (cerca de 12x menos CPU).
+
+## 7.7
+
+- /play não para mais a música atual: o pedido entra na fila (só playlists automáticas em andamento são encerradas). Antes, todo /play com nome deixava a call muda durante busca, download e entrada.
+- A fila não trava mais esperando quem pediu entrar na call; a checagem de presença passou de 9 s para 30 s.
+- Busca e download rápidos: busca respeita o prazo pedido (sem a regravação para 65 s), sem terceira tentativa, download 90 s com fragmentos paralelos. Buscas de pessoas diferentes não esperam mais uma pela outra (fim da trava por grupo e do intervalo de 4 s).
+- Um só pré-download da próxima música (eram dois baixando a mesma coisa e roubando CPU do ffmpeg), com prazo de 60 s.
+- Áudio: /skip não pausa mais a faixa antiga (o estado pausado podia vazar como mudo na próxima). Fim precoce repetido pula para a próxima em vez de ficar em silêncio. Sem as duas decodificações extras de ffmpeg antes de cada faixa.
+- Voz (MTProto): o acesso ao grupo fica salvo entre inícios, sem varrer 600 conversas. Contador de reinícios zera a cada boot e espera bem menos (5 s em vez de 30 s; teto 60 s em vez de 15 min). Sem reciclar o worker por sondagem inconclusiva. A música espera o worker terminar de subir (até 180 s) em vez de desistir em 32 s.
+- Importação do Pyrogram para envios grandes saiu do loop principal (o bot congelava).
+- Moderação viva de novo: anti-link, guarda de mídia com legenda, respostas do quiz, AFK e menções voltam a receber texto comum. Comandos sem barra continuam desligados (BEHANC_PLAIN_COMMANDS=1 liga).
+- Faxina no boot: pastas temporárias de música, tela, links e downloads, rascunhos no /tmp, travas velhas, contador de reinícios da voz e logs que só cresciam. Bancos, sessões, .env e estado ficam.
+- Olho do console a 6 quadros por segundo (era 10).
+- Agendador de conteúdo consulta o banco a cada 5 s (era 1 s).
+- Outra cópia com o mesmo token não derruba mais o Behanc: no conflito ele segura o polling e volta a puxar em segundos, cortando a outra (uma cópia antiga do Behanc sai sozinha a cada conflito). Aviso ao admin no máximo a cada 10 min.
+- `setMyName` só quando o nome muda (chamar a cada boot rendeu bloqueio de 6 h).
+- Removido: OSINT (/dork e variantes, /research, /sherlock, /domain, /synth) e o remendo morto music_fast_v617.
+
 ## 7.6.1
 
 - Olho torto/rasgado no Termux: quadros grandes chegavam em pedaços e o Termux desenhava metade velha, metade nova. Quadros agora 3 a 5 vezes menores (fundo sem pulso, íris em anéis lisos, branco do olho iluminado pelo centro, piscada barata), e cada quadro vai entre marcadores de saída sincronizada (DEC 2026).

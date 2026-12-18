@@ -146,14 +146,14 @@ class Search:
                 raise ValueError('Music search is busy. Please try again shortly.')
             async def lookup():
                 async with self.limit:
-                    stop = time.monotonic() + 15
+                    stop = time.monotonic() + 24
                     for source, prefix in (('YouTube','ytsearch6:'), ('SoundCloud','scsearch6:')):
                         remaining = int(stop-time.monotonic())
                         if remaining < 3:
                             break
                         try:
                             raw = await self.command(['--flat-playlist','--dump-single-json',
-                                '--',prefix+query], min(7, remaining))
+                                '--',prefix+query], min(12, remaining))
                             results = candidates(raw, source, maximum)
                         except asyncio.CancelledError:
                             raise

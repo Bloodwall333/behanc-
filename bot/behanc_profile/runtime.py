@@ -145,7 +145,7 @@ class Runtime:
         token=(msg.chat_id,msg.message_id)
         if token in self.seen:raise ApplicationHandlerStop
         if len(self.tasks)>=4:
-            try:await self._notice(update,context,'Perfil ocupado. Tente novamente.')
+            try:await self._notice(update,context,'profile busy · try again')
             except Exception:pass
             raise ApplicationHandlerStop
         self.seen.add(token)
@@ -163,7 +163,7 @@ class Runtime:
             if not await allowed(self.service,update):return
             user=await resolve(update,context)
             if user is None or getattr(user,'id',None) is None or getattr(user,'type',None) in ('group','supergroup','channel'):
-                await self._notice(update,context,'Não foi possível consultar esse perfil. Use /profile em resposta a uma mensagem.')
+                await self._notice(update,context,'could not load that profile · reply to a message with /profile')
                 return
             uid=user.id
             bio,uname,chat_photo=await get_bio(context.bot,uid)
@@ -175,7 +175,7 @@ class Runtime:
             if not name and hasattr(user,'full_name'):name=str(user.full_name)
             async with self.busy:
                 photo=await asyncio.wait_for(asyncio.to_thread(render,Profile(name,uname,bio,av)),timeout=20)
-            file=BytesIO(photo);file.name='BEHANC_profile.png'
+            file=BytesIO(photo);file.name='profile.jpg'
             # Avoid a private tg://user?id button: Telegram may forbid it
             # under the subject's privacy settings. The card remains public.
             keyboard=_profile_keyboard(uname)
@@ -215,7 +215,7 @@ class Runtime:
             LOG.warning('profile telegram_rejected chat=%s request=%s reason=%s',
                         msg.chat_id,msg.message_id,str(exc)[:150])
             try:
-                await self._notice(update,context,'Não foi possível enviar este perfil.')
+                await self._notice(update,context,'could not send this profile')
             except (TimedOut,NetworkError,asyncio.TimeoutError):
                 pass
             except Exception:
@@ -223,7 +223,7 @@ class Runtime:
         except Exception as exc:
             LOG.exception('profile failed chat=%s request=%s type=%s',msg.chat_id,msg.message_id,type(exc).__name__)
             try:
-                await self._notice(update,context,'Não foi possível gerar o perfil.')
+                await self._notice(update,context,'could not build the profile')
             except Exception:pass
 
 

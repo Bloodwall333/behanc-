@@ -34,9 +34,7 @@ _STAGING=re.compile(r'^(screen_inbox_|screen_|link_delivery_|large_download_|mus
 _MEDIA={'.jpg','.jpeg','.png','.webp','.gif','.mp4','.webm','.mkv','.mov',
         '.mp3','.opus','.m4a','.aac','.ogg','.flac','.wav','.part','.ytdl','.tmp','.bin'}
 _RENDER_LRU={
- 'bot.glass_visual_v62777.core':('font','background'),
- 'bot.glass_visual_v62777.ship':('_static_scene',),
- 'bot.philosophy_v62821':('face',),
+ 'bot.ui.kit':('background',),
 }
 
 

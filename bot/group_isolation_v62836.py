@@ -16,9 +16,9 @@ def current_group():
     raw = os.environ.get('MEDIAGUARD_ALLOWED_GROUP_IDS', '').strip()
     voice = os.environ.get('VOICE_CHAT_ID', '').strip()
     if not raw or not voice or not raw.lstrip('-').isdigit() or not voice.lstrip('-').isdigit():
-        raise RuntimeError('ISOLATION SAFE STOP: grupo principal ausente no ambiente')
+        raise RuntimeError('ISOLATION: set MEDIAGUARD_ALLOWED_GROUP_IDS and VOICE_CHAT_ID')
     if ',' in raw or ' ' in raw or int(raw) >= 0 or int(voice) != int(raw):
-        raise RuntimeError('ISOLATION SAFE STOP: configure EXATAMENTE UM grupo, igual ao VOICE_CHAT_ID')
+        raise RuntimeError('ISOLATION: configure exactly one group, equal to VOICE_CHAT_ID')
     return int(raw)
 
 

@@ -24,12 +24,12 @@ MAX_SAVED=2_500_000
 
 
 def encode_image(data,kind):
-    if not 100<=len(data)<=MAX_TRANSFER:raise ValueError('Arquivo inválido ou maior que 4 MB.')
+    if not 100<=len(data)<=MAX_TRANSFER:raise ValueError('invalid file or over 4 MB')
     with Image.open(io.BytesIO(data)) as src:
         if src.format not in ('JPEG','PNG','WEBP'):
             raise ValueError('Utilize JPEG, PNG ou WEBP.')
         if src.width*src.height>20_000_000 or min(src.size)<180:
-            raise ValueError('Dimensões incompatíveis.')
+            raise ValueError('unsupported size')
         im=ImageOps.exif_transpose(src).convert('RGB')
         if kind=='cover':
             if im.width / max(1,im.height)<1.2:
@@ -39,7 +39,7 @@ def encode_image(data,kind):
             im.thumbnail((1400,1400),Image.Resampling.LANCZOS)
         b=io.BytesIO();im.save(b,'JPEG',quality=86,optimize=True)
         body=b.getvalue()
-        if not 500<len(body)<=MAX_SAVED:raise ValueError('A imagem processada é muito grande.')
+        if not 500<len(body)<=MAX_SAVED:raise ValueError('processed image is too large')
         return body
 
 
@@ -71,21 +71,21 @@ class PhilosophyControls:
         user=update.effective_user
         if msg is None or user is None:return
         if user.id!=_owner_id():
-            await self._respond(context,msg,'Apenas o proprietário pode alterar essa imagem.');return
+            await self._respond(context,msg,'owner only');return
         path=(cover_path if kind=='cover' else portrait_path)(self.service.config.data_dir,msg.chat_id)
-        title='Banner' if kind=='cover' else 'Retrato'
+        title='background' if kind=='cover' else 'portrait'
         arg=' '.join(context.args or []).strip()
         if not arg:arg='set' if getattr(getattr(msg,'reply_to_message',None),'photo',None) else 'status'
         if arg.casefold() in ('off','remove','clear'):
             try:
                 if path.is_symlink():raise ValueError('Destino inseguro.')
                 await asyncio.to_thread(path.unlink,missing_ok=True)
-                await self._respond(context,msg,f'{title} removido.')
-            except (OSError,ValueError):await self._respond(context,msg,'Não foi possível remover a imagem.')
+                await self._respond(context,msg,f'{title} removed')
+            except (OSError,ValueError):await self._respond(context,msg,'could not remove the image')
             return
         if arg.casefold() in ('status','show'):
-            if path.is_file():value=f'{title} configurado para este grupo.'
-            else:value=('Sem banner personalizado.' if kind=='cover' else 'Retrato padrão ativo.')
+            if path.is_file():value=f'{title} set for this group'
+            else:value=('no custom background' if kind=='cover' else 'default portrait')
             await self._respond(context,msg,value)
             return
         try:
@@ -101,16 +101,16 @@ class PhilosophyControls:
                     raw=bytes(await f.download_as_bytearray(read_timeout=20))
                 else:
                     url=safe_link(arg)
-                    if urlsplit(url).scheme!='https':raise ValueError('Use HTTPS público.')
+                    if urlsplit(url).scheme!='https':raise ValueError('use a public https link')
                     raw,_,code=await self.service.web.bytes(url,limit=MAX_TRANSFER)
-                    if code!=200:raise ValueError('Imagem indisponível.')
+                    if code!=200:raise ValueError('image unavailable')
                 result=await asyncio.to_thread(encode_image,raw,kind)
                 await asyncio.to_thread(atomic_write,path,result)
         except (ValueError,OSError,TimeoutError) as exc:
             await self._respond(context,msg,str(exc)[:180]);return
         except Exception as exc:
             LOG.warning('Philosophy image update failed: %s',type(exc).__name__)
-            await self._respond(context,msg,'Não foi possível obter a imagem. Verifique a conexão.');return
+            await self._respond(context,msg,'could not fetch the image · check the link');return
         await self._respond(context,msg,f'{title} atualizado.')
 
     async def fcover(self,update,context):await self._handle(update,context,'cover')

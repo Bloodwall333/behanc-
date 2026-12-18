@@ -29,7 +29,7 @@ from telegram.ext import CommandHandler, ApplicationHandlerStop, filters
 from telegram.error import BadRequest, TelegramError
 from PIL import Image,ImageOps,ImageFile
 
-from .render import draw_scene
+from ..actv_glass_v62843.renderer import draw_scene
 
 LOG=logging.getLogger('media_guard.activity_v6265')
 MAX_PHOTO=2_000_000
@@ -155,12 +155,12 @@ class ActivityCommands:
         if not username:
             raise ValueError('Bot username unavailable for Add To Group link')
         rows = [
-            [InlineKeyboardButton('Adicionar Ao Grupo',
+            [InlineKeyboardButton('add to group',
                                   url=f'https://t.me/{username}?startgroup=setup&admin=delete_messages+pin_messages',
                                   style='success')],
-            [InlineKeyboardButton('Meus Grupos', callback_data='home:groups', style='primary')],
-            [InlineKeyboardButton('Comandos', callback_data='home:help', style='primary')],
-            [InlineKeyboardButton('Informações', callback_data='mgstart:info', style='primary')],
+            [InlineKeyboardButton('my groups', callback_data='home:groups', style='primary')],
+            [InlineKeyboardButton('commands', callback_data='home:help', style='primary')],
+            [InlineKeyboardButton('info', callback_data='mgstart:info', style='primary')],
         ]
         return InlineKeyboardMarkup(rows)
 
@@ -189,7 +189,7 @@ class ActivityCommands:
             await query.answer()
             from telegram import InlineKeyboardButton, InlineKeyboardMarkup
             keyboard=InlineKeyboardMarkup([[
-                InlineKeyboardButton('Voltar', callback_data='mgstart:home', style='primary')
+                InlineKeyboardButton('back', callback_data='mgstart:home', style='primary')
             ]])
             await query.edit_message_text('media guard\n\nnews · moderation · music · downloads · voice · group controls',
                                           reply_markup=keyboard, parse_mode=None)

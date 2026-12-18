@@ -140,29 +140,8 @@ async def reconcile_presence(controller, now, mode):
         controller.error = ''
         return
     if joined is None:
-        # No automatic action on an inconclusive result. An operator's explicit
-        # /call join is different: on an idle bot, permit ONE controlled reset
-        # even when the server cannot verify the cached participant. This makes
-        # /call join functional with PyTgCalls forks lacking participant probes.
-        if (forced and now-controller._v32_unknown_recycle_at >= 120
-                and now >= controller.flood_until
-                and not float(_diag(driver).get('retry_in') or 0)
-                and hasattr(driver, 'recycle_idle')):
-            controller._v32_unknown_recycle_at = now
-            # Forced/manual recovery only; active media ownership was already
-            # excluded before probing. The native media kind can be stale.
-            if hasattr(driver, '_media_kind'):
-                driver._media_kind = ''
-            try:
-                restarted = await driver.recycle_idle('mg32_manual_unverified')
-            except asyncio.CancelledError:
-                raise
-            except Exception as exc:
-                LOG.warning('Explicit voice rejoin deferred | error=%s',type(exc).__name__)
-                return
-            if restarted:
-                _set_stale(controller,now,'manual_reconnect_unverified',honour_cooldown=False)
-                controller._v32_generation=_diag(driver).get('generation')
+        # Inconclusive probe: never recycle a healthy worker on a guess. A cold
+        # restart under PRoot costs far more than an unverified participant list.
         return
     # Server- or native-confirmed absence: recycle *idle only*, honoring budget.
     controller._v32_miss_count += 1

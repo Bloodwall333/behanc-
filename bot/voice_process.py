@@ -97,11 +97,14 @@ class VoiceProcessDriver:
         self.root = Path(data_dir).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         identity = hashlib.sha256((str(settings.api_id) + ':' + settings.session_string).encode()).hexdigest()[:24]
-        self.budget = RestartBudget(self.root / 'voice_runtime' / f'restarts_{identity}.json',
-            maximum=env_int('VOICE_RESTART_MAX', 3, 1, 5),
-            window=env_int('VOICE_RESTART_WINDOW', 900, 60, 86400),
-            cooldown=env_int('VOICE_RESTART_COOLDOWN', 900, 60, 86400),
-            base_delay=env_int('VOICE_RESTART_DELAY', 30, 10, 300))
+        budget_file = self.root / 'voice_runtime' / f'restarts_{identity}.json'
+        # A fresh boot starts with a fresh budget; old failures must not keep voice dead.
+        budget_file.unlink(missing_ok=True)
+        self.budget = RestartBudget(budget_file,
+            maximum=env_int('VOICE_RESTART_MAX', 5, 1, 10),
+            window=env_int('VOICE_RESTART_WINDOW', 600, 60, 86400),
+            cooldown=env_int('VOICE_RESTART_COOLDOWN', 60, 30, 86400),
+            base_delay=env_int('VOICE_RESTART_DELAY', 5, 2, 300))
         self.rpc_timeout = env_int('VOICE_RPC_TIMEOUT', 120, 10, 120)
         # Startup may load thousands of Pyrogram modules under PRoot; this
         # budget is independent of the latency of normal RPC commands.
@@ -339,7 +342,7 @@ class VoiceProcessDriver:
         # asyncio Process.wait() may await pipe EOF after the parent died.
         # FFmpeg descendants can keep those pipes open; reap the group first.
         while proc.returncode is None:
-            await asyncio.sleep(.05)
+            await asyncio.sleep(.5)
         code = proc.returncode
         # Native FFmpeg children may remain alive after SIGSEGV.
         try:

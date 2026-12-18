@@ -98,7 +98,7 @@ def _attach_panel(service,handlers):
             # This content is a cover/legend only, not a stale copy of live settings.
             nodes=[{'tag':'figure','children':[{'tag':'img','attrs':{'src':url}}]},
                    {'tag':'h3','children':['MediaGuard • Control Center']},
-                   {'tag':'p','children':['Painel de administração do grupo. As configurações e os botões ativos estão na conversa privada do bot.']}]
+                   {'tag':'p','children':['group admin panel · the settings are in the bot DM']}]
             try:
                 link=await publisher.publish(int(chat_id),0,'control_center_cover_v62715',
                                            'MediaGuard • Control Center',nodes)

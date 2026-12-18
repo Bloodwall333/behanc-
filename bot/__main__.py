@@ -51,7 +51,7 @@ def _mg_drop_pending():
 
 
 def setup_logging(cfg):
-    """Full detail goes to logs/bot.log; the terminal gets the Behanc console."""
+    """Full detail goes to logs/bot.log; the terminal gets a short scrolling log (bot/console.py)."""
     cfg.log_dir.mkdir(parents=True, exist_ok=True)
     file_handler = RotatingFileHandler(cfg.log_dir / "bot.log", maxBytes=2_000_000, backupCount=4, encoding="utf-8")
     from .errors import RedactingFormatter
@@ -70,7 +70,7 @@ def process_lock(path):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
-            raise RuntimeError("Outro processo já está usando este diretório de dados.") from exc
+            raise RuntimeError("another process is using this data folder") from exc
         yield
 
 async def initialize_telegram_with_retry(app, attempts=3):
@@ -243,14 +243,6 @@ async def run(cfg):
     service.ship.install(app)
     from .profile_brand_v616 import install as install_profile_brand_v616
     install_profile_brand_v616(app, service)
-    from .dork_runtime_v572 import install as install_dork_v572
-    install_dork_v572(app, handlers)
-    from .dork_runtime_v573 import install as install_dork_v573
-    install_dork_v573(app, handlers)
-    from .dork_runtime_v575 import install as install_dork_v575
-    install_dork_v575(app, handlers)
-    from .dork_runtime_v576 import install as install_dork_v576
-    install_dork_v576(app, handlers)
     service.arena.install(app)
     # MG24_PHILOSOPHY_DIRECT_SOURCES: independent owner-only cover and portrait controls.
     from .philosophy_controls_v62821 import install as _install_philosophy_sources
@@ -272,13 +264,7 @@ async def run(cfg):
         _mg98_quiz(service, app)
     except Exception:
         logging.exception('MG98 quiz enhancement disabled safely')
-    # MEDIAGUARD_RESEARCH_580 / isolated extension
-    service.research = None
-    try:
-        from .research_hub.runtime import install as install_research_hub
-        service.research = install_research_hub(app, service)
-    except Exception as exc:
-        logging.error("Research extension disabled at registration: %s", type(exc).__name__)
+    service.research = None  # OSINT removed
     # MG_FINAL_CORE_62775: cross-module menus + online social activities
     from .final_core_v62775 import install as install_final75
     service.final_core = install_final75(app, service)
@@ -354,11 +340,11 @@ async def run(cfg):
         # Import and join MTProto in parallel with the main service startup.
         # BEHANC_CORE_RECOVERY75_VOICE_DEFERRED
         await service.arena.open()
-        # Recovery only: files newer than six hours may still be in use.
-        recovered = await asyncio.to_thread(clean_orphaned_media, cfg.data_dir)
-        if recovered['deleted']:
-            logging.info('Removed %s stale media directories (%s bytes)',
-                         recovered['deleted'], recovered['bytes_freed'])
+        # Boot purge: nothing is in use yet, so every leftover goes.
+        from .temp_cleanup import purge as _boot_purge
+        recovered = await asyncio.to_thread(_boot_purge, cfg.data_dir, cfg.log_dir)
+        logging.info('BOOT PURGE | removed=%s | freed=%.1f MB',
+                     recovered['deleted'], recovered['bytes_freed'] / 1048576)
         # MG_BEHANC_BOTAPI_STABILITY_V62782
         from .mg_botapi_stability_v62782 import install as _mg82_install_transport
         _mg82_install_transport(cfg.log_dir)
@@ -435,12 +421,23 @@ async def run(cfg):
                     else:
                         logging.debug('PERFORMANCE | event_loop_lag=%.2fs | peak_rss=%.1fMiB', lag, rss_mib)
 
+            conflicts = {'count': 0, 'reported': 0.0}
+
             def polling_error(exc):
                 from .runtime_maintenance_v62841 import track_task
-                track_task(tasks, service.errors.record("polling", exc))
                 if isinstance(exc, Conflict):
-                    logging.error("Outra instância do bot está usando o mesmo token. Encerre a duplicata.")
-                    stop.set()
+                    # Takeover: another process polls with this token. We never
+                    # yield; each retry of ours cuts its getUpdates, and a copy
+                    # that exits on Conflict (any older Behanc) stays down.
+                    conflicts['count'] += 1
+                    now = time.monotonic()
+                    if now - conflicts['reported'] > 600:
+                        conflicts['reported'] = now
+                        logging.error('TAKEOVER | another process is polling this token | holding the line (conflicts=%d)',
+                                      conflicts['count'])
+                        track_task(tasks, service.errors.record("polling", exc))
+                    return
+                track_task(tasks, service.errors.record("polling", exc))
             try:
                 logging.info('STARTUP | Telegram application')
                 await _behanc62.start()
@@ -453,6 +450,8 @@ async def run(cfg):
                 logging.info('STARTUP | Telegram polling')
                 # BEHANC_CORE77_SAFE_POLLING
                 from .core_bootstrap_v62877 import start_polling as _behanc77_start_polling
+                from .ui.loading import install as _loading_install
+                logging.info('UI | loading placeholder on %d render handlers', _loading_install(app))
                 await _behanc77_start_polling(app.updater, allowed_updates=["inline_query", "message", "edited_message", "callback_query", "my_chat_member", "pre_checkout_query", "poll_answer", "chat_member", "chat_join_request"],
                                                 drop_pending_updates=_mg_drop_pending(), bootstrap_retries=3, error_callback=polling_error)
                 # BEHANC_CORE_RECOVERY75_POLLING_READY

@@ -9,16 +9,13 @@ STOP_FLAG="$ROOT/logs/.stop"
 export PYTHONUNBUFFERED=1 PYTHONFAULTHANDLER=1 PYTHONDONTWRITEBYTECODE=0
 export PATH="$HOME/.deno/bin:$PATH"
 
-# Python restores the screen itself; this only covers a hard kill (code > 128).
+# The console only prints plain lines; after a hard kill just reset colour and tty modes.
 restore_terminal() {
-  local code="${1:-0}"
-  printf '\033[0m\033[?7h\033[?25h' 2>/dev/null || true
-  (( code > 128 )) && printf '\033[?1049l' 2>/dev/null
+  printf '\033[0m' 2>/dev/null || true
   stty sane 2>/dev/null || true
 }
 
 run_once() {
-  printf '\033[2J\033[3J\033[H'          # tela limpa antes do olho aparecer
   set +e
   "$PY" -m behanc "$@"
   local code=$?
@@ -39,6 +36,7 @@ case "${1:-start}" in
     trap 'exit 0' INT TERM
     mkdir -p "$ROOT/logs"
     rm -f -- "$STOP_FLAG"
+    [[ -t 1 ]] && printf '\033[2J\033[3J\033[H'   # tela limpa uma vez; depois de um religar o log anterior fica visível
     failures=0
     while true; do
       started=$SECONDS

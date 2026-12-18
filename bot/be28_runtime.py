@@ -122,7 +122,7 @@ def extract_mention_question(message, username: str, bot_id: int)->str|None:
 
 def button_row():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton('Visão geral',callback_data='be28:overview'), InlineKeyboardButton('Mídia',callback_data='be28:media')],
+        [InlineKeyboardButton('overview',callback_data='be28:overview'), InlineKeyboardButton('media',callback_data='be28:media')],
         [InlineKeyboardButton('Cognitive',callback_data='be28:cognitive'), InlineKeyboardButton('Social',callback_data='be28:social')],
         [InlineKeyboardButton('Sistema',callback_data='be28:system')],
     ])
@@ -214,10 +214,10 @@ class CognitiveHub:
                     await self._send(msg,math_answer,math=True)
                     self.counters['math']+=1;return
                 if not self.remote:
-                    await self._send(msg,'O motor de IA precisa de uma chave Gemini, Groq ou OpenRouter configurada pelo administrador.')
+                    await self._send(msg,'AI needs a Gemini, Groq or OpenRouter key set by the owner')
                     self.counters['no_provider']+=1;return
                 if self.router is None:
-                    await self._send(msg,'O Cognitive ainda não está disponível. Verifique o estado do BEHANC.')
+                    await self._send(msg,'cognitive is not ready yet · see /behealth')
                     self.counters['not_ready']+=1;return
                 # v6.28.49 | grounded classification and controlled source lookup
                 from .be28_cognitive.research_v62849 import route as _route49, evidence as _evidence49, inject as _inject49
@@ -233,10 +233,10 @@ class CognitiveHub:
                         timeout=bounded_int('BE_COGNITIVE_TOTAL_TIMEOUT',32,12,75),
                     )
                 except asyncio.TimeoutError:
-                    await self._send(msg,'A consulta excedeu o tempo máximo configurado. Tente novamente mais tarde.')
+                    await self._send(msg,'the question timed out · try again later')
                     self.counters['timeout']+=1;return
                 if completion is None:
-                    await self._send(msg,'O provedor de IA está indisponível ou atingiu seu limite. Tente novamente mais tarde.')
+                    await self._send(msg,'AI provider unavailable or rate limited · try again later')
                     self.counters['unavailable']+=1;return
                 await self._send(msg,completion.text)
                 self.counters['answered']+=1
@@ -282,17 +282,17 @@ class CognitiveHub:
         msg=update.effective_message
         await msg.get_bot().send_message(chat_id=msg.chat_id,parse_mode='HTML',
             text='<b>BEHANC</b>  <code>COGNITIVE</code>\n\n'
-                 'Apenas menção direta seguida de pergunta.\n'
-                 f'<code>@{escape(self.bot_username or "username_do_bot")} Explique o que é uma API.</code>\n\n'
-                 f'Provedores: <code>{escape(", ".join(self.config.providers()) or "não configurados")}</code>\n'
-                 f'Status: <code>{"ativo" if self.enabled else "desativado"}</code>')
+                 'mention the bot followed by a question\n'
+                 f'@{escape(self.bot_username or "bot_username")} explain what an API is\n\n'
+                 f'providers · {escape(", ".join(self.config.providers()) or "none")}\n'
+                 f'status · {"on" if self.enabled else "off"}')
 
     async def health(self,update,context):
         msg=update.effective_message;chat=update.effective_chat;user=update.effective_user
         if not msg or not user or not chat:return
         # Only group admins may read group health. No global owner ID hardcoded.
         if chat.type not in ('group','supergroup'):
-            await msg.get_bot().send_message(chat_id=msg.chat_id,text='Use /behealth em um grupo que você administra.')
+            await msg.get_bot().send_message(chat_id=msg.chat_id,text='use /behealth in a group you admin')
             return
         try:await self.s.require_admin(user.id,chat.id)
         except (PermissionError,ValueError):return
@@ -300,13 +300,13 @@ class CognitiveHub:
         median=arr[len(arr)//2] if arr else 0
         p95=arr[min(len(arr)-1,int(len(arr)*0.95))] if arr else 0
         text=('<b>BEHANC</b>  <code>CORE HEALTH</code>\n\n'
-              f'IA: <code>{"ativa" if self.enabled else "off"}</code>\n'
-              f'Motor: <code>{escape(", ".join(self.config.providers()) or "local")}</code>\n'
-              f'Em execução: <code>{self.active}</code>\n'
+              f'AI · {"on" if self.enabled else "off"}\n'
+              f'engine · {escape(", ".join(self.config.providers()) or "local")}\n'
+              f'running · {self.active}\n'
               f'Perguntas respondidas: <code>{self.counters["answered"]+self.counters["math"]}</code>\n'
               f'P50 atendimento: <code>{median} ms</code>\n'
               f'P95 atendimento: <code>{p95} ms</code>\n'
-              '<i>Tempos incluem provedor e envio. Não são métricas WebRTC.</i>')
+              '<i>times include provider and sending · not WebRTC metrics</i>')
         await msg.get_bot().send_message(chat_id=msg.chat_id,text=text,parse_mode='HTML')
 
 

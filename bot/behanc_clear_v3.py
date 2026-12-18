@@ -55,23 +55,23 @@ async def perform(service, *, dry_run=False, progress=None):
 
 def format_report(result):
     if result['busy']:
-        return 'Limpeza adiada: existem tarefas de mídia ativas.'
+        return 'cleanup postponed · media tasks running'
     a, b = result['before'], result['after']
-    label = 'Candidatos' if result['dry_run'] else 'Temporários removidos'
+    label = 'Candidatos' if result['dry_run'] else 'temporary files removed'
     total = result['candidates'] if result['dry_run'] else result['deleted']
     lines = [f'{label}: {total}',
              f'Bytes varridos/liberados: {result["bytes_freed"]/1024:.1f} KB',
-             f'Espaço livre (diferença): {result["disk_delta_bytes"]/1024:+.1f} KB',
+             f'space freed · {result["disk_delta_bytes"]/1024:+.1f} KB',
              f'Lag antes (mediana/P95; {a["samples"]} amostras): {a["median_ms"]:.2f} / {a["p95_ms"]:.2f} ms',
              f'Lag depois (mediana/P95; {b["samples"]} amostras): {b["median_ms"]:.2f} / {b["p95_ms"]:.2f} ms',
-             f'Variação da mediana: {b["median_ms"]-a["median_ms"]:+.2f} ms']
+             f'median change · {b["median_ms"]-a["median_ms"]:+.2f} ms']
     if result.get('unsupported_dry_run'):
-        lines.append('O limpador atual não suporta dry-run: nenhuma exclusão executada.')
+        lines.append('dry run not supported · nothing deleted')
     if result['failed']:
         lines.append(f'Falhas individuais: {result["failed"]}')
     if not result['dry_run'] and not result['deleted']:
-        lines.append('Nenhum temporário elegível foi removido.')
-    lines.append('Amostragem pontual; lag do loop não é ping do Telegram nem prova regressão.')
+        lines.append('nothing to remove')
+    lines.append('single sample · loop lag is not Telegram ping')
     return '\n'.join(lines)
 
 
@@ -87,18 +87,18 @@ async def command(service, update, context, owner_id):
             return
     args = getattr(context, 'args', None) or []
     if len(args) > 1 or (args and args[0].lower() not in ('dry-run', 'dryrun')):
-        await msg.reply_text('Uso: /clear ou /clear dry-run', do_quote=False)
+        await msg.reply_text('/clear or /clear dry-run', do_quote=False)
         return
     dry_run = bool(args)
     guard = shared_guard(service)
     if guard.locked() or time.monotonic() < service._behanc_clear_v3_cooldown:
-        await msg.reply_text('Limpeza em execução ou cooldown ativo.', do_quote=False)
+        await msg.reply_text('cleanup already running · try again later', do_quote=False)
         return
     async with guard:
         if media_active(service):
-            await msg.reply_text('Limpeza adiada: mídia em execução.', do_quote=False)
+            await msg.reply_text('cleanup postponed · media running', do_quote=False)
             return
-        panel = await msg.reply_text('Analisando temporários · 0%', do_quote=False)
+        panel = await msg.reply_text('scanning temporary files · 0%', do_quote=False)
         last = 0
         async def progress(pct):
             nonlocal last
@@ -106,7 +106,7 @@ async def command(service, update, context, owner_id):
                 return
             last = pct
             try:
-                await panel.edit_text(f'Analisando temporários · {pct}%')
+                await panel.edit_text(f'scanning temporary files · {pct}%')
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -125,7 +125,7 @@ async def command(service, update, context, owner_id):
         except Exception:
             LOG.exception('Failed to run /clear')
             try:
-                await panel.edit_text('Falha no /clear; consulte os logs locais.')
+                await panel.edit_text('/clear failed · see the local logs')
             except Exception:
                 LOG.warning('Unable to display /clear error')
         finally:

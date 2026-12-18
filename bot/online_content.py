@@ -181,7 +181,7 @@ class OnlineContent:
                 items = self.quotes(raw, author, url)
                 random.shuffle(items)
                 self.quote_pool.extend(items)
-            raise SourceUnavailable('Não foi possível obter uma citação filosófica com fonte.')
+            raise SourceUnavailable('no sourced philosophy quote available')
 
     async def encyclopedia(self, chat_id, kind):
         seen = await self.s.publications.seen(chat_id, kind)
@@ -200,7 +200,7 @@ class OnlineContent:
             if len(text) >= 150 and title and public_url(url) and key not in seen:
                 return TextPost(title, await self.s.translator.to_pt(text, 'pt'),
                                 url, key, 'Wikipédia | CC BY-SA')
-        raise SourceUnavailable('Nenhum artigo novo adequado foi retornado pela Wikipédia.')
+        raise SourceUnavailable('no new Wikipedia article available')
 
     def _used(self, chat_id, hashes):
         hashes = tuple(set(hashes))
@@ -808,4 +808,4 @@ class OnlineContent:
         try:
             return await choose(self, chat_id)
         except ValueError as error:
-            raise SourceUnavailable('Nenhum conteúdo adequado está disponível agora.') from error
+            raise SourceUnavailable('nothing suitable right now') from error

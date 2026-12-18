@@ -373,10 +373,10 @@ class AutoTranscriber:
             role = str(getattr(member, 'status', '')).lower()
         except Exception as exc:
             LOG.warning('%s control_auth_failure | type=%s', TAG, type(exc).__name__)
-            await msg.reply_text('Não foi possível verificar sua permissão.', do_quote=True)
+            await msg.reply_text('cannot check your permissions', do_quote=True)
             return
         if role not in ('administrator', 'creator', 'owner'):
-            await msg.reply_text('Comando reservado aos administradores do grupo.', do_quote=True)
+            await msg.reply_text('admins only', do_quote=True)
             return
         text = (getattr(msg,'text',None) or '').split(maxsplit=1)
         name = text[0].split('@',1)[0].casefold()
@@ -386,7 +386,7 @@ class AutoTranscriber:
         if param in ('0','desligar','desativar'): param='off'
         if param in ('on', 'off'):
             if param == 'on' and not self.ready:
-                await msg.reply_text('Transcrição indisponível: verifique a configuração e o modelo.', do_quote=True)
+                await msg.reply_text('transcription unavailable · check the setup and model', do_quote=True)
                 return
             async with self.trs_lock:
                 new_state = dict(self.trs_groups)
@@ -395,13 +395,13 @@ class AutoTranscriber:
                     await asyncio.to_thread(save_trs_state, self.trs_state_path, new_state)
                 except (OSError, ValueError, TypeError) as exc:
                     LOG.error('%s control_save_failed | class=%s',TAG,type(exc).__name__)
-                    await msg.reply_text('Erro ao salvar o estado da transcrição.',do_quote=True)
+                    await msg.reply_text('could not save the transcription setting',do_quote=True)
                     return
                 self.trs_groups = new_state
                 self._trs_broken_state = False
             LOG.info('%s control | mode=%s chat=%s', TAG, param, chat.id)
-            await msg.reply_text('Transcrição automática ativada.' if param == 'on' else
-                                 'Transcrição automática desativada. Nenhuma nova transcrição será iniciada.',
+            await msg.reply_text('auto transcription on' if param == 'on' else
+                                 'auto transcription off',
                                  do_quote=True)
             return
         if param in ('status','quota','cota','limites'):
@@ -411,16 +411,16 @@ class AutoTranscriber:
             reset_seconds = int(86400 - (time.time() % 86400))
             h, rem = divmod(reset_seconds,3600)
             m = rem//60
-            budget_text = (f"Orçamento local: {budget['remaining_calls']}/{self.cloud_max_calls} requisições, "
-                           f"{budget['remaining_seconds']}/{self.cloud_max_seconds} segundos reserváveis."
-                           if budget['valid'] else 'Orçamento local: leitura indisponível.')
+            budget_text = (f"local budget · {budget['remaining_calls']}/{self.cloud_max_calls} requests · "
+                           f"{budget['remaining_seconds']}/{self.cloud_max_seconds} seconds"
+                           if budget['valid'] else 'local budget · unavailable')
             cooldown = max(0, int(self.cloud_pause_until - time.monotonic()))
-            reply = (f'Transcrição: {status}.\n'
-                     f'Provedor: {self.provider}.\n'
+            reply = (f'transcription {status}\n'
+                     f'provider · {self.provider}\n'
                      f'{budget_text}\n'
-                     f'Renovação do contador local: aproximadamente {h}h{m:02d}min (00:00 UTC).\n'
-                     f'Cooldown local da Groq: {cooldown}s.\n'
-                     'A cota real da Groq é controlada pelo provedor; desligar não a reinicia.')
+                     f'counter resets in about {h}h{m:02d}min (00:00 UTC)\n'
+                     f'Groq cooldown · {cooldown}s\n'
+                     'the real Groq quota is set by Groq · turning off does not reset it')
             await msg.reply_text(reply,do_quote=True)
             return
         await msg.reply_text('Use /trs1, /trs on, /trs off ou /trs status.',do_quote=True)

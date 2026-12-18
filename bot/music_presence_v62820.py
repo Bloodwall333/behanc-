@@ -40,7 +40,7 @@ class MusicPresence:
         self.present: set[int] = set()
         self.seen_in_call: set[int] = set()
         self.last_complete_at = 0.0
-        self.interval = 9
+        self.interval = 30
         self._last_unknown = 0.0
 
     @staticmethod
@@ -138,8 +138,8 @@ class MusicPresence:
         for index, track in enumerate(queue):
             if track.requester in self.present or track.requester in self.allowed_offline:
                 return index
-        # Wait for an eligible requester. Do not destroy their queued songs.
-        return None
+        # Never hold the queue hostage to presence: play in order.
+        return 0
 
     async def _visit(self, members):
         tracked = self.requesters()

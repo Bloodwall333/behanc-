@@ -7,166 +7,21 @@ import sqlite3
 import time
 from contextlib import closing
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Iterable
 
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 from telegram.error import TelegramError
 from telegram.ext import ApplicationHandlerStop, CommandHandler
 
 LOG = logging.getLogger('media_guard.call_quiz_cards_v62754')
-W, H = 1600, 900
 MAX_AVATAR = 2_000_000
 POLL_SECONDS = 60
 GRACE_SECONDS = 150
-BG_ASSET_NAME = 'inluvianna812_cwqw_bg.jpg'
-
-
-def _font_candidates(bold: bool = False, serif: bool = False):
-    if serif and bold:
-        return (
-            '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf',
-            '/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf',
-        )
-    if serif:
-        return (
-            '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf',
-            '/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf',
-        )
-    if bold:
-        return (
-            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-            '/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf',
-        )
-    return (
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-        '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf',
-    )
-
-
-@lru_cache(maxsize=128)
-def _font(size: int, bold: bool = False, serif: bool = False):
-    for path in _font_candidates(bold, serif):
-        try:
-            return ImageFont.truetype(path, size)
-        except OSError:
-            pass
-    return ImageFont.load_default()
 
 
 def _clean(value, limit=140):
     text = ''.join(ch for ch in str(value or '') if ch.isprintable() and ch not in '\r\n\t')
     return text[:limit].strip()
-
-
-def _fit(draw: ImageDraw.ImageDraw, text: str, max_width: int, high: int, low: int = 18, *, bold: bool = True, serif: bool = False):
-    text = _clean(text) or 'Unknown'
-    for size in range(high, low - 1, -1):
-        font = _font(size, bold=bold, serif=serif)
-        if draw.textbbox((0, 0), text, font=font)[2] <= max_width:
-            return text, font
-    font = _font(low, bold=bold, serif=serif)
-    while text and draw.textbbox((0, 0), text + '…', font=font)[2] > max_width:
-        text = text[:-1]
-    return (text + '…') if text else 'Unknown', font
-
-
-@lru_cache(maxsize=8)
-def _asset_path():
-    return (Path(__file__).resolve().parent.parent / 'assets' / BG_ASSET_NAME)
-
-
-@lru_cache(maxsize=4)
-def _background_base() -> Image.Image:
-    asset = _asset_path()
-    if asset.is_file():
-        with Image.open(asset) as img:
-            bg = ImageOps.exif_transpose(img).convert('RGB')
-    else:
-        bg = Image.new('RGB', (1536, 1536), '#050505')
-        d = ImageDraw.Draw(bg)
-        d.text((768, 768), 'inluvianna812', font=_font(56, bold=True, serif=True), fill=(180, 180, 180), anchor='mm')
-
-    bg = ImageOps.fit(bg, (W, H), method=Image.Resampling.LANCZOS, centering=(0.54, 0.38))
-    bg = ImageEnhance.Color(bg).enhance(0.0)
-    bg = ImageEnhance.Contrast(bg).enhance(1.12)
-    bg = ImageEnhance.Brightness(bg).enhance(0.56)
-    rgba = bg.convert('RGBA')
-
-    shade = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shade, 'RGBA')
-    sd.rectangle((0, 0, W, H), fill=(0, 0, 0, 72))
-    sd.ellipse((-260, 150, 980, 1180), fill=(255, 255, 255, 10))
-    sd.ellipse((915, 90, 1640, 820), fill=(255, 255, 255, 7))
-    rgba.alpha_composite(shade.filter(ImageFilter.GaussianBlur(30)))
-
-    vignette = Image.new('L', (W, H), 0)
-    vd = ImageDraw.Draw(vignette)
-    vd.ellipse((-120, -80, W + 120, H + 80), fill=185)
-    vignette = ImageOps.invert(vignette.filter(ImageFilter.GaussianBlur(90)))
-    dark = Image.new('RGBA', (W, H), (0, 0, 0, 130))
-    rgba = Image.composite(rgba, Image.alpha_composite(rgba, dark), ImageOps.invert(vignette))
-    return rgba
-
-
-@lru_cache(maxsize=16)
-def _panel_mask(size: tuple[int, int], radius: int):
-    w, h = size
-    mask = Image.new('L', (w, h), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=radius, fill=255)
-    return mask
-
-
-def _glass(base: Image.Image, box, *, radius=42, fill=(10, 10, 10, 122), outline=(255, 255, 255, 96), shadow=46, blur=24):
-    x0, y0, x1, y1 = map(int, box)
-    w, h = max(1, x1 - x0), max(1, y1 - y0)
-    under = base.crop((x0, y0, x1, y1)).filter(ImageFilter.GaussianBlur(blur))
-    mask = _panel_mask((w, h), radius)
-    panel = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    panel.paste(under, (0, 0), mask)
-    overlay = Image.new('RGBA', (w, h), fill)
-    panel = Image.alpha_composite(panel, Image.composite(overlay, Image.new('RGBA', (w, h), (0, 0, 0, 0)), mask))
-    draw = ImageDraw.Draw(panel, 'RGBA')
-    draw.rounded_rectangle((0, 0, w - 1, h - 1), radius=radius, outline=outline, width=2)
-    draw.line((radius + 18, 4, w - radius - 18, 4), fill=(255, 255, 255, 40), width=2)
-    hi = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    hd = ImageDraw.Draw(hi, 'RGBA')
-    hd.ellipse((-80, -140, w * 0.85, h * 0.48), fill=(255, 255, 255, 18))
-    panel.alpha_composite(hi.filter(ImageFilter.GaussianBlur(28)))
-
-    shadow_layer = Image.new('RGBA', base.size, (0, 0, 0, 0))
-    ImageDraw.Draw(shadow_layer, 'RGBA').rounded_rectangle((x0, y0, x1, y1), radius=radius, fill=(255, 255, 255, shadow))
-    base.alpha_composite(shadow_layer.filter(ImageFilter.GaussianBlur(22)))
-    base.alpha_composite(panel, (x0, y0))
-
-
-def _paste_avatar(base: Image.Image, raw: bytes | None, center, radius: int, label: str):
-    x, y = center
-    glow = Image.new('RGBA', base.size, (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow, 'RGBA')
-    gd.ellipse((x - radius - 34, y - radius - 34, x + radius + 34, y + radius + 34), fill=(255, 255, 255, 92))
-    gd.ellipse((x - radius - 14, y - radius - 14, x + radius + 14, y + radius + 14), fill=(255, 255, 255, 58))
-    base.alpha_composite(glow.filter(ImageFilter.GaussianBlur(34)))
-
-    mask = Image.new('L', (radius * 2, radius * 2), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, radius * 2 - 1, radius * 2 - 1), fill=255)
-    avatar_ok = False
-    if raw and len(raw) <= 3_000_000:
-        try:
-            with Image.open(io.BytesIO(raw)) as img:
-                avatar = ImageOps.fit(ImageOps.exif_transpose(img).convert('RGBA'), (radius * 2, radius * 2), method=Image.Resampling.LANCZOS)
-            base.paste(avatar, (x - radius, y - radius), mask)
-            avatar_ok = True
-        except Exception:
-            avatar_ok = False
-    if not avatar_ok:
-        pd = ImageDraw.Draw(base, 'RGBA')
-        pd.ellipse((x - radius, y - radius, x + radius, y + radius), fill=(236, 236, 236, 255))
-        initials = ''.join(part[:1] for part in _clean(label, 60).split()[:2]).upper() or '•'
-        pd.text((x, y), initials, font=_font(max(30, int(radius * 0.6)), bold=True, serif=True), fill=(22, 22, 22, 255), anchor='mm')
-    bd = ImageDraw.Draw(base, 'RGBA')
-    bd.ellipse((x - radius - 6, y - radius - 6, x + radius + 6, y + radius + 6), outline=(255, 255, 255, 255), width=6)
 
 
 def _weekday_name(value: str):
@@ -178,9 +33,9 @@ def _weekday_name(value: str):
 
 
 def render_card(mode: str, payload: dict, avatar: bytes | None):
-    # MG77: presentation only, preserve StatsStore and all real queries.
-    from .glass_visual_v62777.ranking import render_card as glass_render_card
-    return glass_render_card(mode, payload, avatar)
+    # Presentation only (bot.ui.renders); StatsStore and all real queries unchanged.
+    from .ui.renders import call_or_quiz
+    return call_or_quiz(mode, payload, avatar)
 
 
 class StatsStore:

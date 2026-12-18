@@ -45,11 +45,32 @@ def portable_path(value, *, base=ROOT):
     return p
 
 
+TERMUX_HOME = Path('/data/data/com.termux/files/home')
+
+
+def env_candidates():
+    # The Termux-side .env is the owner's original; the copy inside Ubuntu is the fallback.
+    explicit = os.environ.get('BEHANC_ENV', '').strip()
+    found = [Path(explicit)] if explicit else []
+    return found + [TERMUX_HOME / 'behanc' / '.env', TERMUX_HOME / '.env', ROOT / '.env']
+
+
+def env_file():
+    for path in env_candidates():
+        try:
+            if path.is_file() and 'BOT_TOKEN' in path.read_text('utf8', 'replace'):
+                return path
+        except OSError:
+            continue
+    return None
+
+
 def load_runtime_env():
     from dotenv import dotenv_values
-    envfile = ROOT / '.env'
-    if not envfile.is_file():
-        raise ValueError('Arquivo .env obrigatorio')
+    envfile = env_file()
+    if envfile is None:
+        raise ValueError('.env not found: ' + ', '.join(str(p) for p in env_candidates()))
+    os.environ['BEHANC_ENV_FILE'] = str(envfile)
     # Credentials and storage locations must never inherit stale shell values.
     # No interpolation from the shell: this release expects literal .env values.
     declared = dotenv_values(envfile, interpolate=False)

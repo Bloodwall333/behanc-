@@ -15,17 +15,12 @@ from .xp_engine import calculate_progress
 from .message_tracker import eligible,signature
 from .profile_manager import get_profile
 from .ranking_manager import get_top_users
-from .profile_renderer import generate_level_card
-from .ranking_renderer import generate_ranking_card
-from .w_blackglass_v62726 import generate_w_card
 from .photo_delivery_v6132 import deliver_photo
-from .im_visual import generate_im_card
 from .w_cover import W_COVER_ADMIN_ID, load_w_cover, save_w_cover, remove_w_cover
 from .xp_scheduler import XPScheduler
 from .cache_manager import TTLCache
 from .telegraph_manager import XPGraphPublisher,publish_telegraph_profile,ranking_nodes
 from .xp_cover_manager import verify_cover
-from .card_assets_v6140 import get_cover, set_cover
 
 LOG=logging.getLogger('media_guard.xp')
 
@@ -59,12 +54,12 @@ class XPController:
         from .w_blackglass_route_v62726 import install_priority_w_v62726  # MG_W_PRIORITY_ROUTE_V62726
         install_priority_w_v62726(self, app)
         for name,func in [('im',self.im),('w',self.ranking),
-                          ('visualcover',self.visualcover),('wcover',self.wcover),
+                          ('wcover',self.wcover),
                           ('xpcover',self.xpcover),('xpsettings',self.settings)]:
             app.add_handler(CommandHandler(name,func))
         from functools import partial
-        from .podium_commands_v624 import top3, mcover, icover
-        for name, function in [('d', top3), ('mcover', mcover), ('icover', icover)]:
+        from .podium_commands_v624 import top3
+        for name, function in [('d', top3)]:
             app.add_handler(CommandHandler(name, partial(function, self)))
         app.add_handler(CommandHandler('xplevelbg', self.xplevelbg))  # MG_XP_LEVELUP_COMPAT_6279
         app.add_handler(MessageHandler(filters.ChatType.GROUPS & ~filters.COMMAND,self.track),group=4)
@@ -78,10 +73,6 @@ class XPController:
         for name, description in [('d', 'Top 3 active chat members')]:
             if not any(row[0] == name for row in handlers.COMMON):
                 handlers.COMMON.append((name, description))
-        for name, description in [('mcover','Set the top three logo'),
-                                  ('icover','Set global or member level banner')]:
-            if not any(row[0] == name for row in handlers.OWNER_ONLY):
-                handlers.OWNER_ONLY.append((name, description))
         if not any(row[0]=='xpsettings' for row in handlers.ADMIN):
             handlers.ADMIN.append(('xpsettings','Configure group experience'))
 
@@ -119,7 +110,7 @@ class XPController:
             from .user_files_manager import media_type
             # MG_XP_SAFE_USER_62720
             await self.db.accept(chat_id=cid,user_id=u.id,message_id=m.message_id,
-                name=str(getattr(u,'full_name',None) or getattr(u,'username',None) or f'Usuário {u.id}')[:100],username=u.username[:64] if u.username else None,
+                name=str(getattr(u,'full_name',None) or getattr(u,'username',None) or f'member {u.id}')[:100],username=u.username[:64] if u.username else None,
                 timestamp=int(m.date.timestamp()),fingerprint=signature(m),
                 media=bool(media_type(m)),media_kind=media_type(m),antispam=bool(config['antispam']),
                 announce=bool(config['announce']))
@@ -218,8 +209,12 @@ class XPController:
             else:
                 stats['today_rank'] = None
             avatar = await self.avatar(uid)
+            from ..ui.renders import member_rank
+            card = {'total': stats.get('messages', 0), 'rank': stats.get('rank'),
+                    'today': count_today, 'today_rank': stats.get('today_rank')}
             async with self.render_sem:
-                photo = await asyncio.to_thread(generate_im_card, stats, avatar, days)
+                photo = await asyncio.to_thread(member_rank, stats.get('name'), stats.get('username'),
+                                                card, stats.get('percent'), avatar)
             await deliver_photo(message=update.effective_message, bot=self.service.bot,
                 chat_id=chat.id, data=photo, filename='xp_profile.jpg',
                 logger=LOG, label='im')
@@ -250,60 +245,9 @@ class XPController:
             await self.tell(update,'Telegraph is temporarily unavailable; your statistics remain saved')
 
     async def ranking(self,update,context):
-        """/w sends exactly one data-driven ranking image, with no progress flood."""
-        try:
-            self.group_only(update)
-            cid = update.effective_chat.id
-            now = time.monotonic()
-            if now - self._ranking_last.get(cid, -1e10) < 12:
-                return  # Quiet rate limiting: no extra message.
-            self._ranking_last[cid] = now
-            rows = await get_top_users(self.db, cid, 10)
-            if not rows:
-                return await self.tell(update, 'o ranking aparecerá após as primeiras mensagens válidas')
-            # Bounded avatar requests; do not make a slow profile server delay every row.
-            async def one_avatar(row):
-                async with avatar_semaphore:
-                    try:
-                        return row['user_id'], await asyncio.wait_for(self.avatar(row['user_id']), 3.0)
-                    except (Exception, asyncio.TimeoutError):
-                        return row['user_id'], None
-            avatar_semaphore = asyncio.Semaphore(5)
-            avatars = dict(await asyncio.gather(*(one_avatar(row) for row in rows)))
-            banner = await asyncio.to_thread(get_cover, self.service.config.data_dir, cid, 'ranking')
-            async with self.render_sem:
-                photo = await asyncio.to_thread(generate_w_card, rows, avatars,
-                                                update.effective_chat.title or 'grupo', banner)
-            await deliver_photo(message=update.effective_message, bot=self.service.bot,
-                                chat_id=cid, data=photo, filename='xp_ranking.jpg',
-                                brand_dir=self.service.config.data_dir,
-                                logger=LOG, label='w')
-        except Exception as exc:
-            LOG.warning('XP /w render failure | cause=%s', type(exc).__name__)
-
-    async def visualcover(self,update,context):
-        """Administrator-controlled, validated direct-image URL. /visualcover kind URL|remove."""
-        try:
-            self.group_only(update)
-            await self.is_admin(update)
-            if update.effective_user.id != W_COVER_ADMIN_ID:
-                raise PermissionError('only the owner may change visual covers')
-            cid=update.effective_chat.id
-            if not context.args or context.args[0].lower() not in {'xp','level','ranking','philosophy','admin'}:
-                raise ValueError('Use /visualcover xp|level|ranking|philosophy|admin URL|remove|status')
-            kind=context.args[0].lower()
-            if len(context.args)==1 or context.args[1].lower()=='status':
-                stored=await asyncio.to_thread(get_cover,self.service.config.data_dir,cid,kind)
-                return await self.tell(update,f'{kind} cover: '+('available' if stored else 'default'))
-            if len(context.args)!=2:
-                raise ValueError('Use /visualcover KIND URL|remove')
-            active=await set_cover(self.service,cid,kind,context.args[1])
-            await self.tell(update,kind+' cover '+('saved' if active else 'removed'))
-        except (ValueError,PermissionError) as exc:
-            await self.tell(update,html.escape(str(exc)))
-        except Exception as exc:
-            LOG.warning('VISUAL COVER | failure=%s',type(exc).__name__)
-            await self.tell(update,'Cover unavailable. Use a direct public HTTPS image URL.')
+        """/w fallback registration: same image as the priority /w route."""
+        from ..rankings_glass_v62844.integration import top10
+        return await top10(self,update,context)
 
     async def wcover(self,update,context):
         """Persistent /w header image; only the exact authorized user can change it."""

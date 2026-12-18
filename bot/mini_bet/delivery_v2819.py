@@ -16,11 +16,11 @@ def safe(value):
 
 
 def format_result(payload):
-    return ('<b>BEHANC | RESULTADO</b>\n'
-            f'<b>Vitória:</b> {safe(payload["winner"])}\n'
-            f'<b>Derrota:</b> {safe(payload["loser"])}\n'
-            f'<b>Aposta:</b> {int(payload["stake"])} pontos\n'
-            f'<b>Ganho:</b> +{int(payload["points"])} pontos')
+    return ('<b>result</b>\n'
+            f'winner · {safe(payload["winner"])}\n'
+            f'loser · {safe(payload["loser"])}\n'
+            f'stake · {int(payload["stake"])} points\n'
+            f'won · +{int(payload["points"])} points')
 
 
 def is_missing_message(error):

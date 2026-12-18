@@ -87,36 +87,34 @@ class BoundedMusicQueue:
             while self.queues.get(key) and not self.stopping:
                 q = self.queues[key]
                 _, callback, update, context = q[0]
-                # Respect v6.28.65 /play search's own (1 per 4s) gate.
-                delay = self._last_started.get(key, -1000.0) + 4.15 - self.clock()
+                # Per-user debounce only; other users never wait on this search.
+                delay = self._last_started.get(key, -1000.0) + 1.0 - self.clock()
                 if delay > 0:
                     await asyncio.sleep(delay)
-                lock = self.chat_locks.setdefault(key[0], asyncio.Lock())
                 try:
                     async with self.global_gate:
-                        async with lock:
-                            self._last_started[key] = self.clock()
-                            try:
-                                await callback(update, context)
-                            except asyncio.CancelledError:
-                                raise
-                            except Exception as e:
-                                # ApplicationHandlerStop is the original play handler's
-                                # successful PTB short circuit, not a task failure.
-                                from telegram.ext import ApplicationHandlerStop
-                                if not isinstance(e, ApplicationHandlerStop):
-                                    self.errors += 1
-                                    LOG.warning('OPS90 PLAY | failed in queued handler: %s', type(e).__name__)
-                                    # The protected PTB handler has already returned;
-                                    # it cannot catch exceptions in this background task.
-                                    # Report once through the existing Behanc notifier.
-                                    if callable(self.error_reporter):
-                                        try:
-                                            await self.error_reporter(update, e)
-                                        except asyncio.CancelledError:
-                                            raise
-                                        except Exception as report_error:
-                                            LOG.warning('OPS90 PLAY | user notification unavailable (%s)', type(report_error).__name__)
+                        self._last_started[key] = self.clock()
+                        try:
+                            await callback(update, context)
+                        except asyncio.CancelledError:
+                            raise
+                        except Exception as e:
+                            # ApplicationHandlerStop is the original play handler's
+                            # successful PTB short circuit, not a task failure.
+                            from telegram.ext import ApplicationHandlerStop
+                            if not isinstance(e, ApplicationHandlerStop):
+                                self.errors += 1
+                                LOG.warning('OPS90 PLAY | failed in queued handler: %s', type(e).__name__)
+                                # The protected PTB handler has already returned;
+                                # it cannot catch exceptions in this background task.
+                                # Report once through the existing Behanc notifier.
+                                if callable(self.error_reporter):
+                                    try:
+                                        await self.error_reporter(update, e)
+                                    except asyncio.CancelledError:
+                                        raise
+                                    except Exception as report_error:
+                                        LOG.warning('OPS90 PLAY | user notification unavailable (%s)', type(report_error).__name__)
                 finally:
                     if self.queues.get(key):
                         self.queues[key].popleft()
@@ -402,7 +400,7 @@ class Ops86:
             data.name = location.name
             await asyncio.wait_for(
                 self.runtime.r.bot.send_document(chat_id=owner, document=data,
-                    caption=f'BEHANC | Limpeza conservadora: {len(items)} diretórios temporários, {report["total_bytes"]} bytes.'),
+                    caption=f'cleanup {len(items)} temporary folders · {report["total_bytes"]} bytes'),
                 timeout=12)
             self.last_report_at = time.time()
         except asyncio.CancelledError:

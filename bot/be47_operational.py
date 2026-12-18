@@ -148,17 +148,17 @@ def _caption(owner,user,meta):
     source=first.get('frames',[])
     where=(source[-1].get('file','-')+':'+str(source[-1].get('line','?'))) if source else 'indeterminada'
     kind=str(first.get('cause','code'))
-    hint=CAUSES.get(kind,'Verificar localização do incidente.')
-    mention=f'<a href="tg://user?id={int(owner)}">Administrador</a>'
-    return (f'{mention}\n<b>ville / integridade</b>\n'
-            f'Falhas capturadas: <b>{int(count)}</b> · Classes: {int(meta.get("distinct_fingerprints",0))}\n'
-            f'Área: <code>{html.escape(str(first.get("component","runtime"))[:65])}</code>\n'
-            f'Exceção: <code>{html.escape(str(first.get("error_class","unknown"))[:48])}</code>\n'
-            f'Localização: <code>{html.escape(where[:75])}</code>\n'
-            f'Causa provável: {html.escape(hint[:170])}\n'
-            f'Impacto percentual: não mensurável sem dados de falha/uso.\n'
-            f'Ação: investigar a pilha do arquivo anexo e validar o código antes de reiniciar.\n'
-            f'Relatório: arquivo técnico anexado.')[:1000]
+    hint=CAUSES.get(kind,'check where it happened')
+    mention=f'<a href="tg://user?id={int(owner)}">admin</a>'
+    return (f'{mention}\n<b>behanc · integrity</b>\n'
+            f'failures · <b>{int(count)}</b> · kinds {int(meta.get("distinct_fingerprints",0))}\n'
+            f'area · <code>{html.escape(str(first.get("component","runtime"))[:65])}</code>\n'
+            f'exception · <code>{html.escape(str(first.get("error_class","unknown"))[:48])}</code>\n'
+            f'where · <code>{html.escape(where[:75])}</code>\n'
+            f'likely cause · {html.escape(hint[:170])}\n'
+            f'impact · not measurable\n'
+            f'action · read the attached trace before restarting\n'
+            f'report attached')[:1000]
 
 
 
@@ -190,13 +190,13 @@ def install(service,app):
         except Exception:return
         arg=(context.args[0].lower() if context.args else 'status')
         if arg not in ('on','off','status'):
-            message='ville / logs\nUso: /logs on · /logs off · /logs status'
+            message='<b>/logs</b> on · off · status'
         else:
             async with ctl.lock:
                 if arg!='status':ctl.set_enabled(arg=='on')
                 state=ctl.state
-                message=('ville / logs\nEnvio ao grupo: '+('on' if state['enabled'] else 'off')+
-                         '\nRepetições suprimidas: '+str(state['suppressed'])+'\nCaptura local: ativa')
+                message=('<b>logs</b>\nsend to group · '+('on' if state['enabled'] else 'off')+
+                         '\nrepeats suppressed · '+str(state['suppressed'])+'\nlocal capture · on')
         await context.bot.send_message(GROUP,message)
         raise ApplicationHandlerStop
     app.add_handler(CommandHandler('logs',command),group=-7)

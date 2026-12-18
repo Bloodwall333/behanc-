@@ -68,7 +68,7 @@ class Record:
     work: str
     url: str
     revision: int
-    attribution: str = 'Wikiquote (com referência)'
+    attribution: str = 'Wikiquote (with reference)'
 
 
 def db_path(data_dir):

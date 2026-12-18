@@ -119,7 +119,7 @@ def normalize_ai_response(source: str, limit: int=3750) -> str:
         if boundary<cut//2:boundary=result.rfind(' ',0,cut)
         if boundary<cut//2:boundary=cut
         result=result[:boundary].rstrip()+'…'
-    return result or 'Não foi possível obter uma resposta em texto.'
+    return result or 'could not get a text answer'
 
 
 def telegram_html(source: str) -> str:

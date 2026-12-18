@@ -40,9 +40,9 @@ def active_group():
     allowed = os.getenv('MEDIAGUARD_ALLOWED_GROUP_IDS', '').strip()
     voice = os.getenv('VOICE_CHAT_ID', '').strip()
     if not re.fullmatch(r'-100\d{5,}', allowed):
-        raise RuntimeError('Grupo principal não configurado com um único ID.')
+        raise RuntimeError('main group is not set to a single id')
     if voice and (not re.fullmatch(r'-100\d{5,}', voice) or int(voice) != int(allowed)):
-        raise RuntimeError('Grupo principal e grupo da chamada não correspondem.')
+        raise RuntimeError('main group and call group differ')
     return int(allowed)
 
 
@@ -203,7 +203,7 @@ def store(db, action, **kwargs):
         if action == 'save_upload':
             uploaded_id = kwargs['uploaded_id']
             if not isinstance(uploaded_id,str) or not uploaded_id or len(uploaded_id)>512 or any(ch.isspace() for ch in uploaded_id):
-                raise ValueError('Telegram retornou um identificador de sticker inválido.')
+                raise ValueError('Telegram returned an invalid sticker id')
             c.execute('''INSERT INTO fig_uploaded(session,message_id,bot_id,sticker_file_id)
                 VALUES(?,?,?,?) ON CONFLICT(session,message_id,bot_id)
                 DO UPDATE SET sticker_file_id=excluded.sticker_file_id''',
@@ -235,17 +235,17 @@ def make_static(source, dest):
         frame = ImageOps.exif_transpose(raw)
         frame.load()
         if getattr(frame, 'is_animated', False):
-            raise ValueError('Animação requer conversão de vídeo.')
+            raise ValueError('animation needs video conversion')
         frame = frame.convert('RGBA')
         # Crop only *actual transparency*. Dark/black content is never guessed
         # to be padding: removing it would destroy dark artwork.
         bounds = frame.getchannel('A').getbbox()
         if bounds is None:
-            raise ValueError('A imagem enviada é completamente transparente.')
+            raise ValueError('the image is fully transparent')
         frame = frame.crop(bounds)
         w, h = frame.size
         if not w or not h:
-            raise ValueError('Imagem sem dimensões válidas.')
+            raise ValueError('image has no valid size')
         # One side exactly 512, the other <=512; keep the original aspect ratio.
         if w >= h:
             target = (512, max(1, round(h * 512 / w)))
@@ -256,7 +256,7 @@ def make_static(source, dest):
             frame.save(dest, 'WEBP', quality=q, method=3, exact=True)
             if dest.stat().st_size <= STATIC_BYTES:
                 return
-    raise ValueError('Imagem não pôde ser reduzida ao limite do Telegram.')
+    raise ValueError('image could not be shrunk to the Telegram limit')
 
 
 async def probe_video(path):
@@ -271,9 +271,9 @@ async def probe_video(path):
     except (asyncio.TimeoutError, asyncio.CancelledError):
         proc.kill()
         await proc.communicate()
-        raise RuntimeError('Não foi possível inspecionar o vídeo no tempo permitido.')
+        raise RuntimeError('could not inspect the video in time')
     if proc.returncode or not out:
-        raise ValueError('Vídeo inválido ou formato incompatível.')
+        raise ValueError('invalid or unsupported video')
     return json.loads(out)
 
 
@@ -290,11 +290,11 @@ def _has_alpha(probe):
 async def make_video(source, dest):
     """True proportional VP9: no crop, no opaque pad; preserves source alpha."""
     if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
-        raise RuntimeError('FFmpeg e FFprobe são necessários para vídeos.')
+        raise RuntimeError('videos need FFmpeg and FFprobe')
     meta = await probe_video(source)
     src_video = _video_stream(meta)
     if not src_video:
-        raise ValueError('Nenhum vídeo foi encontrado no arquivo.')
+        raise ValueError('no video in the file')
     # Native VP9 decoder can discard alpha. Force libvpx only when the input
     # actually declares an alpha plane; normal MP4 avoids unnecessary work.
     decode = ['-c:v','libvpx-vp9'] if src_video.get('codec_name')=='vp9' and _has_alpha(meta) else []
@@ -322,7 +322,7 @@ async def make_video(source, dest):
         except (asyncio.TimeoutError, asyncio.CancelledError):
             proc.kill()
             await proc.communicate()
-            raise RuntimeError('Conversão de vídeo interrompida por limite de tempo.')
+            raise RuntimeError('video conversion timed out')
         if proc.returncode == 0 and dest.exists() and 0 < dest.stat().st_size <= VIDEO_BYTES:
             probe = await probe_video(dest)
             result = _video_stream(probe)
@@ -332,33 +332,33 @@ async def make_video(source, dest):
                 min(w,h) > 0 and max(w,h) <=512 and duration<=3.01 and
                 not any(v.get('codec_type')=='audio' for v in probe.get('streams',[]))):
                 if not _has_alpha(probe):
-                    raise RuntimeError('O arquivo WebM perdeu o canal de transparência.')
+                    raise RuntimeError('the WebM lost its transparency')
                 return
-            raise RuntimeError('Vídeo convertido fora das especificações do Telegram.')
+            raise RuntimeError('converted video is outside the Telegram specs')
         last_error = (err or b'')[-240:].decode('utf-8',errors='replace')
         LOG.info('fig video attempt | rc=%s | bytes=%s | reason=%s',proc.returncode,
                  dest.stat().st_size if dest.exists() else 0,last_error[-130:])
-    raise ValueError('O vídeo não coube no limite de 256 KB. Envie um vídeo mais curto ou simples.')
+    raise ValueError('video does not fit in 256 KB · send a shorter or simpler one')
 
 
 def sticker_short_name(session_id, bot_username):
     bot = bot_username.lstrip('@').lower()
     if not re.fullmatch('[a-z0-9_]{5,32}', bot):
-        raise ValueError('Nome de usuário do bot não reconhecido.')
+        raise ValueError('bot username unknown')
     suffix = '_by_' + bot
     prefix = 'fig812_' + session_id.lower()
     if len(prefix) + len(suffix) > 64:
         prefix = prefix[:64-len(suffix)].rstrip('_')
     result = prefix + suffix
     if len(result) > 64 or not re.fullmatch(r'[a-z][a-z0-9_]*_by_[a-z0-9_]+', result):
-        raise ValueError('Não foi possível gerar o link do pacote.')
+        raise ValueError('could not build the pack link')
     return result
 
 
 def mention(username, name, user_id):
     if username and re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{4,31}', username):
         return '@' + html.escape(username)
-    return '<a href="tg://user?id=%d">%s</a>' % (user_id, html.escape(name or 'Usuário'))
+    return '<a href="tg://user?id=%d">%s</a>' % (user_id, html.escape(name or 'member'))
 
 
 @dataclass
@@ -410,27 +410,27 @@ class FigurePack:
         thread = getattr(msg,'message_thread_id',None)
         kind, count = parse_command(msg.text or '')
         if kind == 'help':
-            return await self.notify(group,'Use /fig 20 para criar um pacote. Máximo: 50.',thread=thread)
+            return await self.notify(group,'/fig count\ne.g. /fig 20 · max 50',thread=thread)
         if kind == 'cancel':
             changed = await self.action('cancel',group=group,user=uid)
             self._participants.discard((group,uid))
-            return await self.notify(group,'Coleta cancelada.' if changed else 'Nenhuma coleta em andamento.',thread=thread)
+            return await self.notify(group,'Coleta cancelada.' if changed else 'nothing being collected',thread=thread)
         if kind == 'status':
             result = await self.action('count',group=group,user=uid)
             if not result:
-                return await self.notify(group,'Nenhum pacote em andamento.',thread=thread)
+                return await self.notify(group,'no pack in progress',thread=thread)
             sid,target,state,src_thread,n,created,username,name,pack = result
             if state == 'done' and pack:
                 text = 'Pacote: https://t.me/addstickers/' + pack
             elif state == 'failed':
-                text = 'Não foi possível concluir. Use /fig continuar.'
+                text = 'could not finish · use /fig continuar'
             else:
-                text = f'Recebidas {n} de {target}. ' + ('Processando pacote.' if state == 'processing' else 'Envie as demais mídias.')
+                text = f'{n}/{target} received · ' + ('Processando pacote.' if state == 'processing' else 'send the rest')
             return await self.notify(group,text,thread=thread)
         if kind == 'resume':
             sid = await self.action('resume',group=group,user=uid)
             if not sid:
-                return await self.notify(group,'Nenhum pacote para retomar.',thread=thread)
+                return await self.notify(group,'no pack to resume',thread=thread)
             self._schedule(sid)
             return await self.notify(group,'Retomando pacote.',thread=thread)
         # No more than 8 simultaneous collections in a group; cheap check.
@@ -438,9 +438,9 @@ class FigurePack:
                                username=(getattr(user,'username',None) or ''),
                                name=(getattr(user,'full_name',None) or ''),thread=thread)
         if sid is None:
-            return await self.notify(group,'Muitas solicitações em andamento. Tente novamente depois.',thread=thread)
+            return await self.notify(group,'too many requests running · try again later',thread=thread)
         self._participants.add((group,uid))
-        await self.notify(group,f'Envie {count} fotos ou vídeos neste grupo. Apenas seus envios serão aceitos.',thread=thread)
+        await self.notify(group,f'send {count} photos or videos here · only yours count',thread=thread)
 
     async def media(self, update, context):
         try:
@@ -466,9 +466,9 @@ class FigurePack:
         if outcome in ('absent','ready'):
             self._participants.discard((group,uid))
         if outcome == 'too_large':
-            return await self.notify(group,'O arquivo ultrapassa o limite de 20 MB.',thread=getattr(msg,'message_thread_id',None))
+            return await self.notify(group,'file is over 20 MB',thread=getattr(msg,'message_thread_id',None))
         if outcome == 'ready':
-            await self.notify(group,'Mídias recebidas. Criando pacote.',thread=getattr(msg,'message_thread_id',None))
+            await self.notify(group,'media received · building the pack',thread=getattr(msg,'message_thread_id',None))
             self._schedule(sid)
 
     def _schedule(self, sid):
@@ -491,12 +491,12 @@ class FigurePack:
             row, items = snapshot
             _,group,uid,username,name,target,thread,created,state,existing = row
             if len(items) != target or group != active_group():
-                await self.action('state',sid=sid,state='failed',error='Sessão incompleta ou grupo alterado.')
+                await self.action('state',sid=sid,state='failed',error='session incomplete or group changed')
                 return
             try:
                 usage = shutil.disk_usage(self.db.parent)
                 if usage.free < MIN_FREE_BYTES:
-                    raise RuntimeError('Espaço insuficiente para converter as mídias.')
+                    raise RuntimeError('not enough disk space to convert')
                 bot_info = await self.bot.get_me()
                 botname = bot_info.username
                 # A Telegram file_id is scoped to the bot that uploaded it.
@@ -554,7 +554,7 @@ class FigurePack:
                                             connect_timeout=25, pool_timeout=30)
                                 upload_id = getattr(uploaded,'file_id',None)
                                 if not isinstance(upload_id,str) or not upload_id:
-                                    raise RuntimeError('Telegram não retornou file_id válido.')
+                                    raise RuntimeError('Telegram returned no valid file_id')
                                 await self.action('save_upload',sid=sid,mid=mid,bot_id=bot_id,uploaded_id=upload_id)
                                 return InputSticker(sticker=upload_id,format=fmt,emoji_list=['🙂'])
                             finally:
@@ -573,13 +573,13 @@ class FigurePack:
                     # Every inputsticker.sticker is now a Telegram-hosted string;
                     # the create request no longer includes multipart media.
                     if not all(isinstance(st.sticker,str) for st in stickers):
-                        raise RuntimeError('Formato interno do pacote inválido.')
+                        raise RuntimeError('invalid pack format')
                     created = await self.bot.create_new_sticker_set(user_id=uid,name=pack,title='812',
                                                           stickers=stickers,sticker_type='regular',
                                                           read_timeout=180,write_timeout=90,
                                                           connect_timeout=25,pool_timeout=30)
                     if created is not True:
-                        raise RuntimeError('Telegram não confirmou a criação do pacote.')
+                        raise RuntimeError('Telegram did not confirm the pack')
                 await self._finish(sid,group,uid,username,name,thread,pack,target)
             except asyncio.CancelledError:
                 await self.action('state',sid=sid,state='failed',error='Processamento interrompido.')
@@ -588,14 +588,14 @@ class FigurePack:
                 LOG.exception('fig failed | sid=%s | group=%s',sid[:8],group)
                 await self.action('state',sid=sid,state='failed',error=f'{type(exc).__name__}: {exc}')
                 try:
-                    await self.notify(group,'Não foi possível criar o pacote. Use /fig continuar.',thread=thread)
+                    await self.notify(group,'could not build the pack · use /fig continuar',thread=thread)
                 except Exception:
                     __import__('bot.behanc_v62862.reporting', fromlist=('swallowed',)).swallowed('bot/fig_v62837.py:592')
 
     async def _finish(self, sid, group, uid, username, name, thread, pack, target):
         await self.action('state',sid=sid,state='done',pack=pack)
         who = mention(username,name,uid)
-        text = f'{who}, seu pacote 812 está pronto.\nhttps://t.me/addstickers/{pack}'
+        text = f'{who}, your 812 pack is ready\nhttps://t.me/addstickers/{pack}'
         await self.notify(group,text,thread=thread,parse_mode='HTML')
 
 
@@ -609,7 +609,7 @@ def install(app, service, handlers=None):
     try:
         from .handlers import COMMON
         if not any(name == 'fig' for name, _ in COMMON):
-            COMMON.append(('fig', 'Criar pacote 812 com fotos e vídeos'))
+            COMMON.append(('fig', 'make an 812 sticker pack from photos and videos'))
     except ImportError:
         LOG.warning('fig | command menu entry unavailable')
     app.add_handler(CommandHandler('fig', worker.command), group=0)

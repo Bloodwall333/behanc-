@@ -40,16 +40,16 @@ def node(tag, *children):
 def catalog_nodes(sections, count):
     # BEHANC_STYLE80_62880 | Text layout only. Telegraph supports semantic blocks, not CSS.
     items = [node('h3', 'Behanc'),
-             node('p', 'Biblioteca de funções'),
-             node('p', f'{count} comandos disponíveis neste contexto. Acesso condicionado às permissões.'),
-             node('p', 'Use /comando ou o nome sem barra quando esse atalho estiver habilitado.')]
+             node('p', 'command library'),
+             node('p', f'{count} commands here · access follows your permissions'),
+             node('p', 'type /command to run one')]
     for title, commands in sections:
         if not commands:
             continue
         items.append(node('h4', title))
         for cmd, description in commands:
             items.append(node('p', node('strong', '/' + cmd), '  ' + str(description)[:180]))
-    items.append(node('p', 'Behanc · Catálogo atualizado conforme os módulos realmente registrados.'))
+    items.append(node('p', 'behanc · built from the commands actually registered'))
     if len(json.dumps(items, ensure_ascii=False).encode('utf-8')) > MAX_CONTENT_BYTES:
         raise TelegraphUnavailable('Catalog exceeds Telegraph size limit')
     return items
@@ -102,7 +102,7 @@ def publish_sync(root, sections, role='public'):
         state['access_token'] = token
         # Persist account before page creation; avoids creating accounts repeatedly.
         _write_state(state_path, state)
-    title = 'BEHANC | Comandos' + (' | ' + role if role != 'public' else '')
+    title = 'behanc · commands' + (' | ' + role if role != 'public' else '')
     form = {'access_token':token, 'title': title, 'author_name':'BEHANC', 'content':content, 'return_content':'false'}
     if current.get('path') and isinstance(current['path'], str) and '/' not in current['path']:
         try:

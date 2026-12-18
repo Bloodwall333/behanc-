@@ -152,7 +152,7 @@ class Runtime:
         msg = update.effective_message
         if not msg or update.edited_message or not update.message or not msg.text or '\n' in msg.text:
             return
-        if os.getenv('BEHANC_PLAIN_COMMANDS', '1').strip().lower() in ('0','false','off'):
+        if os.getenv('BEHANC_PLAIN_COMMANDS', '0').strip().lower() in ('0','false','off'):
             return
         first, *tail = msg.text.split(None, 1)
         inventory = registered(self.app)
@@ -350,18 +350,17 @@ class Runtime:
             self.index.capture('state_startup', exc)
             LOG.error('behanc optional state unavailable: %s', type(exc).__name__)
         try:
-            await self.bot.set_my_name('Behanc', read_timeout=8)
+            # setMyName has a tiny quota: calling it on every boot earned a
+            # 6-hour 429. Only rename when the name is actually different.
+            current = await self.bot.get_my_name(read_timeout=8)
+            if getattr(current, 'name', None) != 'Behanc':
+                await self.bot.set_my_name('Behanc', read_timeout=8)
         except Exception as exc:
-            self.index.capture('source_name', exc)
+            if type(exc).__name__ != 'RetryAfter':
+                self.index.capture('source_name', exc)
         # The existing publisher already owns all scopes. Augment its allowlists
         # before it runs, rather than creating another competing menu loop.
         LOG.info('behanc ready | registered_commands=%d state=%s', len(registered(self.app)), self.state_ready)
-        # BEHANC_STYLE80_62880 | Passive registry and observations; no Telegram requests.
-        try:
-            from bot.behanc_style_v62880.autonomy import attach as _behanc_style_attach80
-            await _behanc_style_attach80(self)
-        except Exception as _style80_exc:
-            LOG.warning('BEHANC style80 passive audit skipped: %s', type(_style80_exc).__name__)
         await self.maintenance63.start()
         await self.upgrade64.start()
 

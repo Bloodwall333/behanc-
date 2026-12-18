@@ -211,7 +211,7 @@ def run():
             completed_bytes[0] = 0
             downloaded_finished.clear()
             announced.clear()
-            emit(stage='retry', message=f'Falha temporária; nova tentativa {attempt+1}/{max_attempts}.')
+            emit(stage='retry', message=f'temporary failure · retry {attempt+1}/{max_attempts}')
             if is_tiktok:
                 time.sleep(min(attempt * 1.5, 4.0))
             continue

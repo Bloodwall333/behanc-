@@ -119,22 +119,8 @@ def install(namespace):
 
     old_cmd = command
     async def guarded_command(args, *, timeout, cwd=None):
-        # Existing per-provider cooldown, network guard and error categories remain.
-        direct = (isinstance(args, list) and args and
-                  canonical_youtube(str(args[-1])) is not None)
-        metadata = '--dump-single-json' in args if isinstance(args, list) else False
-        try:
-            return await old_cmd(args, timeout=timeout, cwd=cwd)
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            if not (direct and metadata and getattr(exc, 'retryable', False) and
-                    getattr(exc, 'code', '') in ('NETWORK', 'PROVIDER_5XX')):
-                raise
-            # One extra attempt for transient transport errors only, not 403/429,
-            # not denial, private video or missing JS runtime. Never loop.
-            await asyncio.sleep(0.65)
-            return await old_cmd(args, timeout=timeout, cwd=cwd)
+        # reliable_command already retries once; a third attempt only added latency.
+        return await old_cmd(args, timeout=timeout, cwd=cwd)
     setattr(guarded_command, MARK, True)
     namespace['command'] = guarded_command
 

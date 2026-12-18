@@ -251,13 +251,13 @@ async def robust_feed(self):
             self.enqueued+=1
             if first:
                 first=False
-                await self.notify('Playlist ativa · próximas faixas em sequência.')
+                await self.notify('playlist on · tracks play in order')
             pf=getattr(self.ctl.obj.music,'prefetch',None)
             if callable(getattr(pf,'schedule',None)):
                 with suppress(Exception):pf.schedule()
             await asyncio.sleep(.2)
         if first and not self.closed:
-            await self.notify('Playlist indisponível. Não há faixas reproduzíveis.')
+            await self.notify('playlist unavailable · no playable tracks')
         LOG.info('MIX143 completed source=%s discovered=%d queued=%d skipped=%d',
                  'soundcloud' if soundcloud_playlist_url(self.url) else 'youtube',
                  self.discovered,self.enqueued,self.skipped)

@@ -132,16 +132,23 @@ async def command(controller,update,context,kind):
                 rows=prepare_xp(records,xp_engine)
             else:rows=await gc_rows(controller,chat.id)
             if not rows:return await notice(context.bot,chat,msg,'No recorded ranking members in this group yet.')
-            rows,avatars=await enrich(controller,rows,context.bot,chat.id,budget=6 if kind=='w' else 5)
+            rows,avatars=await enrich(controller,rows,context.bot,chat.id,budget=3)
             loop=asyncio.get_running_loop()
             if kind=='w':
-                raw=await loop.run_in_executor(EXECUTOR,lambda:render_w(rows,avatars))
-                filename='top10_liquid_glass.jpg'
+                backdrop=None
+                try:
+                    from ..xp.w_cover import load_w_cover
+                    backdrop=await asyncio.to_thread(load_w_cover,controller.service.config.data_dir,chat.id)
+                except Exception:backdrop=None
+                raw=await loop.run_in_executor(EXECUTOR,lambda:render_w(rows,avatars,backdrop=backdrop))
+                filename='top10.jpg'
             else:
                 from ..gc.store import day_for
                 label=date_label(day_for(time.time()))
-                raw=await loop.run_in_executor(EXECUTOR,lambda:render_d(rows,avatars,label))
-                filename='top3_chatters_liquid_glass.jpg'
+                from ..ultraviolet.runtime import read_banner
+                banner=await asyncio.to_thread(read_banner,controller.service.config.data_dir,chat.id)
+                raw=await loop.run_in_executor(EXECUTOR,lambda:render_d(rows,avatars,label,backdrop=banner))
+                filename='top3.jpg'
         await send(context.bot,chat,msg,raw,filename)
         LOG.info('RANK44 DELIVERED | command=%s elapsed_ms=%.1f',kind,(time.perf_counter()-started)*1000)
     except asyncio.CancelledError:raise

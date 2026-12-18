@@ -370,15 +370,24 @@ class Runtime:
                 raise PublicError('use reppolicy on, off or status')
             await self.say(update, 'Reputation ' + ('enabled' if await self.rep.enabled(chat.id) else 'paused') + '; one point per member per day, ten points to qualify, one hundred valid messages per full day.')
         elif name == 'q':
-            from .utilities import quote_photo
+            from .quote_be113 import quote_photo
             reply = update.effective_message.reply_to_message
             text = (getattr(reply, 'text', None) or getattr(reply, 'caption', None) or '').strip()
             if not text:
                 raise PublicError('reply to a text message with q')
             author = (getattr(getattr(reply,'from_user',None),'full_name',None) or
                       getattr(getattr(reply,'sender_chat',None),'title',None) or 'User')
+            avatar = None
+            speaker = getattr(reply, 'from_user', None) or getattr(reply, 'sender_chat', None)
+            if speaker is not None:
+                try:
+                    from ..mg114_photos import photo_bytes
+                    avatar = await asyncio.wait_for(photo_bytes(self.r.bot, int(speaker.id),
+                        is_group=getattr(reply, 'from_user', None) is None), timeout=2.5)
+                except Exception:
+                    avatar = None
             try:
-                data = await asyncio.to_thread(quote_photo, text, author, (getattr(getattr(reply, "from_user", None), "username", None) or getattr(getattr(reply, "sender_chat", None), "username", None)))
+                data = await asyncio.to_thread(quote_photo, text, author, (getattr(getattr(reply, "from_user", None), "username", None) or getattr(getattr(reply, "sender_chat", None), "username", None)), avatar)
             except ValueError as exc:
                 raise PublicError(str(exc)) from None
             await self.r.bot.send_photo(chat.id, io.BytesIO(data))

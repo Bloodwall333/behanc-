@@ -360,18 +360,18 @@ class Runtime:
     async def _error(self, message, code, retry_after=None):
         # Silent during successful processing. Errors receive one concise reply.
         public = {
-            'reply_image_required': 'Responda a uma imagem com /gen e a descrição.',
-            'prompt_required': 'Informe a descrição após /gen.',
-            'prompt_invalid': 'Descrição inválida ou muito extensa.',
-            'file_too_large': 'Imagem acima do limite de 20 MB do Telegram.',
-            'api_key_missing': 'O editor de imagem não está configurado.',
-            'busy': 'Fila de edição ocupada. Tente novamente depois.',
-            'rate_limited': 'O editor atingiu o limite de requisições.',
-            'provider_forbidden': 'A chave da API foi recusada ou está sem usos.',
-            'provider_maintenance': 'O editor está em manutenção.',
-            'provider_rejected': 'O editor não conseguiu processar a imagem.',
+            'reply_image_required': 'reply to an image with /gen and a description',
+            'prompt_required': 'add a description after /gen',
+            'prompt_invalid': 'description is empty or too long',
+            'file_too_large': 'image is over the 20 MB Telegram limit',
+            'api_key_missing': 'image editor not set up',
+            'busy': 'editor busy · try again later',
+            'rate_limited': 'editor rate limited · try again later',
+            'provider_forbidden': 'API key refused or out of credits',
+            'provider_maintenance': 'editor under maintenance',
+            'provider_rejected': 'editor could not process the image',
         }
-        reason = public.get(code, 'Não foi possível concluir a edição.')
+        reason = public.get(code, 'could not finish the edit')
         if code == 'rate_limited' and retry_after:
             reason += ' Tente novamente em %s segundos.' % retry_after
         try:

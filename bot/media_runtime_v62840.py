@@ -121,7 +121,7 @@ async def reconcile(source, original, url, folder, notice):
         raise
     except Exception as exc:
         LOG.warning('MG40 reconciliation bounded | error=%s | acquired_media=retained', type(exc).__name__)
-        notice.skipped.append('Recuperação adicional de vídeo indisponível; arquivos obtidos preservados.')
+        notice.skipped.append('extra video recovery unavailable · files already fetched are kept')
         if isinstance(original, MediaBatch):
             # MediaBatch differs between releases; keep the same data object.
             original.truncated = True
@@ -136,9 +136,9 @@ async def bounded_delivery(handler, url, chat_id, notice, folder, deliver, *, th
     global _WAITING
     key = (chat_id, url)
     if key in _ACTIVE:
-        raise ValueError('Este link já está em processamento neste grupo.')
+        raise ValueError('this link is already being processed here')
     if _WAITING >= 2:
-        raise ValueError('Há downloads aguardando. Tente novamente após a entrega atual.')
+        raise ValueError('downloads are queued · try again after the current one')
     _ACTIVE.add(key)
     _WAITING += 1
     acquired = False
@@ -150,7 +150,7 @@ async def bounded_delivery(handler, url, chat_id, notice, folder, deliver, *, th
                 await _DELIVERY_GATE.acquire()
             acquired = True
         except TimeoutError:
-            raise ValueError('A fila de downloads está ocupada. O pedido foi encerrado sem iniciar outro download.') from None
+            raise ValueError('download queue busy · request dropped') from None
         _WAITING -= 1
         LOG.info('MG40 timing | phase=delivery_queue | elapsed_ms=%d',
                  int((time.monotonic() - started) * 1000))
