@@ -6,11 +6,11 @@ import sys
 RETIRED = frozenset({'xp', 'rank', 'rankings'})
 PUBLIC = frozenset('start help play music screen download dw str shitpost memes videonews im msg actv w d cw qw who v q f quiz quizmed quizhard quizeasy quiztopics ship afk meow translate trs tts ping cf chess bet'.split())
 ADMIN = frozenset('antispam delc settings config service pin unpin'.split())
-DESCRIPTIONS = {'shitpost': 'Memes e vídeos relacionados ao grupo', 'memes': 'Memes e vídeos relacionados ao grupo',
-    'play': 'Pesquisar e tocar uma faixa', 'music': 'Consultar a reprodução',
-    'screen': 'Transmitir vídeo na chamada', 'im': 'Consultar nível e experiência',
-    'afk': 'Definir ausência temporária', 'q': 'Criar uma citação visual',
-    'dw': 'Baixar mídia pública', 'str': 'Converter mídia em áudio'}
+DESCRIPTIONS = {'shitpost': 'group memes and videos', 'memes': 'group memes and videos',
+    'play': 'search and play a track', 'music': 'what is playing',
+    'screen': 'stream video in the call', 'im': 'your level and xp',
+    'afk': 'set yourself away', 'q': 'make a quote image',
+    'dw': 'download public media', 'str': 'turn media into audio'}
 ENGLISH = {'shitpost': 'Memes and matching short videos', 'memes': 'Memes and matching short videos',
     'play': 'Find and play a track', 'music': 'View current playback',
     'screen': 'Broadcast a video', 'im': 'View level and experience',

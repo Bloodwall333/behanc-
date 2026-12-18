@@ -102,7 +102,7 @@ class Retention:
             raise
         except Exception:
             LOG.exception('DELC_INIT_FAILED chat=%s', chat.id)
-            await self._reply(msg, 'Falha ao iniciar /delc. Verifique DELC_INIT_FAILED nos logs.', chat.id)
+            await self._reply(msg, '/delc could not start · see DELC_INIT_FAILED in the logs', chat.id)
             raise ApplicationHandlerStop
 
         args = getattr(context, 'args', None) or []
@@ -111,25 +111,25 @@ class Retention:
             if action in ('off', 'disable', '0'):
                 cfg = await self.store.call('config', chat.id)
                 await self.store.call('set', chat.id, False, (cfg or {}).get('delay_seconds', 300))
-                reply = 'Exclusão automática desativada. Mídias já agendadas permanecem na fila.'
+                reply = 'auto delete off · already scheduled media stays queued'
             elif action == 'status':
                 cfg = await self.store.call('config', chat.id)
                 stats = await self.store.call('stats', chat.id)
                 delay = cfg['delay_seconds'] if cfg else 0
-                status = 'ativada' if cfg and cfg['enabled'] else 'desativada'
-                reply = (f'Exclusão de mídias: {status} | intervalo: {delay}s | '
-                         f'pendentes: {stats["pending"]} | falhas: {stats["failed"]}')
+                status = 'on' if cfg and cfg['enabled'] else 'off'
+                reply = (f'auto delete {status} · after {delay}s · '
+                         f'pending {stats["pending"]} · failed {stats["failed"]}')
             elif (seconds := duration(action)) is not None:
                 await self.store.call('set', chat.id, True, seconds)
-                reply = f'Exclusão automática ativada: {action}.'
+                reply = f'auto delete on · {action}'
                 LOG.info('DELC_CONFIGURED chat=%s delay_seconds=%s', chat.id, seconds)
             else:
-                reply = 'Uso: /delc 30s | 5m | 7m | 1h | off | status (máximo 47h).'
+                reply = '/delc 30s · 5m · 7m · 1h · off · status (max 47h)'
         except asyncio.CancelledError:
             raise
         except Exception:
             LOG.exception('DELC_DB_FAILED chat=%s', chat.id)
-            await self._reply(msg, 'Falha ao salvar /delc. Verifique DELC_DB_FAILED nos logs.', chat.id)
+            await self._reply(msg, '/delc could not save · see DELC_DB_FAILED in the logs', chat.id)
             raise ApplicationHandlerStop
         await self._reply(msg, reply, chat.id)
         raise ApplicationHandlerStop

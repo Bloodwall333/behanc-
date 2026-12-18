@@ -38,7 +38,7 @@ def _dw_python(work_root: Path) -> str:
     if chosen:
         candidate = Path(chosen)
         if not (candidate.is_absolute() and candidate.is_file() and os.access(candidate, os.X_OK)):
-            raise DownloadFailure('Interpretador DW inválido; revise MG53_DW_PYTHON.')
+            raise DownloadFailure('invalid downloader interpreter · check MG53_DW_PYTHON')
         return str(candidate)
     optional = work_root / '.dw_env' / 'bin' / 'python'
     return str(optional) if optional.is_file() else os.sys.executable
@@ -48,22 +48,22 @@ def _source_failure(message: str, *, tiktok: bool = False) -> str:
     """Converte falha técnica em resposta curta sem vazar URLs de mídia assinadas."""
     source = message.casefold()
     if any(word in source for word in ('login required', 'sign in', 'private video', 'video is private', 'video unavailable', 'not available in your country')):
-        return 'Vídeo privado, indisponível ou restrito nesta região.'
+        return 'video is private, removed or region locked'
     if '429' in source or 'too many requests' in source:
-        return 'A origem limitou as solicitações. Tente novamente mais tarde.'
+        return 'source rate limited · try again later'
     if any(word in source for word in ('rehydration', 'extract webpage video', 'extract video data', 'js challenge', 'challenge page', 'unexpected response from webpage')):
-        return 'TikTok não liberou os dados do vídeo para extração. Verifique se está público e teste a versão atualizada do extrator DW.'
+        return 'TikTok did not release this video · check it is public'
     if any(word in source for word in ('403 forbidden', 'http error 403', 'access denied')):
-        return 'A origem recusou o acesso ao arquivo (HTTP 403). O link pode exigir autenticação ou bloquear extratores.'
+        return 'source refused access (HTTP 403) · the link may need a login'
     if any(word in source for word in ('unsupported url', 'no video formats', 'requested format is not available')):
-        return 'Nenhum formato de vídeo compatível foi encontrado neste link.'
+        return 'no usable video format in this link'
     if any(word in source for word in ('temporary failure', 'timed out', 'connection reset')):
-        return 'Falha temporária de conexão na origem. Tente novamente.'
+        return 'cannot reach the source · try again'
     if 'exceeds' in source and 'duration' in source:
-        return 'Vídeo ultrapassa o limite de 20 minutos.'
+        return 'video is over 20 minutes'
     if tiktok:
-        return 'Não foi possível obter o vídeo público do TikTok. Confira a disponibilidade e o diagnóstico do DW.'
-    return 'Não foi possível extrair um arquivo de vídeo válido desta origem.'
+        return 'could not get this TikTok video · check it is public'
+    return 'could not get a video file from this link'
 
 
 class DownloadFailure(Exception):
@@ -88,28 +88,28 @@ def _progress_text(done: int, total: int | None, speed: float | None, eta: float
 
 def _valid_record(record: dict, base: Path, max_bytes: int) -> tuple[Path, int | None]:
     if not isinstance(record, dict) or record.get('stage') != 'result':
-        raise DownloadFailure('Extractor não retornou um vídeo.')
+        raise DownloadFailure('no video returned')
     candidates = record.get('items') or []
     if not candidates and record.get('path'):
         candidates = [record]
     if not isinstance(candidates, list) or len(candidates) != 1:
-        raise DownloadFailure('O link precisa resultar em apenas um vídeo.')
+        raise DownloadFailure('the link must point to one video')
     item = candidates[0]
     media = Path(item['path']).resolve()
     if not media.is_relative_to(base.resolve()) or media.is_symlink() or not media.is_file():
-        raise DownloadFailure('Caminho retornado pelo extrator é inválido.')
+        raise DownloadFailure('invalid downloader path')
     size = media.stat().st_size
     if not 0 < size <= max_bytes:
         raise DownloadFailure('Arquivo fora do limite de tamanho.')
     if media.suffix.lower() not in {'.mp4', '.mkv', '.mov', '.webm'}:
-        raise DownloadFailure('O resultado não é um vídeo suportado.')
+        raise DownloadFailure('not a supported video')
     duration = item.get('duration')
     try:
         duration = float(duration) if duration is not None else None
     except (TypeError, ValueError):
         duration = None
     if duration is not None and duration > _MAX_SECONDS + 0.5:
-        raise DownloadFailure('Vídeos de mais de 20 minutos não são permitidos.')
+        raise DownloadFailure('video is over 20 minutes')
     return media, duration
 
 
@@ -197,10 +197,10 @@ async def _download(url: str, folder: Path, *, max_bytes: int, status) -> tuple[
                     last_activity = time.monotonic()
                     if kind == 'processing':
                         with contextlib.suppress(TelegramError):
-                            await status.edit_text('DW | Download concluído\nPreparando envio...')
+                            await status.edit_text('download done · sending')
                     elif kind == 'retry':
                         with contextlib.suppress(TelegramError):
-                            await status.edit_text('DW | ' + str(event.get('message') or 'Nova tentativa de extração...')[:110])
+                            await status.edit_text('DW | ' + str(event.get('message') or 'retrying')[:110])
         rc = await asyncio.wait_for(process.wait(), timeout=15)
         if rc or record is None:
             LOG.warning('DW extractor failed | rc=%s | class=%s | detail=%s',
@@ -209,10 +209,10 @@ async def _download(url: str, folder: Path, *, max_bytes: int, status) -> tuple[
         path, duration = _valid_record(record, folder, max_bytes)
         measured = await _probe_duration(path)
         if measured is not None and measured > _MAX_SECONDS + 0.5:
-            raise DownloadFailure('Vídeo excede 20 minutos.')
+            raise DownloadFailure('video is over 20 minutes')
         # Mídias sem duração verificável são rejeitadas, não bypass do limite.
         if measured is None and duration is None:
-            raise DownloadFailure('Não foi possível verificar a duração do vídeo.')
+            raise DownloadFailure('could not check the video length')
         return path, measured or duration
     finally:
         if process.returncode is None:
@@ -234,7 +234,7 @@ class _UploadNotice:
             return
         self.last = now
         with contextlib.suppress(TelegramError):
-            await self.msg.edit_text('DW | Enviando ao grupo\n' +
+            await self.msg.edit_text('download sending to the group\n' +
                 _progress_text(bytes_done, bytes_total, speed, eta).replace('DW | Download\n', ''))
 
 
@@ -245,7 +245,7 @@ async def _send_video(bot, chat_id: int, path: Path, status, *, thread_id=None):
         options['message_thread_id'] = thread_id
     size = path.stat().st_size
     if size <= BOT_SINGLE_UPLOAD_LIMIT:
-        await status.edit_text('DW | Enviando vídeo...')
+        await status.edit_text('download sending video')
         with path.open('rb') as stream:
             if path.suffix.lower() == '.mp4':
                 return await bot.send_video(video=stream, supports_streaming=True,
@@ -253,7 +253,7 @@ async def _send_video(bot, chat_id: int, path: Path, status, *, thread_id=None):
             return await bot.send_document(document=stream, filename=path.name,
                                            read_timeout=120, write_timeout=180, **options)
     if os.getenv('DOWNLOAD_MTProto_ENABLED', '1') == '0':
-        raise DownloadFailure('Envios maiores que 45 MiB estão desativados.')
+        raise DownloadFailure('uploads over 45 MiB are off')
     item = MediaResult(path, 'video', 'Video', '', size)
     async with ResilientMTProtoSender(EphemeralMTProtoSender) as sender:
         # Sem legenda, sem mensagem adicional; vídeo é publicado no chat original.
@@ -283,24 +283,24 @@ def register(app, service):
             try:
                 await service.require_admin(user.id, chat.id)
             except (PermissionError, ValueError):
-                await msg.get_bot().send_message(chat.id, 'DW | Comando restrito aos administradores.')
+                await msg.get_bot().send_message(chat.id, 'admins only')
                 return
         if len(context.args) != 1:
-            await msg.get_bot().send_message(chat.id, 'Uso: /dw https://site.com/video')
+            await msg.get_bot().send_message(chat.id, '/dw link\ne.g. /dw https://site.com/video')
             return
         try:
             url = safe_link(context.args[0])
         except ValueError:
-            await msg.get_bot().send_message(chat.id, 'DW | Informe uma URL HTTPS pública válida.')
+            await msg.get_bot().send_message(chat.id, '/dw link\nneeds a public https link')
             return
         now = time.monotonic()
         _cleanup_old_recent(now)
         key = (chat.id, user.id)
         if now-_RECENT.get(key, -1e6) < 30:
-            await msg.get_bot().send_message(chat.id, 'DW | Aguarde antes de solicitar outro download.')
+            await msg.get_bot().send_message(chat.id, 'wait a moment before the next download')
             return
         if _SLOT.locked():
-            await msg.get_bot().send_message(chat.id, 'DW | Outro download está em andamento.')
+            await msg.get_bot().send_message(chat.id, 'another download is running')
             return
         _RECENT[key] = now
         notice = await msg.get_bot().send_message(chat.id, 'DW | Analisando a origem...')
@@ -318,7 +318,7 @@ def register(app, service):
                     with tempfile.TemporaryDirectory(prefix='link_delivery_dw52_', dir=str(root)) as tmp:
                         path, duration = await _download(url, Path(tmp), max_bytes=budget, status=notice)
                         if duration is not None and duration > _MAX_SECONDS:
-                            raise DownloadFailure('Vídeo excede 20 minutos.')
+                            raise DownloadFailure('video is over 20 minutes')
                         await _send_video(context.bot, chat.id, path, notice, thread_id=thread_id)
                     # Apagar mensagens somente após confirmação da API de envio.
                     with contextlib.suppress(TelegramError):
@@ -331,7 +331,7 @@ def register(app, service):
                 except Exception as exc:
                     LOG.exception('DW delivery failed | class=%s', type(exc).__name__)
                     message = (str(exc) if isinstance(exc, DownloadFailure) else
-                               'Falha no download ou envio. Verifique o link e as permissões do bot.')
+                               'download or upload failed · check the link and bot permissions')
                     with contextlib.suppress(TelegramError):
                         await notice.edit_text('DW | ' + message[:260])
         context.application.create_task(job(), name=f'mg52_dw_{chat.id}_{msg.message_id}')

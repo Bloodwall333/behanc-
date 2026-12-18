@@ -400,7 +400,7 @@ class Ops86:
             data.name = location.name
             await asyncio.wait_for(
                 self.runtime.r.bot.send_document(chat_id=owner, document=data,
-                    caption=f'BEHANC | Limpeza conservadora: {len(items)} diretórios temporários, {report["total_bytes"]} bytes.'),
+                    caption=f'cleanup {len(items)} temporary folders · {report["total_bytes"]} bytes'),
                 timeout=12)
             self.last_report_at = time.time()
         except asyncio.CancelledError:

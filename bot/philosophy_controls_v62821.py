@@ -71,21 +71,21 @@ class PhilosophyControls:
         user=update.effective_user
         if msg is None or user is None:return
         if user.id!=_owner_id():
-            await self._respond(context,msg,'Apenas o proprietário pode alterar essa imagem.');return
+            await self._respond(context,msg,'owner only');return
         path=(cover_path if kind=='cover' else portrait_path)(self.service.config.data_dir,msg.chat_id)
-        title='Banner' if kind=='cover' else 'Retrato'
+        title='background' if kind=='cover' else 'portrait'
         arg=' '.join(context.args or []).strip()
         if not arg:arg='set' if getattr(getattr(msg,'reply_to_message',None),'photo',None) else 'status'
         if arg.casefold() in ('off','remove','clear'):
             try:
                 if path.is_symlink():raise ValueError('Destino inseguro.')
                 await asyncio.to_thread(path.unlink,missing_ok=True)
-                await self._respond(context,msg,f'{title} removido.')
-            except (OSError,ValueError):await self._respond(context,msg,'Não foi possível remover a imagem.')
+                await self._respond(context,msg,f'{title} removed')
+            except (OSError,ValueError):await self._respond(context,msg,'could not remove the image')
             return
         if arg.casefold() in ('status','show'):
-            if path.is_file():value=f'{title} configurado para este grupo.'
-            else:value=('Sem banner personalizado.' if kind=='cover' else 'Retrato padrão ativo.')
+            if path.is_file():value=f'{title} set for this group'
+            else:value=('no custom background' if kind=='cover' else 'default portrait')
             await self._respond(context,msg,value)
             return
         try:
@@ -110,7 +110,7 @@ class PhilosophyControls:
             await self._respond(context,msg,str(exc)[:180]);return
         except Exception as exc:
             LOG.warning('Philosophy image update failed: %s',type(exc).__name__)
-            await self._respond(context,msg,'Não foi possível obter a imagem. Verifique a conexão.');return
+            await self._respond(context,msg,'could not fetch the image · check the link');return
         await self._respond(context,msg,f'{title} atualizado.')
 
     async def fcover(self,update,context):await self._handle(update,context,'cover')

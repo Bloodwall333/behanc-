@@ -155,12 +155,12 @@ class ActivityCommands:
         if not username:
             raise ValueError('Bot username unavailable for Add To Group link')
         rows = [
-            [InlineKeyboardButton('Adicionar Ao Grupo',
+            [InlineKeyboardButton('add to group',
                                   url=f'https://t.me/{username}?startgroup=setup&admin=delete_messages+pin_messages',
                                   style='success')],
-            [InlineKeyboardButton('Meus Grupos', callback_data='home:groups', style='primary')],
-            [InlineKeyboardButton('Comandos', callback_data='home:help', style='primary')],
-            [InlineKeyboardButton('Informações', callback_data='mgstart:info', style='primary')],
+            [InlineKeyboardButton('my groups', callback_data='home:groups', style='primary')],
+            [InlineKeyboardButton('commands', callback_data='home:help', style='primary')],
+            [InlineKeyboardButton('info', callback_data='mgstart:info', style='primary')],
         ]
         return InlineKeyboardMarkup(rows)
 
@@ -189,7 +189,7 @@ class ActivityCommands:
             await query.answer()
             from telegram import InlineKeyboardButton, InlineKeyboardMarkup
             keyboard=InlineKeyboardMarkup([[
-                InlineKeyboardButton('Voltar', callback_data='mgstart:home', style='primary')
+                InlineKeyboardButton('back', callback_data='mgstart:home', style='primary')
             ]])
             await query.edit_message_text('media guard\n\nnews · moderation · music · downloads · voice · group controls',
                                           reply_markup=keyboard, parse_mode=None)

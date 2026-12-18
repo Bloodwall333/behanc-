@@ -130,5 +130,5 @@ async def enqueue(music, url, requester, chat_id):
              len(add), capacity, int((time.monotonic()-started)*1000))
     # Summary is only a handler response; actual queue contains Track objects.
     return SimpleNamespace(title=f'{title} | {len(add)} faixa(s) adicionada(s)',
-        artist='SoundCloud · limite de 3 pendentes por solicitante',
+        artist='SoundCloud · 3 pending per person max',
         source='SoundCloud playlist' if data.get('collection') else 'SoundCloud', duration=0), position

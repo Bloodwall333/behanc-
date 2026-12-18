@@ -28,7 +28,7 @@ class FrameFeedMeter:
         stream = telemetry.get('stream') or {}
         dims = stream.get('dimensions') if isinstance(stream, dict) else None
         if not isinstance(dims, (tuple, list)) or len(dims) != 3:
-            self.display = 'dimensões indisponíveis'
+            self.display = 'size unavailable'
             return
         try:
             width, height, wanted = (int(v) for v in dims)
@@ -37,12 +37,12 @@ class FrameFeedMeter:
             if not (2 <= width <= 4096 and 2 <= height <= 4096 and 1 <= wanted <= 60 and bytes_now >= 0 and stamp > 0):
                 raise ValueError('invalid sample')
         except (KeyError, TypeError, ValueError, OverflowError):
-            self.display = 'medição indisponível'
+            self.display = 'no measurement'
             return
         frame_size = width * height * 3 / 2
         if self.previous is None:
             self.previous = (stamp, bytes_now)
-            self.display = 'estabelecendo referência'
+            self.display = 'calibrating'
             return
         old_stamp, old_bytes = self.previous
         if stamp <= old_stamp:
@@ -52,14 +52,14 @@ class FrameFeedMeter:
         delta_bytes = bytes_now - old_bytes
         if delta_time < 5 or delta_time > 90 or delta_bytes < 0:
             self.low_samples = 0
-            self.display = 'reinício/intervalo não confiável'
+            self.display = 'restart or gap · unreliable'
             return
         fps = round(delta_bytes / frame_size / delta_time, 1)
         if fps < 0 or fps > 120:
-            self.display = 'amostra inválida'
+            self.display = 'invalid sample'
             return
         self.fps = fps
-        self.display = f'~{fps:.1f} FPS locais / {wanted} configurados (não WebRTC)'
+        self.display = f'~{fps:.1f} local FPS / {wanted} set (not WebRTC)'
         self.low_samples = self.low_samples + 1 if fps < wanted * .65 else 0
         if self.low_samples < 3:
             return

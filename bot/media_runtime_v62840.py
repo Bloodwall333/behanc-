@@ -121,7 +121,7 @@ async def reconcile(source, original, url, folder, notice):
         raise
     except Exception as exc:
         LOG.warning('MG40 reconciliation bounded | error=%s | acquired_media=retained', type(exc).__name__)
-        notice.skipped.append('Recuperação adicional de vídeo indisponível; arquivos obtidos preservados.')
+        notice.skipped.append('extra video recovery unavailable · files already fetched are kept')
         if isinstance(original, MediaBatch):
             # MediaBatch differs between releases; keep the same data object.
             original.truncated = True

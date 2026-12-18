@@ -94,14 +94,14 @@ async def _feed(self):
             self.enqueued += 1
             if initial:
                 initial = False
-                await self.notify('Mix ativo · próximas faixas preparadas automaticamente.')
+                await self.notify('mix on · next tracks queued automatically')
             prefetch = getattr(self.ctl.obj.music, 'prefetch', None)
             if prefetch is not None and callable(getattr(prefetch, 'schedule', None)):
                 with suppress(Exception):
                     prefetch.schedule()
             await asyncio.sleep(.45)
         if initial and not self.closed:
-            await self.notify('Mix indisponível. Nenhuma faixa válida foi encontrada.')
+            await self.notify('mix unavailable · no playable tracks')
         LOG.info('MIX115 completed: found=%d enqueued=%d skipped=%d',
                  self.discovered, self.enqueued, self.skipped)
     except asyncio.CancelledError:

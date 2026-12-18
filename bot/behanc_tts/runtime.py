@@ -23,7 +23,7 @@ from ..behanc_maintenance.delivery import send_with_recovery
 
 LOG = logging.getLogger('behanc.tts')
 GROUP = -999_980
-DESCRIPTION = 'Ler o texto marcado em voz'
+DESCRIPTION = 'read the replied text aloud'
 
 
 def child_environment():

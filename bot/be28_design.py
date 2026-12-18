@@ -10,7 +10,7 @@ def safe_text(s: str, maximum: int = 3200) -> str:
     s = ''.join(ch for ch in s if ch in '\n\t' or (ord(ch) >= 32 and ord(ch) != 127))
     s = re.sub(r'\n{4,}', '\n\n\n', s).strip()
     if len(s) > maximum:
-        s = s[:maximum].rsplit(' ', 1)[0].rstrip() + '\n\nResposta resumida.'
+        s = s[:maximum].rsplit(' ', 1)[0].rstrip() + '\n\nshort answer'
     return s
 
 
@@ -24,31 +24,31 @@ def panel_html(section: str='overview') -> str:
     content = {
         'overview': '<b>BEHANC</b>  <code>CONTROL CENTER</code>\n\n'
                     '<b>Media</b>     /play  /screen  /callhealth\n'
-                    '<b>Intelligence</b>     @bot + pergunta\n'
+                    '<b>Intelligence</b>     @bot + question\n'
                     '<b>Social</b>     /quiz  /actv  /msg\n'
                     '<b>Groups</b>     /p  /panel\n\n'
-                    '<i>Interfaces concisas. Processamento sob demanda.</i>',
+                    '<i>short answers · runs on demand</i>',
         'media': '<b>BEHANC</b>  <code>MEDIA</code>\n\n'
-                 '/play   Música na chamada\n'
-                 '/screen   Vídeo em chamada\n'
-                 '/queue   Faixas pendentes\n'
-                 '/callhealth   Estado do motor\n\n'
-                 '<i>O status LIVE não comprova FPS recebido.</i>',
+                 '/play   music in the call\n'
+                 '/screen   video in the call\n'
+                 '/queue   queued tracks\n'
+                 '/callhealth   engine status\n\n'
+                 '<i>LIVE does not prove viewers get full FPS</i>',
         'cognitive': '<b>BEHANC</b>  <code>COGNITIVE</code>\n\n'
-                     'Marque o bot e faça sua pergunta.\n\n'
-                     '<code>@username_do_bot Qual a diferença entre RAM e ROM?</code>\n\n'
+                     'mention the bot with your question\n\n'
+                     '<code>@bot_username what is the difference between RAM and ROM?</code>\n\n'
                      'Sem respostas espontâneas. Sem histórico automático.',
         'social': '<b>BEHANC</b>  <code>SOCIAL</code>\n\n'
-                  '/quiz   Perguntas balanceadas\n'
-                  '/quizmed   Nível intermediário\n'
-                  '/quizhard   Nível avançado\n'
-                  '/actv   Atividade\n'
-                  '/msg   Mensagens do dia',
+                  '/quiz   balanced questions\n'
+                  '/quizmed   medium\n'
+                  '/quizhard   hard\n'
+                  '/actv   activity\n'
+                  '/msg   messages today',
         'system': '<b>BEHANC</b>  <code>SYSTEM</code>\n\n'
-                  '/behealth   Métricas do núcleo\n'
-                  '/panel   Administração do grupo\n'
-                  '/p &lt;id&gt;   Autorizar grupo na DM\n\n'
-                  '<i>O acesso é verificado pelos controles existentes.</i>',
+                  '/behealth   core metrics\n'
+                  '/panel   group admin\n'
+                  '/p &lt;id&gt;   authorise a group in DM\n\n'
+                  '<i>access follows your permissions</i>',
     }
     return content.get(section, content['overview'])
 

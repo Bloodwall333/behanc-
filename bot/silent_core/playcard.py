@@ -268,7 +268,7 @@ def render_song(data: SongData, cover: bytes | None, background_index: int) -> b
     d=ImageDraw.Draw(background)
     # Exactly TWO true metadata fields. Empty fields are marked unavailable,
     # never copied from the stock template.
-    title, artist = data.title or 'Título indisponível', data.artist or 'Artista indisponível'
+    title, artist = data.title or 'unknown title', data.artist or 'unknown artist'
     title,tf = _fit(d,title,638,46,22,True)
     artist,af = _fit(d,artist,695,29,18,False)
     d.text((660,234),title,font=tf,fill=(255,255,255),stroke_width=0)

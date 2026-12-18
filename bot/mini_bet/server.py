@@ -19,28 +19,28 @@ STATIC=Path(__file__).resolve().parent/'web'
 
 def validate_init_data(raw,token, now=None):
     """Telegram official WebAppData HMAC SHA-256 protocol."""
-    if not isinstance(raw,str) or len(raw)>8192 or not raw:raise ArenaError('Sessão Telegram Inválida.')
+    if not isinstance(raw,str) or len(raw)>8192 or not raw:raise ArenaError('invalid Telegram session')
     pairs=parse_qsl(raw,keep_blank_values=True,max_num_fields=36)
     data={}
     for k,v in pairs:
-        if k in data or not re.fullmatch(r'[A-Za-z_]{1,64}',k):raise ArenaError('Sessão Telegram Inválida.')
+        if k in data or not re.fullmatch(r'[A-Za-z_]{1,64}',k):raise ArenaError('invalid Telegram session')
         data[k]=v
     original=data.pop('hash',None)
-    if not original or not re.fullmatch('[0-9a-fA-F]{64}',original):raise ArenaError('Assinatura Inválida.')
+    if not original or not re.fullmatch('[0-9a-fA-F]{64}',original):raise ArenaError('invalid signature')
     # Token-based HMAC includes signature when supplied; only hash is excluded.
     text='\n'.join(k+'='+v for k,v in sorted(data.items()))
     secret=hmac.new(b'WebAppData',token.encode(),hashlib.sha256).digest()
     digest=hmac.new(secret,text.encode(),hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(digest,original.lower()):raise ArenaError('Assinatura Inválida.')
+    if not hmac.compare_digest(digest,original.lower()):raise ArenaError('invalid signature')
     timestamp=data.get('auth_date','')
-    if not timestamp.isdigit():raise ArenaError('Sessão Sem Data.')
+    if not timestamp.isdigit():raise ArenaError('session has no date')
     now=time.time() if now is None else now
-    if not 0<=now-int(timestamp)<=3600:raise ArenaError('Sessão Expirada. Reabra A Partida.')
+    if not 0<=now-int(timestamp)<=3600:raise ArenaError('session expired · open the match again')
     try: user=json.loads(data['user'])
-    except (KeyError,ValueError,TypeError):raise ArenaError('Usuário Inválido.') from None
+    except (KeyError,ValueError,TypeError):raise ArenaError('invalid user') from None
     uid=user.get('id')
     if type(uid) is not int or uid<=0 or user.get('is_bot'):
-        raise ArenaError('Usuário Inválido.')
+        raise ArenaError('invalid user')
     return uid
 
 
@@ -91,16 +91,16 @@ def make_handler(engine,token,external_url):
             try:
                 uid=validate_init_data(self.headers.get('X-Telegram-Init-Data',''),token)
                 data=json.loads(self.rfile.read(int(size)))
-                if not isinstance(data,dict) or len(data)>5:raise ArenaError('Solicitação Inválida.')
+                if not isinstance(data,dict) or len(data)>5:raise ArenaError('invalid request')
                 mid=data.get('match','')
-                if not isinstance(mid,str) or not re.fullmatch(r'[a-f0-9]{24}',mid):raise ArenaError('Partida Inválida.')
+                if not isinstance(mid,str) or not re.fullmatch(r'[a-f0-9]{24}',mid):raise ArenaError('invalid match')
                 action=data.get('action')
                 if action=='state':result=engine.state(mid,uid)
                 elif action=='choose':result=engine.choose(mid,uid,data.get('game'),data.get('stake'))
                 elif action=='accept':result=engine.accept(mid,uid)
                 elif action=='decline':result=engine.close_invite(mid,uid,'declined')
                 elif action=='cancel':result=engine.close_invite(mid,uid,'cancelled')
-                else:raise ArenaError('Ação Inválida.')
+                else:raise ArenaError('invalid action')
                 self._reply(200,json.dumps({'ok':True,'data':result},ensure_ascii=False,separators=(',',':')))
             except (ArenaError,ValueError) as exc:
                 self._reply(400,json.dumps({'ok':False,'error':str(exc)},ensure_ascii=False))

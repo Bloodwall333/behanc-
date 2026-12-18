@@ -626,7 +626,7 @@ class Welcome96:
         args = getattr(context,'args',None) or []
         if len(args) != 1 or not re.fullmatch(r'-[0-9]{5,18}', str(args[0])):
             if not silent and message:
-                await context.bot.send_message(chat.id, 'Uso: /p -1001234567890')
+                await context.bot.send_message(chat.id, '/p group id\ne.g. /p -1001234567890')
             return
         target = int(args[0])
         try:
@@ -646,13 +646,13 @@ class Welcome96:
             LOG.warning('WELCOME96 p_rejected chat=%s reason=%s',target,type(exc).__name__)
             if not silent:
                 await context.bot.send_message(chat.id,
-                    'Permissão não aplicada. Confira ID e privilégios de administrador/exclusão do bot.')
+                    'permission not applied · check the id and the the bot admin rights')
             return
         LOG.info('WELCOME96 p_granted chat=%s mode=%s',target,
                  'existing_command' if silent else 'native_command')
         if not silent:
             await context.bot.send_message(chat.id,
-                f'Grupo {target} autorizado. Boas-vindas ativas no BEHANC.')
+                f'{target} authorised · welcome on')
 
     async def command_p(self, update, context):
         await self.grant_from_owner_dm(update,context,silent=False)
@@ -1440,30 +1440,30 @@ class Welcome96:
         await self.authorized(chat.id)
         if chat.id not in self.allowed:
             await context.bot.send_message(chat.id,
-                'WELCOME96 | Grupo não autorizado. Proprietário: /p -100... na DM do bot.')
+                'group not authorised · owner: /p -100... in the bot DM')
             return
         try:
             me=await context.bot.get_chat_member(chat.id,context.bot.id)
             count=await context.bot.get_chat_member_count(chat.id)
             deletes=getattr(me,'can_delete_messages',False)
             can_invite = bool(getattr(me, 'can_invite_users', False))
-            eligibility = ('OK' if can_invite else 'AUSENTE: habilite Convidar usuários/aprovar entradas nas permissões do bot')
+            eligibility = ('OK' if can_invite else 'missing · allow the bot to invite users and approve joins')
             permission=(me.status in ('administrator','creator','owner'))
-            text=(f'BEHANC WELCOME v6.27.96\n'
-                  f'Ativo: {self.enabled}\nGrupo autorizado: sim\n'
-                  f'Eventos: message + chat_member + chat_join_request\n'
-                  f'Pré-geração durante aprovação: {self.prerender_enabled}\n'
-                  f'Vídeos preparados: até {self.prerender_ready_ttl // 3600}h em memória\n'
+            text=(f'welcome\n'
+                  f'on · {self.enabled}\ngroup authorised · yes\n'
+                  f'events · message + chat_member + chat_join_request\n'
+                  f'pre-render on approval · {self.prerender_enabled}\n'
+                  f'prepared videos · up to {self.prerender_ready_ttl // 3600}h in memory\n'
                   f'Administrador: {permission}\nExcluir mensagens: {bool(deletes)}\n'
-                  f'Aprovar solicitações (can_invite_users): {can_invite}\n'
-                  f'Pré-geração possível: {self.enabled and self.prerender_enabled and can_invite}\n'
-                  f'Solicitações recebidas desde início: {self.join_requests_seen}\n'
-                  f'Solicitações aptas à pré-geração: {self.join_requests_eligible}\n'
-                  f'Diagnóstico de solicitações: {eligibility}\n'
+                  f'approve joins (can_invite_users) · {can_invite}\n'
+                  f'pre-render possible · {self.enabled and self.prerender_enabled and can_invite}\n'
+                  f'join requests since start · {self.join_requests_seen}\n'
+                  f'requests eligible · {self.join_requests_eligible}\n'
+                  f'request check · {eligibility}\n'
                   f'Membros atuais: {count}\nFila atual: {self.waiting[chat.id]}\n'
-                  'Teste de vídeo: /welcometest')
+                  'video test · /welcometest')
         except TelegramError as exc:
-            text=f'BEHANC WELCOME | Erro diagnóstico: {type(exc).__name__}'
+            text=f'welcome check failed · {type(exc).__name__}'
         await context.bot.send_message(chat.id,text)
 
     async def verify_admin(self,context,chat,user):
@@ -1481,7 +1481,7 @@ class Welcome96:
         await self.authorized(chat.id)
         if chat.id not in self.allowed:
             await context.bot.send_message(chat.id,
-                'WELCOME96 | Grupo não autorizado. Use /p -100... na DM do bot.')
+                'group not authorised · use /p -100... in the bot DM')
             return
         # Reply to a member's message to reproduce their real avatar/name input.
         # Keep admin-only permissions; never expose profile data in diagnostics.

@@ -276,14 +276,14 @@ class MixSession:
                 self.enqueued += 1
                 if initial:
                     initial = False
-                    await self.notify('Mix ativo · próxima faixa preparada automaticamente.\nA fila continuará além de 12 músicas, conforme disponibilidade no YouTube.')
+                    await self.notify('mix on · next track queued automatically\nthe queue keeps going past 12 tracks while YouTube has more')
                 # Existing prefetch module v6.29.06 prepares only queue[0].
                 pf = getattr(self.ctl.obj.music, 'prefetch', None)
                 if pf is not None and callable(getattr(pf, 'schedule', None)):
                     pf.schedule()
                 await asyncio.sleep(.45)
             if initial and not self.closed:
-                await self.notify('Mix indisponível. Não foi possível obter faixas reproduzíveis.')
+                await self.notify('mix unavailable · no playable tracks')
             LOG.info('MIX107 end: found=%d queued=%d skipped=%d',self.discovered,self.enqueued,self.skipped)
         except asyncio.CancelledError:
             raise
@@ -320,7 +320,7 @@ class Controller:
         chat = self.obj.group(update, voice=True)
         user = update.effective_user
         if chat.id in self.sessions:
-            await update.effective_message.reply_text('Já existe um mix em execução neste grupo.', do_quote=False)
+            await update.effective_message.reply_text('a mix is already running here', do_quote=False)
             raise ApplicationHandlerStop
         if not self.obj.r.rate(('mix107', chat.id, user.id), 1, 8):
             raise ApplicationHandlerStop

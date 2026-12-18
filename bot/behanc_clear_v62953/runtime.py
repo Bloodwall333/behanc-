@@ -63,10 +63,10 @@ class Controller:
 
     async def run(self, msg):
         if self._lock.locked():
-            await msg.reply_text('Limpeza já em execução.')
+            await msg.reply_text('cleanup already running')
             return
         if time.monotonic()-self._last_run<120:
-            await msg.reply_text('Aguarde antes de executar novamente.')
+            await msg.reply_text('wait a moment before running it again')
             return
         async with self._lock:
             self._last_run=time.monotonic()
@@ -96,11 +96,11 @@ class Controller:
                 await stage(100)
                 released=max(0, after_free-before_free)
                 kb=released/1024
-                message=(f'Liberados: {kb:.1f} KB\n'
-                         f'Latência do loop antes: {before_lag:.1f} ms\n'
-                         f'Latência do loop depois: {after_lag:.1f} ms\n'
-                         f'Temporários removidos: {result["removed"]}')
-                if active: message+='\nLimpeza de mídia adiada: reprodução/conversão ativa.'
+                message=(f'freed · {kb:.1f} KB\n'
+                         f'loop lag before · {before_lag:.1f} ms\n'
+                         f'loop lag after · {after_lag:.1f} ms\n'
+                         f'temporary files removed · {result["removed"]}')
+                if active: message+='\nmedia cleanup postponed · playback or conversion running'
                 if result['skipped'] or result['failed']:
                     message+=f'\nIgnorados: {result["skipped"]}; falhas: {result["failed"]}'
                 await msg.reply_text(message)
@@ -110,7 +110,7 @@ class Controller:
                 raise
             except (OSError,RuntimeError,ValueError) as exc:
                 LOG.warning('CLEAR53 failed type=%s',type(exc).__name__)
-                await msg.reply_text('Limpeza interrompida. Consulte o diagnóstico local.')
+                await msg.reply_text('cleanup stopped · see the local diagnostics')
 
 
 def install(upgrade):

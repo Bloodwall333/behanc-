@@ -15,11 +15,11 @@ from ..arena_core import GAMES, evaluate
 TTL = 600
 MAX_STAKE = 500
 LABELS = {
- 'dice':'Dados', 'd20':'D20', 'coin':'Moeda', 'number':'Número',
+ 'dice':'dice', 'd20':'D20', 'coin':'coin', 'number':'number',
  'thousand':'Milhar', 'cards':'Cartas', 'wheel':'Roleta',
  'doubledice':'Dados Duplos', 'tripledice':'Dados Triplos', 'darts':'Dardos',
- 'domino':'Dominó', 'gems':'Joias', 'highfive':'Corrida de Pontos',
- 'jackpot':'Símbolos', 'closest7':'Sete'
+ 'domino':'domino', 'gems':'gems', 'highfive':'points race',
+ 'jackpot':'symbols', 'closest7':'seven'
 }
 # MG_BET_GAMEPLAY_62819: meaningful one-tap games; old finished records still readable.
 PLAYABLE_GAMES=('dice', 'd20', 'coin', 'cards', 'wheel', 'doubledice', 'tripledice', 'darts', 'gems', 'highfive', 'jackpot', 'closest7')
@@ -91,7 +91,7 @@ def _expire_locked(c, now):
 
 def _load(c, mid):
     m=_row(c,'SELECT * FROM mgmini_matches WHERE id=?',(mid,))
-    if not m: raise ArenaError('Partida Não Encontrada.')
+    if not m: raise ArenaError('match not found')
     return m
 
 
@@ -175,19 +175,19 @@ class Engine:
         _expire_locked(c,now)
         _account(c,chat,host,name_a);_account(c,chat,guest,name_b)
         active=_row(c,"SELECT COUNT(*) n FROM mgmini_matches WHERE chat_id=? AND host_id=? AND status IN ('invited','ready')",(chat,host))
-        if active['n']>=3: raise ArenaError('Limite De Três Convites Pendentes.')
+        if active['n']>=3: raise ArenaError('3 pending invites max')
         try:
             c.execute('''INSERT INTO mgmini_matches(id,chat_id,thread_id,host_id,guest_id,host_name,guest_name,status,created,expires)
                 VALUES(?,?,?,?,?,?,?,'invited',?,?)''',(mid,chat,thread,host,guest,name_a[:60],name_b[:60],now,now+TTL))
         except sqlite3.IntegrityError as ex:
-            raise ArenaError('Já Existe Uma Partida Entre Estes Participantes.') from ex
+            raise ArenaError('these players already have a match') from ex
         return mid
     return self.transaction(tx)
 
  def bind_message(self,mid,message_id):
     def tx(c):
         cursor=c.execute('UPDATE mgmini_matches SET message_id=? WHERE id=? AND message_id=0', (message_id,mid))
-        if cursor.rowcount!=1: raise ArenaError('Convite Indisponível.')
+        if cursor.rowcount!=1: raise ArenaError('invite unavailable')
     self.transaction(tx)
 
  def state(self,mid,user):
@@ -200,14 +200,14 @@ class Engine:
         return d
 
  def choose(self,mid,user,game,stake):
-    if game not in PLAYABLE_GAMES or game not in GAMES:raise ArenaError('Jogo Inválido.')
+    if game not in PLAYABLE_GAMES or game not in GAMES:raise ArenaError('invalid game')
     if type(stake) is not int or not 1<=stake<=MAX_STAKE:raise ArenaError('Escolha Entre 1 E 500 Pontos.')
     now=self.clock()
     def tx(c):
         _expire_locked(c,now)
         m=_load(c,mid)
         if user!=m['host_id']:raise ArenaError('Somente O Desafiante Pode Escolher.')
-        if m['status']!='invited' or m['message_id']<=0:raise ArenaError('Partida Já Configurada Ou Expirada.')
+        if m['status']!='invited' or m['message_id']<=0:raise ArenaError('match already set or expired')
         if _row(c,'SELECT balance b FROM arena_accounts WHERE chat_id=? AND user_id=?',(m['chat_id'],user))['b']<stake:
             raise ArenaError('Saldo Insuficiente.')
         seed=secrets.token_hex(32)
@@ -245,12 +245,12 @@ class Engine:
     return self.transaction(tx)
 
  def close_invite(self,mid,user,action):
-    if action not in ('declined','cancelled'):raise ArenaError('Ação Inválida.')
+    if action not in ('declined','cancelled'):raise ArenaError('invalid action')
     def tx(c):
         now=self.clock();_expire_locked(c,now)
         m=_load(c,mid)
         permitted=m['host_id'] if action=='cancelled' else m['guest_id']
-        if user!=permitted:raise ArenaError('Sem Permissão.')
+        if user!=permitted:raise ArenaError('not allowed')
         if m['status'] in ('declined','cancelled'):return _visible(m,user)
         if m['status'] not in ('invited','ready'):raise ArenaError('Partida Encerrada.')
         if m['status']=='ready':
@@ -307,7 +307,7 @@ class Engine:
     self.transaction(tx)
 
  def mark_outbox(self,mid,status):
-    if status not in ('sent','uncertain'):raise ArenaError('Estado Inválido.')
+    if status not in ('sent','uncertain'):raise ArenaError('invalid state')
     def tx(c):
         c.execute("UPDATE mgmini_outbox SET status=?,sent_at=? WHERE id=? AND status='sending'",
                   (status,self.clock(),mid))

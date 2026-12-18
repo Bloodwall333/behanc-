@@ -308,7 +308,7 @@ class TRS:
         if len(result) > 4096:
             await inline.answer([], cache_time=0, is_personal=True)
             return
-        title = f'Traduzir para {LANGUAGES[target][0]}'
+        title = f'translate to {LANGUAGES[target][0]}'
         item = InlineQueryResultArticle(
             id=hashlib.sha256((target+'\0'+source).encode()).hexdigest()[:32],
             title=title,
@@ -337,12 +337,12 @@ class TRS:
         if not text:
             text = await extract_reply_text(message, context.bot)
         if not text:
-            await self._send(context.bot, message, 'Não encontrei texto para traduzir.')
+            await self._send(context.bot, message, 'no text to translate')
             return
         try:
             translated = await self.engine.translate(text, target)
         except TranslationUnavailable:
-            await self._send(context.bot, message, 'Tradução indisponível para este texto.')
+            await self._send(context.bot, message, 'translation unavailable for this text')
             return
         for piece in message_chunks(translated):
             if piece:

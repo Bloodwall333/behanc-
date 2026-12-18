@@ -11,11 +11,11 @@ from .telegraph import publish, TelegraphUnavailable
 log = logging.getLogger('behanc.help79')
 
 CATEGORIES = (
-    ('Grupo e administração', 'access modules admins adm audit warn unwarn warnings rights p rules note glock gunlock ginfo pin unpin antispam antibot log antidelete case'),
-    ('Atividade e perfil', 'gc actv msg xp w d cw qw who rank ranking profile stats dcover v ivm levels level ship'),
-    ('Voz, música e mídia', 'play screen music download queue nowplaying call callhealth upload delc trs trs_ocr vcover'),
-    ('Jogos e comunidade', 'bet betstats chess brain quiz quizmed quizhard quizeasy quiztopics coin cf dare ship'),
-    ('Conteúdo e automações', 'automation cyber news quotes quote philosophy fcover fportrait covers fig'),
+    ('group and admin', 'access modules admins adm audit warn unwarn warnings rights p rules note glock gunlock ginfo pin unpin antispam antibot log antidelete case'),
+    ('activity and profile', 'gc actv msg xp w d cw qw who rank ranking profile stats dcover v ivm levels level ship'),
+    ('voice, music and media', 'play screen music download queue nowplaying call callhealth upload delc trs trs_ocr vcover'),
+    ('games and community', 'bet betstats chess brain quiz quizmed quizhard quizeasy quiztopics coin cf dare ship'),
+    ('content and automation', 'automation cyber news quotes quote philosophy fcover fportrait covers fig'),
     ('Sistema e ferramentas', 'help start ping status bot source incidents incident settings config search'),
 )
 CATS = [(name, set(words.split())) for name,words in CATEGORIES]
@@ -46,11 +46,11 @@ def _retry_limited(exc, stage, chat_id):
 
 def categorized(names, descriptions):
     sections = [(title, []) for title, _ in CATS]
-    sections.append(('Outros comandos', []))
+    sections.append(('other commands', []))
     for command in sorted(set(names)):
         if not (isinstance(command, str) and command.isascii() and command.replace('_','').isalnum() and len(command) < 33):
             continue
-        desc = str(descriptions.get(command, 'Função disponível no BEHANC')).strip()
+        desc = str(descriptions.get(command, 'available in behanc')).strip()
         desc = desc.replace('\n', ' ')
         for i, (_, values) in enumerate(CATS):
             if command in values:
@@ -91,7 +91,7 @@ async def render_help(commands, update, args):
         try:
             descriptions[name] = DESCRIPTIONS.get(name) or commands.r.description(name)
         except Exception:
-            descriptions[name] = 'Comando registrado'
+            descriptions[name] = 'registered command'
     sections = categorized(names, descriptions)
     if not sections:
         return False
@@ -107,9 +107,9 @@ async def render_help(commands, update, args):
     count = sum(len(items) for _, items in sections)
     # BEHANC_STYLE80_62880 | Clean editorial response; preserve the original button.
     message = ('<b>Behanc</b>\n'
-               '<a href="' + html.escape(url, quote=True) + '">Biblioteca de funções</a>\n'
-               f'{count} comandos disponíveis. Organizados por finalidade.')
-    markup = InlineKeyboardMarkup([[InlineKeyboardButton('Abrir catálogo', url=url)]])
+               '<a href="' + html.escape(url, quote=True) + '">command library</a>\n'
+               f'{count} commands · grouped by purpose')
+    markup = InlineKeyboardMarkup([[InlineKeyboardButton('open catalogue', url=url)]])
     try:
         await update.effective_message.reply_text(message, parse_mode='HTML', reply_markup=markup,
             link_preview_options=LinkPreviewOptions(is_disabled=False, url=url), do_quote=False)

@@ -137,18 +137,18 @@ def format_report(events,scope):
     counters=Counter(row[1] for row in events)
     modules=Counter(row[2] for row in events)
     commands=Counter(row[3] for row in events if row[3])
-    out=['BEHANC · Diagnóstico de comandos e handlers',
-         'Escopo: '+scope+' | registros recentes disponíveis',
-         f'Eventos: {len(events)} · Erros: {counters["Erro"]} · Lentidão: {counters["Lentidão"]} · Avisos: {counters["Aviso"]}']
+    out=['behanc · command diagnostics',
+         'Escopo: '+scope+' · recent records',
+         f'events {len(events)} · errors {counters["Erro"]} · slow {counters["Lentidão"]} · warnings {counters["Aviso"]}']
     if not events:
-        out.append('Não foram encontrados eventos nas fontes acessíveis.')
-        out.append('A ausência de registros não comprova ausência de falhas.')
+        out.append('no events found')
+        out.append('no records does not prove no failures')
     else:
-        out.append('Módulos: '+', '.join(f'{name} ({count})' for name,count in modules.most_common(6)))
+        out.append('modules · '+', '.join(f'{name} ({count})' for name,count in modules.most_common(6)))
         if commands:
             out.append('Comandos: '+', '.join(f'{name} ({count})' for name,count in commands.most_common(6)))
-        out.append('Últimos registros:')
-        out.extend(f'{timestamp or "sem horário"} · {kind} · {module}' for timestamp,kind,module,_ in events[-8:])
+        out.append('latest')
+        out.extend(f'{timestamp or "no time"} · {kind} · {module}' for timestamp,kind,module,_ in events[-8:])
     return '\n'.join(out)[:3800]
 
 
@@ -203,7 +203,7 @@ class Runtime:
         try:
             allowed,is_owner=await authorized(update,context,self.service)
             if not allowed:
-                await self._send(update,context,'Diagnósticos disponíveis apenas para administradores.')
+                await self._send(update,context,'admins only')
                 return
             events=await asyncio.wait_for(asyncio.to_thread(scan,self.root,msg.chat_id,is_owner,self.events.items),timeout=9)
             report=format_report(events,'global' if is_owner else 'grupo')
@@ -212,7 +212,7 @@ class Runtime:
                 obj=getattr(self.service,attribute,None)
                 queue=getattr(obj,'queue',None)
                 if queue is not None:
-                    state.append(f'{name}: ativo={int(queue.active)} · aguardando={queue.queued} · concluídos={queue.completed} · falhas={queue.failed}')
+                    state.append(f'{name} · active {int(queue.active)} · waiting {queue.queued} · done {queue.completed} · failed {queue.failed}')
             if state:
                 report+='\nFilas atuais:\n'+'\n'.join(state)
             await self._send(update,context,report[:4000])
@@ -221,7 +221,7 @@ class Runtime:
         except Exception as exc:
             LOG.warning('errors result failed type=%s',type(exc).__name__)
             try:
-                await self._send(update,context,'Não foi possível consultar os diagnósticos locais.')
+                await self._send(update,context,'could not read the local diagnostics')
             except Exception:
                 pass
 

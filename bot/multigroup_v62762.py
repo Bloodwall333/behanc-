@@ -349,7 +349,7 @@ class MultiGroup:
     async def _group(self,chat_id):
         group=await self.s.bot.get_chat(chat_id)
         if group.type not in ('group','supergroup'):
-            raise ValueError('O ID não corresponde a um grupo ou supergrupo.')
+            raise ValueError('that id is not a group')
         me=await self.s.bot.get_chat_member(chat_id,self.s.bot.id)
         if me.status not in ('administrator','creator'):
             raise PermissionError('Adicione BEHANC como administrador do grupo.')
@@ -359,28 +359,28 @@ class MultiGroup:
         args=list(context.args)
         if not args or args[0].lower() in ('list','lista'):
             rows=[f'{cid} · {LANGUAGES[lang]} · {title[:38]}' for cid,(lang,title) in sorted(self.registry.records.items())]
-            msg='BEHANC | GRUPOS AUTORIZADOS\n'+'\n'.join(rows[:50]) if rows else 'Nenhum grupo adicional autorizado.'
-            await update.effective_message.reply_text(msg+'\n\n/p -100... para adicionar\n/p revoke -100... para revogar',do_quote=False)
+            msg='authorised groups\n'+'\n'.join(rows[:50]) if rows else 'no extra groups authorised'
+            await update.effective_message.reply_text(msg+'\n\n/p -100... to add\n/p revoke -100... to remove',do_quote=False)
             return
         if args[0].lower() in ('revoke','revogar','remove'):
             if len(args)!=2 or not _ID.fullmatch(args[1]):
-                await update.effective_message.reply_text('Uso: /p revoke -1001234567890',do_quote=False);return
+                await update.effective_message.reply_text('/p revoke group id',do_quote=False);return
             cid=int(args[1])
             if cid in self.baseline:
-                await update.effective_message.reply_text('Este grupo está na lista original fixa. Não será revogado por /p.',do_quote=False);return
+                await update.effective_message.reply_text('this group is built in · /p cannot remove it',do_quote=False);return
             await self.registry.revoke(cid,self.owner_id)
             # Stop future schedules and moderations without dropping history.
             await self.s.db.execute('''UPDATE groups SET active=0,enabled=0,news_enabled=0,games_enabled=0 WHERE chat_id=?''',(cid,))
             await self.s.db.execute('UPDATE content_settings SET enabled=0 WHERE chat_id=?',(cid,))
-            await update.effective_message.reply_text('Autorização revogada. Dados preservados.',do_quote=False)
+            await update.effective_message.reply_text('authorisation removed · data kept',do_quote=False)
             return
         if len(args)!=1 or not _ID.fullmatch(args[0]):
-            await update.effective_message.reply_text('Uso: /p -1001234567890',do_quote=False);return
+            await update.effective_message.reply_text('/p group id',do_quote=False);return
         cid=int(args[0])
         try:group=await self._group(cid)
         except Exception as exc:
             LOG.info('Owner group verification failed: %s',type(exc).__name__)
-            await update.effective_message.reply_text('Não foi possível verificar o grupo. Confirme o ID e conceda privilégios de administrador ao bot.',do_quote=False)
+            await update.effective_message.reply_text('could not check the group · confirm the id and make the bot admin',do_quote=False)
             return
         nonce=secrets.token_hex(5)
         self.pending[nonce]=(cid,group.title or str(cid),time.monotonic()+300)
@@ -388,19 +388,19 @@ class MultiGroup:
         btn=[[InlineKeyboardButton(label,callback_data=f'mgp:{nonce}:{code}')
               for code,label in list(LANGUAGES.items())[i:i+2]] for i in range(0,len(LANGUAGES),2)]
         await update.effective_message.reply_text(
-            f'BEHANC | AUTORIZAR GRUPO\n{group.title or cid}\nID: {cid}\n\nQual é o idioma oficial deste grupo?',
+            f'authorise group\n{group.title or cid}\nID: {cid}\n\ngroup language?',
             reply_markup=InlineKeyboardMarkup(btn),do_quote=False)
     async def callback(self,update,context):
         q=update.callback_query
         if not q or not q.data or not q.data.startswith('mgp:'):return
         if not self.is_owner_dm(update):
-            await q.answer('Acesso restrito.',show_alert=True);return
+            await q.answer('owner only',show_alert=True);return
         try:_,nonce,lang=q.data.split(':',2)
         except ValueError:
-            await q.answer('Seleção inválida.',show_alert=True);return
+            await q.answer('invalid choice',show_alert=True);return
         state=self.pending.get(nonce)
         if not state or state[2]<time.monotonic() or lang not in LANGUAGES:
-            await q.answer('Esta seleção expirou. Use /p novamente.',show_alert=True);return
+            await q.answer('this choice expired · run /p again',show_alert=True);return
         cid,title,_=state
         self.pending.pop(nonce,None)
         try:
@@ -409,10 +409,10 @@ class MultiGroup:
             await self.registry.authorize(cid,lang,group.title or title,self.owner_id)
         except Exception as exc:
             LOG.exception('Group authorization failed | chat=%s',cid)
-            await q.answer('Falha na autorização. Verifique os logs.',show_alert=True)
+            await q.answer('authorisation failed · see the logs',show_alert=True)
             return
-        await q.answer('Grupo autorizado.')
-        await q.edit_message_text(f'BEHANC | AUTORIZADO\nGrupo: {group.title or title}\nID: {cid}\nIdioma: {LANGUAGES[lang]}\n\nEste grupo utiliza apenas comandos do Bot API.')
+        await q.answer('group authorised')
+        await q.edit_message_text(f'authorised\ngroup · {group.title or title}\nID: {cid}\nlanguage · {LANGUAGES[lang]}\n\nthis group uses Bot API commands only')
         # MG_FINAL_CORE_62775: role-aware menu on group authorization
         try:
             publisher = getattr(self.s, "final_core", None)

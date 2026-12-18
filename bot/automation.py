@@ -161,8 +161,8 @@ class Automation:
                         key = data['key']
                         data['raw'] = b''
                     else:
-                        label = {'philosophy':'FILOSOFIA','facts':'CURIOSIDADE','debate':'TEMA PARA DEBATE', 'headlines':'WORLD HEADLINES', 'cyber':'CYBERSECURITY', 'science':'SCIENCE BRIEF', 'history':'ON THIS DAY'}[kind]
-                        tail = '\n\nQuais argumentos sustentam ou contestam essa ideia? Apresente uma razão e responda aos argumentos do grupo.' if kind == 'debate' else ''
+                        label = {'philosophy':'FILOSOFIA','facts':'CURIOSIDADE','debate':'debate topic', 'headlines':'WORLD HEADLINES', 'cyber':'CYBERSECURITY', 'science':'SCIENCE BRIEF', 'history':'ON THIS DAY'}[kind]
+                        tail = '\n\nwhat supports or challenges this idea? give one reason and answer the others' if kind == 'debate' else ''
                         reference = f'\n\nReferência: {escaped(data.credit[:300])}' if data.credit else ''
                         text = f'<b>{label}</b>\n\n<b>{escaped(data.title[:150])}</b>\n\n{escaped(data.text[:1800])}{tail}{reference}\n\nFonte: {escaped(data.url)}'
                         message = await self.s.bot.send_message(chat_id,text,parse_mode='HTML',message_thread_id=thread,

@@ -133,7 +133,7 @@ async def _promote(ext, update, args):
              uid, time.monotonic() - started, stored)
     try:
         await ext._say(update, f'{mention(uid, name)} Admin: {html.escape(title)}'
-                       + ('' if stored else ' (registro local pendente)'), **_options())
+                       + ('' if stored else ' (local record pending)'), **_options())
     except TelegramError:
         LOG.warning('ADM60 reply_unconfirmed | operation=promote target=%d', uid, exc_info=True)
 

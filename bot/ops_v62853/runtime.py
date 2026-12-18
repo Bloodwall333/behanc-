@@ -151,14 +151,14 @@ def install(app,service):
         m=ops.pulse()
         def ms(x):return 'collecting' if x is None else str(x)+'ms'
         await update.effective_message.reply_text(
-           'BEHANC / PULSE\n'
-           f'Uptime: {m["uptime_seconds"]}s | Tasks: {m["tasks"]}\n'
-           f'Loop p50/p95/peak: {ms(m["lag_p50_ms"])}/{ms(m["lag_p95_ms"])}/{ms(m["lag_peak_ms"])}\n'
-           f'Peak RSS: {m["peak_rss_mib"]} MiB | Free disk: {m["disk_free_bytes"] if m["disk_free_bytes"] is not None else "collecting"} bytes\n'
-           f'Incidentes capturados: {m["captured"]}; anexados: {m["sent"]}; falhas: {m["failed_delivery_or_processing"]}\n'
-           f'Fila: {m["queue_depth"]}; overflow: {m["dropped"]}; notificações repetidas: {m["duplicates_suppressed"]}\n'
-           f'Último arquivo: {m["last_report"] or "nenhum"}\n'
-           f'Comandos lentos (pico amostral): {m["slow_commands"]}')
+           'pulse\n'
+           f'uptime · {m["uptime_seconds"]}s · tasks {m["tasks"]}\n'
+           f'loop p50/p95/peak · {ms(m["lag_p50_ms"])}/{ms(m["lag_p95_ms"])}/{ms(m["lag_peak_ms"])}\n'
+           f'peak RSS · {m["peak_rss_mib"]} MiB · free disk {m["disk_free_bytes"] if m["disk_free_bytes"] is not None else "collecting"} bytes\n'
+           f'incidents {m["captured"]} · sent {m["sent"]} · failed {m["failed_delivery_or_processing"]}\n'
+           f'queue {m["queue_depth"]} · overflow {m["dropped"]} · repeats suppressed {m["duplicates_suppressed"]}\n'
+           f'last report · {m["last_report"] or "none"}\n'
+           f'slow commands · {m["slow_commands"]}')
         raise ApplicationHandlerStop
 
     async def cache(update,context):
@@ -167,22 +167,22 @@ def install(app,service):
         if arg in ('status','inspect','dry-run'):
             result=await ops.sweep(False)
             await update.effective_message.reply_text(
-                'BEHANC / CACHE (somente temporários reconhecidos)\n'
-                f'Pastas antigas: {result["candidates"]}; após 2 verificações: {result["eligible"]}\n'
-                '48h de idade mínima e 30min entre verificações.\n'
-                'Sem exclusão. /cache clean para limpar apenas as elegíveis.')
+                'cache known temporary files only\n'
+                f'old folders {result["candidates"]} · eligible after 2 checks {result["eligible"]}\n'
+                '48h minimum age · 30 min between checks\n'
+                'nothing deleted · /cache clean removes the eligible ones')
         elif arg=='clean':
             result=await ops.sweep(True)
             await update.effective_message.reply_text(
-                f'BEHANC / CACHE | excluídas: {result["removed"]} | bytes liberados: {result["bytes_freed"]} | ignoradas: {result["skipped"]}')
+                f'cache removed {result["removed"]} · freed {result["bytes_freed"]} bytes · skipped {result["skipped"]}')
         else:
-            await update.effective_message.reply_text('Uso: /cache status | /cache clean')
+            await update.effective_message.reply_text('/cache status · clean')
         raise ApplicationHandlerStop
 
     async def filecheck_work(update,context):
         origin=getattr(update.effective_message,'reply_to_message',None)
         if not origin:
-            await update.effective_message.reply_text('Responda a um arquivo/mídia com /filecheck.')
+            await update.effective_message.reply_text('reply to a file with /filecheck')
             return
         try:
             result=await inspect_telegram_file(context.bot,origin,ops.tmp)
@@ -192,12 +192,12 @@ def install(app,service):
         except asyncio.CancelledError:raise
         except Exception as exc:
             LOG.error('Filecheck failed: %s',type(exc).__name__,exc_info=True)
-            await update.effective_message.reply_text('Inspeção indisponível; incidente registrado.')
+            await update.effective_message.reply_text('check unavailable · incident logged')
 
     async def filecheck(update,context):
         if not await permitted(update,context):return
         if ops.file_task and not ops.file_task.done():
-            await update.effective_message.reply_text('Uma inspeção já está em andamento.')
+            await update.effective_message.reply_text('a check is already running')
         else:
             ops.file_task=app.create_task(filecheck_work(update,context),update=update,name='ops53_filecheck')
         raise ApplicationHandlerStop

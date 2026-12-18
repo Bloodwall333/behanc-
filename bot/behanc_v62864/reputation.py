@@ -160,7 +160,7 @@ class Reputation:
             except Exception as exc:
                 self.r.index.capture('rep.promotion_name', exc, chat)
         message = ('<a href="tg://user?id=' + str(int(user)) + '">' +
-                   escape(str(label), quote=True) + '</a> conseguiu administrador através do sistema de reputação.')
+                   escape(str(label), quote=True) + '</a> became admin through reputation')
         try:
             await self.r.bot.send_message(chat, message, parse_mode='HTML')
         except Exception as exc:

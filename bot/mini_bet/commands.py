@@ -66,7 +66,7 @@ class MiniBetCommands:
     async def _check_group(self,update):
         chat,user,msg=update.effective_chat,update.effective_user,update.effective_message
         if not chat or chat.type not in ('group','supergroup') or not user or user.is_bot or msg.sender_chat:
-            raise ArenaError('Disponível Apenas Em Grupos.')
+            raise ArenaError('groups only')
         await self.s.games.available(chat.id)
         return chat,user,msg
 
@@ -77,13 +77,13 @@ class MiniBetCommands:
             if not args[0].startswith('@') or not re.fullmatch('[A-Za-z0-9_]{5,32}',username):
                 raise ArenaError('Use /bet @username.')
             cached=await asyncio.to_thread(self.engine.resolve,chat.id,username)
-            if not cached:raise ArenaError('Usuário Desconhecido. Responda A Uma Mensagem Dele Com /bet.')
+            if not cached:raise ArenaError('unknown member · reply to one of their messages with /bet')
             try:
                 member=await asyncio.wait_for(self.s.bot.get_chat_member(chat.id,cached['user_id']),timeout=9)
-            except TelegramError:raise ArenaError('Não Foi Possível Confirmar O Participante.') from None
+            except TelegramError:raise ArenaError('could not confirm that member') from None
             target=getattr(member,'user',None)
             if not target or (target.username or '').lower()!=username.lower() or member.status in ('left','kicked'):
-                raise ArenaError('Usuário Não Está Disponível Neste Grupo.')
+                raise ArenaError('that member is not in this group')
         elif getattr(msg,'reply_to_message',None):
             target=msg.reply_to_message.from_user
         else:raise ArenaError('Use /bet @username Ou Responda A Uma Mensagem.')
@@ -95,10 +95,10 @@ class MiniBetCommands:
         chat,user,msg=await self._check_group(update)
         chess=getattr(self.s,'chess_web_v62767',None)
         if chess is None or not getattr(chess,'web',None):
-            raise ArenaError('Mini Chess HTTPS Indisponível. Consulte O Log.')
+            raise ArenaError('mini chess https unavailable · see the log')
         chess.schedule_warmup()
         botname=self.s.bot.username
-        if not botname:raise ArenaError('Bot Sem Username Público.')
+        if not botname:raise ArenaError('the bot has no public username')
         target=await self._target(chat,user,msg,list(context.args or []))
         mid=await asyncio.to_thread(self.engine.invite,chat.id,user.id,target.id,
                                     user.full_name,target.full_name,getattr(msg,'message_thread_id',None))
@@ -106,7 +106,7 @@ class MiniBetCommands:
         content=f'<b>Partida</b>\n{_name(user.full_name)} × {_name(target.full_name)}'
         try:
             sent=await self.s.bot.send_message(chat.id,content,parse_mode='HTML',
-                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton('Abrir Jogo',url=deep)]]),
+                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton('open game',url=deep)]]),
                 message_thread_id=getattr(msg,'message_thread_id',None))
             await asyncio.to_thread(self.engine.bind_message,mid,sent.message_id)
         except BaseException:
@@ -121,18 +121,18 @@ class MiniBetCommands:
             return  # Chess and other /start handlers remain untouched.
         mid=args[0][4:]
         if not re.fullmatch('[0-9a-f]{24}',mid):
-            await self.s.bot.send_message(chat.id,'Convite Inválido.')
+            await self.s.bot.send_message(chat.id,'invalid invite')
             raise ApplicationHandlerStop
         try:
             state=await asyncio.to_thread(self.engine.state,mid,user.id)
             if state['status'] not in ('invited','ready') or state['expires']<=time.time():
                 raise ArenaError('Convite Encerrado.')
             chess=getattr(self.s,'chess_web_v62767',None)
-            if chess is None:raise ArenaError('Mini Chess Indisponível.')
+            if chess is None:raise ArenaError('mini chess unavailable')
             # ensure() validates the exact Chess instance; tunnel URL can rotate.
             url=await chess.web.ensure()
             if not isinstance(url,str) or not url.startswith('https://'):
-                raise ArenaError('HTTPS Indisponível.')
+                raise ArenaError('https unavailable')
             reply=await self.s.bot.send_message(
                 chat.id,'BEHANC | Partida',reply_markup=self._webapp_buttons(url,mid))
             try:
@@ -141,14 +141,14 @@ class MiniBetCommands:
         except asyncio.CancelledError:raise
         except Exception as exc:
             LOG.warning('Mini Bet private launch unavailable: %s',type(exc).__name__)
-            await self.s.bot.send_message(chat.id,'Partida Indisponível. Abra Novamente Pelo Grupo.')
+            await self.s.bot.send_message(chat.id,'match unavailable · open it again from the group')
         raise ApplicationHandlerStop
 
     def _webapp_buttons(self,url,mid):
         botname=getattr(self.s.bot,'username','') or ''
-        buttons=[[InlineKeyboardButton('Jogar',web_app=WebAppInfo(url=f'{url}/arena/?match={mid}'))]]
+        buttons=[[InlineKeyboardButton('play',web_app=WebAppInfo(url=f'{url}/arena/?match={mid}'))]]
         if re.fullmatch(r'[A-Za-z0-9_]{5,32}',botname):
-            buttons.append([InlineKeyboardButton('Atualizar Acesso',url=f'https://t.me/{botname}?start=bet_{mid}')])
+            buttons.append([InlineKeyboardButton('refresh access',url=f'https://t.me/{botname}?start=bet_{mid}')])
         return InlineKeyboardMarkup(buttons)
 
     async def _sync_https_once(self):
@@ -201,8 +201,8 @@ class MiniBetCommands:
         account=await asyncio.to_thread(self.engine.stats,chat.id,target.id)
         account=account or {'balance':1000,'wins':0,'losses':0,'played':0}
         body=(f'<b>{_name(target.full_name)}</b>\n'
-              f'Pontos: {account["balance"]}\nVitórias: {account["wins"]}\n'
-              f'Derrotas: {account["losses"]}\nPartidas: {account["played"]}')
+              f'points · {account["balance"]}\nwins · {account["wins"]}\n'
+              f'losses · {account["losses"]}\nmatches · {account["played"]}')
         await self.s.bot.send_message(chat.id,body,parse_mode='HTML',message_thread_id=getattr(msg,'message_thread_id',None))
 
     async def performance(self,update,context):
@@ -229,7 +229,7 @@ class MiniBetCommands:
         for scope in (BotCommandScopeDefault(),BotCommandScopeAllGroupChats(),BotCommandScopeAllChatAdministrators()):
             old=await self.s.bot.get_my_commands(scope=scope)
             kept=[x for x in old if not (x.command.startswith('bet') or x.command=='duel')]
-            kept.extend([BotCommand('bet','Iniciar Partida'),BotCommand('betstats','Estatísticas Da Partida')])
+            kept.extend([BotCommand('bet','Iniciar Partida'),BotCommand('betstats','match stats')])
             await self.s.bot.set_my_commands(kept,scope=scope)
 
     async def expiration_loop(self):
