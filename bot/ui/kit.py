@@ -455,7 +455,9 @@ def cover_image(src, w: int, h: int) -> Image.Image | None:
             flat = Image.new("RGB", im.size, SURFACE_HI_TOP)
             flat.paste(im, (0, 0), im)
             im = flat
-        return ImageOps.fit(im, (w, h), Image.BICUBIC, centering=(0.5, 0.42))
+        # faces sit in the upper part of tall photos: centre-top crop for those
+        cy = 0.3 if im.height > im.width * 1.1 else 0.42
+        return ImageOps.fit(im, (w, h), Image.BICUBIC, centering=(0.5, cy))
     except Exception:
         return None
 
@@ -600,13 +602,18 @@ def tile(img, box: Sequence[int], lab: str, value: str, *, value_size: int = 44,
         pill(img, (x0, y0, x1, y1), radius=radius)
     w, h = x1 - x0, y1 - y0
     pad = 34
-    label(img, (x0 + pad + 2, y0 + 48), fit(lab.upper(), font("semibold", 16), w - 2 * pad, 3.2), size=16)
+    ly = y0 + 48
+    vy = ly + 18 + value_size * 0.78
+    if sub and vy + 36 > y1 - 24:  # short tile with a sub line: compact stack, never overlap
+        ly = y0 + 40
+        value_size = max(24, min(value_size, int((y1 - 24 - 32 - ly - 14) / 0.78)))
+        vy = ly + 14 + value_size * 0.78
+    label(img, (x0 + pad + 2, ly), fit(lab.upper(), font("semibold", 16), w - 2 * pad, 3.2), size=16)
     vf = fit_size(value, "bold", value_size, max(24, value_size - 16), w - 2 * pad)
-    vy = y0 + 48 + 18 + value_size * 0.78
     draw_text(img, (x0 + pad, vy), fit(value, vf, w - 2 * pad), vf, value_fill)
     if sub:
         sf = font("medium", 22)
-        draw_text(img, (x0 + pad + 1, min(y1 - 26, vy + 38)), fit(sub, sf, w - 2 * pad), sf, TEXT_2)
+        draw_text(img, (x0 + pad + 1, min(y1 - 24, vy + 36)), fit(sub, sf, w - 2 * pad), sf, TEXT_2)
 
 
 def kicker(img, xy, text: str, size: int = 17, anchor: str = "ls", fill=TEXT_3) -> float:
