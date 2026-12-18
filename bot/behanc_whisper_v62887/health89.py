@@ -79,6 +79,9 @@ class Monitor:
             try:name.unlink(missing_ok=True)
             except OSError:pass
 
+    def beat(self,now,lag):
+        self.last_loop_tick=now
+
     async def pulse(self):
         try:
             while not self._stop.is_set():
@@ -89,7 +92,7 @@ class Monitor:
 
     def thread(self):
         missing=0
-        while not self._stop.wait(12):
+        while not self._stop.wait(15):
             snap=self.snapshot()
             self.save(snap)
             now=time.monotonic()
@@ -120,8 +123,11 @@ def install(app,service):
     # This handler observes command arrivals BEFORE group admission and does
     # not return ApplicationHandlerStop. Logging is sampled to avoid flood.
     app.add_handler(TypeHandler(Update,mon.observe),group=-1_000_010)
-    loop=asyncio.get_running_loop()
-    mon.task=loop.create_task(mon.pulse(),name='behanc89_loop_pulse')
+    shared=getattr(getattr(service,'runtime_health',None),'add_listener',None)
+    if shared is not None:
+        shared(mon.beat)   # shared 1 s loop beat; no private 2 s task
+    else:
+        mon.task=asyncio.get_running_loop().create_task(mon.pulse(),name='behanc89_loop_pulse')
     threading.Thread(target=mon.thread,name='behanc89_health',daemon=True).start()
     service.behanc_health89=mon
     LOG.info('CORE89 | observer installed | no restart or Telegram messages')

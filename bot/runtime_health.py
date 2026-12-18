@@ -13,15 +13,27 @@ class RuntimeHealth:
         self.samples = deque(maxlen=180)
         self.ticks = 0
         self.last_tick = 0.0
+        self.listeners = []
+
+    def add_listener(self, fn):
+        """fn(now, lag) runs on every tick: the one event-loop beat every watchdog shares."""
+        if fn not in self.listeners:
+            self.listeners.append(fn)
 
     async def run(self):
         while True:
             expected = self.clock() + 1.0
             await asyncio.sleep(1.0)
-            lag = max(0.0, self.clock() - expected)
+            now = self.clock()
+            lag = max(0.0, now - expected)
             self.samples.append(lag)
-            self.last_tick = self.clock()
+            self.last_tick = now
             self.ticks += 1
+            for fn in tuple(self.listeners):
+                try:
+                    fn(now, lag)
+                except Exception:
+                    pass
 
     def snapshot(self):
         values = sorted(self.samples)

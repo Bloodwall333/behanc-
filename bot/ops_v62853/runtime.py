@@ -57,15 +57,24 @@ class MasterOps:
         await self.reporter.close()
 
     async def monitor(self):
-        period=10.;prev=time.monotonic()
+        """The one telemetry loop (30 s): loop lag from the shared RuntimeHealth beat, RSS,
+        the liveness file, and every hook other modules register in service.telemetry_hooks."""
+        period=30.;prev=time.monotonic()
         iteration=0
         try:
             while True:
                 await asyncio.sleep(period)
-                now=time.monotonic();lag=max(0.,now-prev-period);prev=now
+                now=time.monotonic();slept_lag=max(0.,now-prev-period);prev=now
+                samples=tuple(getattr(getattr(self.service,'runtime_health',None),'samples',()) or ())
+                lag=max(samples[-int(period):],default=slept_lag)
                 self.lags.append(lag);iteration+=1
-                if lag>2.0:LOG.warning('event_loop_lag=%.3fs | tasks=%s',lag,len(asyncio.all_tasks()))
-                if iteration%6==0:
+                if lag>2.0:
+                    LOG.warning('event_loop_lag=%.3fs | peak_rss=%.1fMiB | tasks=%s',lag,
+                                resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,len(asyncio.all_tasks()))
+                for hook in tuple(getattr(self.service,'telemetry_hooks',()) or ()):
+                    try:hook(lag)
+                    except Exception as exc:LOG.debug('telemetry hook failed: %s',type(exc).__name__)
+                if iteration%2==0:
                     try:
                         self.disk_free_bytes=await asyncio.to_thread(lambda:shutil.disk_usage(self.storage).free)
                         self.fds=await asyncio.to_thread(lambda:len(tuple(Path('/proc/self/fd').iterdir())))

@@ -299,6 +299,8 @@ async def run(cfg):
     from .behanc_profile.errors import install as _behanc_erros_install
     _behanc_profile_install(app, service)
     _behanc_erros_install(app, service)
+    from .silent_core.command_intent import restore_dots as _restore_dots
+    _restore_dots(app)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     def stop_by(sig):
@@ -325,6 +327,8 @@ async def run(cfg):
     await ops53.start()  # BEHANC_MASTER_STABILITY_62853
     logging.info('STARTUP | database')
     from .lag_guard_v62857 import install as install_lag57  # BEHANC_LAG_RECEIVE_62857
+    # One shared 1 s event-loop beat (RuntimeHealth); lag57, health89 and LoopWatch listen to it.
+    tasks.append(asyncio.create_task(service.runtime_health.run(), name="runtime_health"))
     lag57 = install_lag57(app, service)
     await db.open()
     # MG_WELCOME96_OWNER_GRANTS
@@ -407,22 +411,6 @@ async def run(cfg):
                         await asyncio.sleep(INTERVAL)
                 finally:
                     await worker.close()
-            async def monitor_runtime():
-                """Low-overhead event-loop stall detector and process telemetry."""
-                previous = time.monotonic()
-                while True:
-                    await asyncio.sleep(30)
-                    now = time.monotonic()
-                    lag = max(0.0, now - previous - 30.0)
-                    previous = now
-                    # Linux reports ru_maxrss in KiB; report a high-water mark.
-                    rss_mib = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
-                    if lag > 1.5:
-                        logging.warning('PERFORMANCE | event_loop_lag=%.2fs | peak_rss=%.1fMiB | tasks=%d',
-                                        lag, rss_mib, len(asyncio.all_tasks()))
-                    else:
-                        logging.debug('PERFORMANCE | event_loop_lag=%.2fs | peak_rss=%.1fMiB', lag, rss_mib)
-
             conflicts = {'count': 0, 'reported': 0.0}
 
             def polling_error(exc):
@@ -467,9 +455,7 @@ async def run(cfg):
                     logging.info('VOICE STARTUP | scheduled after Bot API polling')
                 tasks.extend([asyncio.create_task(service.task_supervisor.run("cleanup", moderation.run, service.errors.record), name="cleanup"),
                               asyncio.create_task(service.task_supervisor.run("publications", service.automation.run, service.errors.record), name="publications"),
-                              asyncio.create_task(maintain(), name="maintenance"),
-                              asyncio.create_task(monitor_runtime(), name="runtime_monitor")])
-                tasks.append(asyncio.create_task(service.runtime_health.run(), name="runtime_health"))
+                              asyncio.create_task(maintain(), name="maintenance")])
                 # While /screen is on air, every other process the bot starts yields the CPU.
                 from .stream_focus import install as _install_stream_focus
                 _focus_task = _install_stream_focus(service)

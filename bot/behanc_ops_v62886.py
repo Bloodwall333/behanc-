@@ -334,14 +334,9 @@ class Ops86:
         previous = time.monotonic()
         last_log = 0.0
         while not self.closed:
-            await asyncio.sleep(15)
+            await asyncio.sleep(30)
             now = time.monotonic()
-            lag = max(0.0, now - previous - 15)
-            previous = now
-            if lag > 2.0 and now - last_log > 90:
-                last_log = now
-                LOG.warning('OPS86 | event_loop_lag=%.2fs | music_active=%d | queued=%d',
-                    lag, len(self.gate.tasks), sum(max(0, len(q)-1) for q in self.gate.queues.values()))
+            previous = now   # loop-lag logging lives in the single telemetry loop (ops53)
             # Passive PCM liveness estimate: /proc ffmpeg 'wchar' bytes, NOT
             # proof of audio received by a listener. Never restart or throttle.
             driver = getattr(getattr(self.runtime.s, 'voice', None), 'driver', None)

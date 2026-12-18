@@ -45,8 +45,9 @@ def _safe_frame(frame):
 
 
 class LagWatch:
-    def __init__(self, app):
+    def __init__(self, app, service=None):
         self.app = app
+        self.service = service
         self.closed = False
         self.start_at = time.monotonic()
         self._beat = time.monotonic()
@@ -65,13 +66,17 @@ class LagWatch:
     def start(self):
         # Called from run(cfg) when the existing loop is already active.
         self._born = time.monotonic()
-        self.beat_task = asyncio.create_task(self._tick(), name='be57_event_loop_watchdog')
+        shared = getattr(getattr(self.service, 'runtime_health', None), 'add_listener', None)
+        if shared is not None:
+            shared(self._on_beat)   # one shared 1 s loop beat instead of a private 0.25 s task
+        else:
+            self.beat_task = asyncio.create_task(self._tick(), name='be57_event_loop_watchdog')
         self.sampling_thread = threading.Thread(target=self._thread, name='be57_stack_sampler', daemon=True)
         self.sampling_thread.start()
         return self
 
     def _thread(self):
-        interval = 0.2
+        interval = 1.0
         while not self._closing.wait(interval):
             # Reads a monotonic timestamp only. Never interacts with PTB from a thread.
             delta = time.monotonic() - self._beat
@@ -85,34 +90,35 @@ class LagWatch:
                     self._sample = names
                 self._observed.set()
 
+    def _on_beat(self, now, lag):
+        self._beat = now
+        self.samples.append(lag)
+        if lag >= 1.5 and now - self._born < STARTUP_GRACE:
+            # First imports at boot stall the loop once; not an incident.
+            self.samples.append(0.0)
+        elif lag >= 1.5:
+            self.count += 1
+            self.high_lag = max(self.high_lag, lag)
+            with self._sample_lock:
+                snapshot = self._sample or ()
+                self._sample = None
+            queue = getattr(self.app, 'update_queue', None)
+            size = queue.qsize() if queue is not None else -1
+            rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024
+            LOG.warning('LAG57 | event_loop_lag=%.2fs | peak_rss=%.1fMiB | update_queue=%s | '
+                        'tasks=%s | sampled_stack=%s', lag, rss, size,
+                        len(asyncio.all_tasks()), ' > '.join(snapshot) if snapshot else 'not_captured')
+        self._observed.clear()
+
     async def _tick(self):
+        # Fallback only: normally the shared RuntimeHealth beat calls _on_beat.
         expected = time.monotonic()
-        try:
-            while True:
-                await asyncio.sleep(0.25)
-                now = time.monotonic()
-                lag = max(0.0, now - expected - 0.25)
-                expected = now
-                self._beat = now
-                self.samples.append(lag)
-                if lag >= 1.5 and now - self._born < STARTUP_GRACE:
-                    # First imports at boot stall the loop once; not an incident.
-                    self.samples.append(0.0)
-                elif lag >= 1.5:
-                    self.count += 1
-                    self.high_lag = max(self.high_lag, lag)
-                    with self._sample_lock:
-                        snapshot = self._sample or ()
-                        self._sample = None
-                    queue = getattr(self.app, 'update_queue', None)
-                    size = queue.qsize() if queue is not None else -1
-                    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024
-                    LOG.warning('LAG57 | event_loop_lag=%.2fs | peak_rss=%.1fMiB | update_queue=%s | '
-                                'tasks=%s | sampled_stack=%s', lag, rss, size,
-                                len(asyncio.all_tasks()), ' > '.join(snapshot) if snapshot else 'not_captured')
-                self._observed.clear()
-        except asyncio.CancelledError:
-            raise
+        while True:
+            await asyncio.sleep(1.0)
+            now = time.monotonic()
+            lag = max(0.0, now - expected - 1.0)
+            expected = now
+            self._on_beat(now, lag)
 
     async def close(self):
         if self.closed:
@@ -130,7 +136,7 @@ def install(app, service):
     """Observe callbacks without changing ordering, block flags or result values."""
     if getattr(service, 'lag57', None) is not None:
         return service.lag57
-    guard = LagWatch(app)
+    guard = LagWatch(app, service)
     service.lag57 = guard
     seen = 0
     # No parallel tasks created for messages; account only total handler wall time.

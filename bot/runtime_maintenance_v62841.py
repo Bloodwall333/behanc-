@@ -201,7 +201,7 @@ class LoopWatch:
 
     def _watch(self):
         notified=0
-        while not self.stop.wait(3):
+        while not self.stop.wait(5):
             now=time.monotonic()
             lag=now-self.last
             if lag<8 or now-notified<60:continue
@@ -225,6 +225,10 @@ class Maintenance:
         self.born=PROCESS_BORN;self.lock=asyncio.Lock()
         self.watch=LoopWatch()
         self._heartbeat=None
+        shared=getattr(getattr(service,'runtime_health',None),'add_listener',None)
+        if shared is not None:
+            shared(lambda now,lag:self.watch.beat())   # shared 1 s beat replaces the private 2 s task
+            self._heartbeat=True
 
     async def heartbeat(self):
         while True:
@@ -259,7 +263,7 @@ class Maintenance:
                 expired,released,result['deleted'],result['bytes_freed'],int((time.monotonic()-started)*1000))
 
     async def close(self):
-        if self._heartbeat:
+        if self._heartbeat not in (None,True):
             self._heartbeat.cancel()
             await asyncio.gather(self._heartbeat,return_exceptions=True)
         await self.watch.close()

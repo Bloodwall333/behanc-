@@ -77,6 +77,7 @@ class PerfCore:
         self.transport_active = False
         self._shutdown = False
         self.snapshot_file = self.log_dir / 'perf_core_v62763.json'
+        self.health = None
 
     # Network-bound work (uploads, translation, news publishing) is slow by
     # nature on a tablet link; only warn well past normal.
@@ -222,6 +223,7 @@ class PerfCore:
         if not self.enabled:
             LOG.info('PERF63 disabled by MG_PERF63_ENABLED=0')
             return self
+        self.health = getattr(service, 'runtime_health', None)
         # Does not change priority groups, ordering, filters or block semantics.
         # ConversationHandlers themselves are excluded; their child handlers are
         # left intact rather than risk changing state transitions.
@@ -285,31 +287,21 @@ class PerfCore:
                 os.unlink(temp)
 
     async def run(self):
-        """2-second event-loop heartbeat, 60-second bounded metrics snapshot."""
+        """60-second bounded metrics snapshot. Loop lag comes from the shared RuntimeHealth beat."""
         if not self.enabled:
             return
-        loop = asyncio.get_running_loop()
-        last_emit = loop.time()
-        last_sample = loop.time()
-        max_lag = 0.0
         try:
             while True:
-                await asyncio.sleep(2)
-                now = loop.time()
-                lag = max(0., now - last_sample - 2.)
-                last_sample = now
-                max_lag = max(max_lag, lag)
-                if now - last_emit >= 60:
-                    self.record('runtime', 'loop_lag_60s', max_lag, False)
-                    max_lag = 0.0
-                    last_emit = now
-                    snap = self.snapshot()
-                    try:
-                        await asyncio.to_thread(self._write_snapshot, snap)
-                    except OSError as exc:
-                        LOG.warning('PERF63 snapshot unavailable: %s', type(exc).__name__)
-                    LOG.info('PERF63 | events=%d | kinds=%d | tracked_handlers=%d',
-                             self.count, len(self.data), self.instrumented_handlers)
+                await asyncio.sleep(60)
+                samples = tuple(getattr(self.health, 'samples', ()) or ())
+                self.record('runtime', 'loop_lag_60s', max(samples[-60:], default=0.0), False)
+                snap = self.snapshot()
+                try:
+                    await asyncio.to_thread(self._write_snapshot, snap)
+                except OSError as exc:
+                    LOG.warning('PERF63 snapshot unavailable: %s', type(exc).__name__)
+                LOG.info('PERF63 | events=%d | kinds=%d | tracked_handlers=%d',
+                         self.count, len(self.data), self.instrumented_handlers)
         except asyncio.CancelledError:
             # Snapshot on normal stop without blocking critical shutdown.
             try:

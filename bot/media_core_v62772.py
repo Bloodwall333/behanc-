@@ -295,33 +295,26 @@ def _ensure_js_runtime():
     emit('music', 'js_environment', ok=bool(ejs and (deno or node)), kind='runtime_unavailable')
 
 
-async def _sample_loop(service):
+def _sample_once(service, lag):
+    """Telemetry hook (called every 30 s by the single ops53 monitor loop)."""
+    data = {'lag_ms': round(lag*1000, 1)}
     try:
-        last = time.monotonic()
-        while True:
-            await asyncio.sleep(30)
-            now = time.monotonic()
-            lag = max(0, now-last-30)
-            last = now
-            data = {'lag_ms': round(lag*1000, 1)}
-            try:
-                import resource
-                data['rss_mb'] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024, 2)
-            except Exception: pass
-            driver = getattr(getattr(service, 'voice', None), 'driver', None)
-            if driver is not None:
-                # Read cached values only; never make native RPC or MTProto calls.
-                try:
-                    data['worker_alive'] = bool(driver.alive)
-                    data['worker_connected'] = bool(driver.connected)
-                    data['worker_generation'] = int(getattr(driver, '_generation', 0))
-                    data['voice_cooldown'] = int(driver.budget.wait)
-                    resource = getattr(driver, 'telemetry', {}) or {}
-                    cpu = resource.get('cpu_percent_one_core')
-                    if isinstance(cpu, (int,float)): data['cpu_one_core'] = round(cpu, 1)
-                except (AttributeError, ValueError, TypeError): pass
-            emit('runtime', 'heartbeat', **data)
-    except asyncio.CancelledError: raise
+        import resource
+        data['rss_mb'] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024, 2)
+    except Exception: pass
+    driver = getattr(getattr(service, 'voice', None), 'driver', None)
+    if driver is not None:
+        # Read cached values only; never make native RPC or MTProto calls.
+        try:
+            data['worker_alive'] = bool(driver.alive)
+            data['worker_connected'] = bool(driver.connected)
+            data['worker_generation'] = int(getattr(driver, '_generation', 0))
+            data['voice_cooldown'] = int(driver.budget.wait)
+            telemetry = getattr(driver, 'telemetry', {}) or {}
+            cpu = telemetry.get('cpu_percent_one_core')
+            if isinstance(cpu, (int,float)): data['cpu_one_core'] = round(cpu, 1)
+        except (AttributeError, ValueError, TypeError): pass
+    emit('runtime', 'heartbeat', **data)
 
 
 def install(service, app=None):
@@ -337,8 +330,10 @@ def install(service, app=None):
     _ensure_js_runtime()
     _install_call_policy()
     _install_music_metrics()
-    task = asyncio.create_task(_sample_loop(service), name='mg72_readonly_health_monitor')
-    service._mg72_task = task
+    hooks = getattr(service, 'telemetry_hooks', None)
+    if hooks is None:
+        hooks = service.telemetry_hooks = []
+    hooks.append(lambda lag: _sample_once(service, lag))
     service._mg72_diagnostics = monitor
     LOG.info('MG72 installed | log_diagnostics=on | singleton=1 | idle_recycle=opt_in | streaming_unchanged=1')
     return True
