@@ -468,47 +468,11 @@ class Handlers:
             content, markup = await self.content_panel(cfg)
             await safe_reply(update.effective_message, content, parse_mode="HTML", reply_markup=markup)
 
-    def _help_keyboard(self, index, total):
-        nav = []
-        if index > 0:
-            nav.append(Button('PREVIOUS', callback_data=f'mghelp:{index-1}'))
-        nav.append(Button(f'{index+1} / {total}', callback_data=f'mghelp:{index}'))
-        if index + 1 < total:
-            nav.append(Button('NEXT', callback_data=f'mghelp:{index+1}'))
-        rows = [nav]
-        rows.append([Button('START', callback_data='mghelp:0')])
-        return Markup(rows)
-
-    async def _send_command_directory(self, message, app, index=0, *, edit=False):
-        from .command_directory import build_pages
-        pages = build_pages(app)
-        index = max(0, min(int(index), len(pages) - 1))
-        markup = self._help_keyboard(index, len(pages))
-        if edit:
-            try:
-                return await message.edit_text(pages[index], parse_mode='HTML', reply_markup=markup)
-            except BadRequest as exc:
-                if 'not modified' in str(exc).lower():
-                    return None
-                if 'message to edit not found' not in str(exc).lower():
-                    raise
-        return await safe_reply(message, pages[index], parse_mode='HTML', reply_markup=markup)
-
     def _help_publisher(self):
         if not hasattr(self, '_help_pub_v6113'):
             from .help_telegraph_v6113 import HelpTelegraph
             self._help_pub_v6113 = HelpTelegraph(self.s)
         return self._help_pub_v6113
-
-    @protected
-    async def help_command(self, update, context):
-        try:
-            return await self._help_publisher().send_link(
-                update.effective_message, context.application, update.effective_chat.id)
-        except Exception as exc:
-            logging.getLogger('media_guard.help').warning('Telegraph help unavailable: %s',type(exc).__name__)
-            return await safe_reply(update.effective_message,
-                'command guide unavailable · try again later')
 
     @protected
     async def tcover_command(self, update, context):
@@ -534,16 +498,6 @@ class Handlers:
                 'commands cover saved · the page updates on next view')
         except (ValueError,PermissionError) as exc:
             return await safe_reply(update.effective_message,str(exc))
-
-    @protected
-    async def help_callback(self, update, context):
-        query=update.callback_query
-        if not query:return
-        await query.answer()
-        try:
-            await self._help_publisher().send_link(query.message,context.application,query.message.chat.id)
-        except Exception:
-            await query.answer('page unavailable right now',show_alert=True)
 
     @protected
     async def id_command(self, update, context):
@@ -604,8 +558,6 @@ class Handlers:
                 await self.show_groups(query.message, query.from_user.id, edit=True)
             elif data == "home:choose":
                 await self.choose(query.message)
-            elif data == "home:help":
-                await self._help_publisher().send_link(query.message, context.application, query.message.chat.id)
             elif data == "home:info":
                 await safe_reply(query.message, 'MediaGuard\nGroup management, XP, music and voice.\nUse /help for available commands.')
             else:
@@ -672,29 +624,6 @@ class Handlers:
         except BadRequest as exc:
             if "not modified" not in str(exc).lower():
                 raise
-
-    @protected
-    async def delc(self, update, context):
-        cid = await self.admin_group(update)
-        arg = context.args[0].lower() if context.args else "status"
-        cfg = await self.s.db.group(cid)
-        if arg == "status":
-            thread = update.effective_message.message_thread_id if update.effective_chat.type != "private" else None
-            # Keep the existing Arabic announcement and all original /delc settings.
-            await self.s.announce(cfg, thread)
-            worker = getattr(self.s, 'moderation', None)
-            if worker is not None and hasattr(worker, 'status_counts'):
-                counts = await worker.status_counts(cid)
-                tick = getattr(worker, 'last_tick_at', 0.0)
-                age = f'{max(0, int(time.time() - tick))}s' if tick else 'aguardando'
-                detail = (f"/delc | Pendentes: {counts['pending']} | Vencidas: {counts['due']} "
-                          f"| Em retry: {counts['retrying']} | Worker: {age}")
-            else:
-                detail = '/delc | Worker: inicializando'
-            await safe_reply(update.effective_message, detail)
-            return
-        patch = {"enabled": False} if arg in ("off", "0") else {"enabled": True, "delay_seconds": parse_duration(arg)}
-        await self.s.apply(update.effective_user.id, cid, patch)
 
     @protected
     async def types(self, update, context):
@@ -1394,16 +1323,6 @@ class Handlers:
         await query.answer(result[:180])
 
     @protected
-    async def music_status(self, update, context):
-        chat = update.effective_chat
-        if not chat or chat.type not in ('group', 'supergroup'):
-            raise ValueError('Run this command in the configured voice group.')
-        self.s.music.check_group(chat.id)
-        command = update.effective_message.text.split()[0].split('@')[0][1:]
-        text = self.s.music.queue_text() if command == 'queue' else self.s.music.status()
-        await safe_reply(update.effective_message, text)
-
-    @protected
     async def music_control(self, update, context):
         cid = await self.admin_group(update)
         self.s.music.check_group(cid, voice=True)
@@ -1414,9 +1333,6 @@ class Handlers:
         elif command == 'resume':
             await self.s.music.resume()
             result = 'Music · Resumed.'
-        elif command == 'skip':
-            await self.s.music.skip()
-            result = 'Music · Skipping current track.'
         elif command == 'stop':  # MG29_MUSIC_GROUP_FAST_62829
             sent = await self.s.music_yesorno.ask(cid,update.effective_user.id,source='manual')
             if sent:
@@ -1459,19 +1375,6 @@ class Handlers:
         await safe_reply(update.effective_message, '\n'.join(lines))
 
     @protected
-    async def errors(self, update, context):
-        cid = await self.admin_group(update)
-        if context.args and context.args[0] == "clear":
-            await self.s.db.execute("UPDATE errors SET resolved=1 WHERE chat_id=?", (cid,))
-            return await safe_reply(update.effective_message, "Open errors marked as resolved. Future occurrences will reopen them.")
-        rows = await self.s.db.query("SELECT * FROM errors WHERE chat_id=? AND resolved=0 ORDER BY last_at DESC LIMIT 8", (cid,))
-        lines = ["<b>GROUP ERROR INDEX</b>"]
-        lines.extend(f"<code>{row['fingerprint']}</code> | {escaped(row['category'])} | {row['occurrences']} occurrences\n{escaped(row['detail'][:180])}" for row in rows)
-        if not rows:
-            lines.append("No unresolved errors for this group. Global network errors are recorded in local logs.")
-        await safe_reply(update.effective_message, "\n\n".join(lines), parse_mode="HTML")
-
-    @protected
     async def report(self, update, context):
         cid = await self.admin_group(update)
         stats = await self.s.db.query("SELECT status,count(*) n FROM audit WHERE chat_id=? GROUP BY status", (cid,))
@@ -1505,29 +1408,6 @@ class Handlers:
         else:
             raise ValueError('Use /party pulse|challenge|pick A | B|mood|vote.')
         await safe_reply(msg, result)
-
-    @protected
-    async def call_health(self, update, context):
-        chat, msg = update.effective_chat, update.effective_message
-        if not chat or chat.type not in ('group', 'supergroup') or not msg:
-            raise ValueError('Use /callhealth in the configured voice group.')
-        self.s.music.check_group(chat.id)
-        voice = self.s.voice
-        driver = voice.driver
-        ownership = self.s.call_owner.status() if hasattr(self.s, 'call_owner') else {'owner': 'unknown'}
-        details = driver.diagnostics() if driver and hasattr(driver, 'diagnostics') else {}
-        resources = details.get('resources') or {}
-        await safe_reply(msg, 'CALL | HEALTH\n' +
-            f'Owner: {ownership["owner"]}\n' +
-            # MG33_VOICE_HEALTH_TRUTH: local flag is not proof of Telegram presence.
-            f'Connected locally: {voice.connected}\n' +
-            f'Voice status: {voice.status().splitlines()[0][:200]}\n' +
-            f'Worker alive: {details.get("alive", False)}\n' +
-            f'Recovery in: {details.get("retry_in", 0)}s\n' +
-            f'Last reason: {str(details.get("last_reason") or "none")[:80]}\n' +
-            f'Worker RAM: {resources.get("rss_mb", "unavailable")} MB\n' +
-            f'Configured FPS: {details.get("frame_rate_limit", "unavailable")}\n' +
-            'Call status is not an estimate of the remote client bitrate.')
 
     @protected
     async def play(self, update, context):
@@ -1585,8 +1465,8 @@ class Handlers:
                                         time.time()+30, message.message_thread_id, kind="service")
 
     def install(self, app, moderation):
-        registry = {"start": self.start, "bot": self.start, "help": self.help_command, "tcover": self.tcover_command, "id": self.id_command,
-                    "panel": self.panel_command, "groups": self.groups_command, "delc": self.delc,
+        registry = {"start": self.start, "bot": self.start, "tcover": self.tcover_command, "id": self.id_command,
+                    "panel": self.panel_command, "groups": self.groups_command,
                     "types": self.types, "antidelete":self.antidelete, "news": self.content_command, "games": self.switches,
                     "quiz": self.content_command, "f": self.content_command,
                     "shitpost": self.content_command, "memes": self.content_command, "facts": self.content_command,
@@ -1594,16 +1474,15 @@ class Handlers:
                     "headlines":self.content_command, "cyber":self.content_command,
                     "science":self.content_command, "history":self.content_command,
                     "brain":self.content_command, "call":self.call_command,
-                    "party":self.party_command, "callhealth":self.call_health,
+                    "party":self.party_command,
                     "play":self.music_request, "music":self.music_request,
                     "download":self.download_link, "screen":self.screen_command,
                     "screencover":self.screencover_command,
-                    "queue":self.music_status, "nowplaying":self.music_status,
                     "pause":self.music_control, "resume":self.music_control,
-                    "skip":self.music_control, "stop":self.music_control,
+                    "stop":self.music_control,
                     "volume":self.music_control, "playtime":self.music_control,
                     "automation": self.automation_command,
-                    "reports": self.switches, "errors": self.errors, "report": self.report}
+                    "reports": self.switches, "report": self.report}
         for name, handler in registry.items():
             app.add_handler(CommandHandler(name, handler))
         # BEHANC_V3_REBASE: self-contained /clear plus one 300s low-priority task.
@@ -1620,7 +1499,6 @@ class Handlers:
         register_dw_v62752(app, self.s)  # MG52_DW_INSTALL
         app.add_handler(CommandHandler(["ttt", "coin", "cf"], self.play))
         app.add_handler(CallbackQueryHandler(self.panel_callback, pattern=r"^(home:|p:|c:|v:)"))
-        app.add_handler(CallbackQueryHandler(self.help_callback, pattern=r"^mghelp:[0-9]{1,3}$"))
         app.add_handler(CallbackQueryHandler(self.screen_callback, pattern=r"^sc:"))
         app.add_handler(CallbackQueryHandler(self.mega_browser_callback, pattern=r"^mb:"))
         app.add_handler(CallbackQueryHandler(self.content_callback, pattern=r"^a:"))

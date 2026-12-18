@@ -232,6 +232,36 @@ def _dot_handler(handler):
                          block=getattr(handler,'block',True))
 
 
+# Commands whose duplicate legacy handlers (the only carriers of their ".name"
+# clone) were removed. The live handler gets the dot clone instead.
+RESTORE_DOTS=frozenset({'callhealth','delc','errors','help','nowplaying','queue','skip'})
+
+
+def restore_dots(app, names=RESTORE_DOTS):
+    """Add the missing .name clone next to the live slash handler (run after all installs)."""
+    have={n for hs in app.handlers.values() for h in hs if isinstance(h,PrefixHandler)
+          for n in getattr(h,'commands',()) if str(n).startswith('.')}
+    added=[]
+    for group,handlers in list(app.handlers.items()):
+        for h in list(handlers):
+            if _handler_kind(h)!='slash':
+                continue
+            want=sorted(n for n in getattr(h,'commands',()) if n in names and '.'+n not in have)
+            if not want:
+                continue
+            original=h.callback
+            async def dot_callback(update, context, original=original):
+                response=original(_normalize_dot(update),context)
+                return await response if inspect.isawaitable(response) else response
+            clone=PrefixHandler('.',want,dot_callback,filters=getattr(h,'filters',None),block=getattr(h,'block',True))
+            app.add_handler(clone,group=group)
+            handlers.remove(clone)
+            handlers.insert(handlers.index(h)+1,clone)
+            have.update('.'+n for n in want)
+            added.extend(want)
+    return added
+
+
 def install(app, service=None):
     if app in _INSTALLED:
         return {'state':'already_installed'}
