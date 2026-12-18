@@ -150,7 +150,7 @@ async def _call(args, seconds):
         return await asyncio.wait_for(music_media.command(args,timeout=int(seconds)), timeout=seconds + 1.0)
     except asyncio.TimeoutError:
         from .music_media import MusicError
-        raise MusicError('Music source did not respond within the fast search window.') from None
+        raise MusicError('The music source took too long to answer. Try again.') from None
 
 
 async def _detailed(url, requester, max_duration, seconds):
@@ -167,7 +167,7 @@ async def _detailed(url, requester, max_duration, seconds):
         track=_track(row,final,requester,max_duration)
         if track:
             return track
-    raise MusicError('A faixa não possui duração válida ou excede o limite configurado.')
+    raise MusicError('This track has no valid duration or is longer than the limit.')
 
 
 async def _fast_lookup(query, requester, max_duration):
@@ -175,7 +175,7 @@ async def _fast_lookup(query, requester, max_duration):
     source=source_query(query)
     if not source.startswith('ytsearch1:'):
         return await _detailed(source,requester,max_duration,
-                               _number('MG_PLAY_URL_TIMEOUT',17,8,30))
+                               _number('MG_PLAY_URL_TIMEOUT',40,10,90))
 
     name=query.strip()
     deadline=time.monotonic()+_number('MG_PLAY_NAME_BUDGET',24,14,40)
