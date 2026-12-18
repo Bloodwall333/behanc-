@@ -225,13 +225,6 @@ class MiniBetCommands:
               'Services: '+', '.join(f'{name}={value.get("status")}' for name,value in states.items()))
         await self.s.bot.send_message(chat.id,body,parse_mode='HTML',message_thread_id=getattr(msg,'message_thread_id',None))
 
-    async def publish_commands(self):
-        for scope in (BotCommandScopeDefault(),BotCommandScopeAllGroupChats(),BotCommandScopeAllChatAdministrators()):
-            old=await self.s.bot.get_my_commands(scope=scope)
-            kept=[x for x in old if not (x.command.startswith('bet') or x.command=='duel')]
-            kept.extend([BotCommand('bet','Iniciar Partida'),BotCommand('betstats','match stats')])
-            await self.s.bot.set_my_commands(kept,scope=scope)
-
     async def expiration_loop(self):
         while True:
             try:

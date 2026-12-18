@@ -330,16 +330,15 @@ class Runtime:
                             self._scope_overrides.append((obj, original, view))
                     callback = getattr(callback, '__wrapped__', None)
 
-    def menu_names(self, admin=False):
-        names = registered(self.app)
-        return sorted(n for n in names if not self.hidden(n) and (admin or n not in ADMIN))[:100]
-
     async def publish_group(self, cid):
-        for scope, admin in ((BotCommandScopeChat(cid), False), (BotCommandScopeChatAdministrators(cid), True)):
-            try:
-                await self.bot.set_my_commands([BotCommand(n, DESCRIPTIONS.get(n, self.description(n))) for n in self.menu_names(admin)], scope=scope)
-            except Exception as exc:
-                self.index.capture('menu.group', exc, cid)
+        # final_core_v62775/menus.py is the only writer of command menus.
+        core = getattr(self.s, 'final_core', None)
+        if core is None:
+            return
+        try:
+            await core.menus.publish_chat(cid)
+        except Exception as exc:
+            self.index.capture('menu.group', exc, cid)
 
     async def start(self):
         if self.started:

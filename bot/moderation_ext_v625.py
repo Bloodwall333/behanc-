@@ -855,25 +855,6 @@ class ModerationExtension:
             app.add_handler(CommandHandler(key,func),group=-1)
         app.add_handler(CallbackQueryHandler(self.callback,pattern=r'^mgmod:'),group=-1)
 
-    async def publish_commands(self):
-        additions=(
-            ('k','Ban a member'),('m','Mute a member'),('adm','Promote with video chats and title'),
-            ('unadm','Remove a bot-promoted administrator'),
-            ('g','Delegate a bot moderation action'),('ung','Revoke delegated actions'),
-            ('rm','Remove a replied-to message'),
-            ('mod','Open moderation settings'),('z','Moderation settings'),
-        )
-        for scope in (BotCommandScopeAllChatAdministrators(),):
-            old=await self.s.bot.get_my_commands(scope=scope)
-            used={v.command for v in old}
-            merged=list(old)+[BotCommand(name,desc) for name,desc in additions if name not in used]
-            await self.s.bot.set_my_commands(merged[:100],scope=scope)
-        from .handlers import OWNER_ID
-        scope=BotCommandScopeChat(chat_id=OWNER_ID)
-        old=await self.s.bot.get_my_commands(scope=scope)
-        used={v.command for v in old}
-        await self.s.bot.set_my_commands((list(old)+[
-            BotCommand(name,desc) for name,desc in additions if name not in used])[:100],scope=scope)
 
 
 def install(app, service):

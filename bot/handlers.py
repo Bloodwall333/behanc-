@@ -329,23 +329,12 @@ class Handlers:
     async def refresh_private_commands(self, user_id):
         """Per-DM command menus expose admin functions only to verified group admins."""
         groups = await self.s.user_groups(user_id)
-        # MG_FINAL_CORE_62775: unified scope, no admin settings in member DM
+        # The only menu publisher is final_core_v62775/menus.py
         if getattr(self.s, "final_core", None) is not None:
             try:
                 await self.s.final_core.menus.refresh_private(user_id, bool(groups))
             except Exception as exc:
                 await self.s.errors.record("personal_command_scope", exc)
-            return bool(groups)
-        if user_id == OWNER_ID:
-            commands = COMMON + ADMIN + OWNER_ONLY
-        elif groups:
-            commands = COMMON + ADMIN
-        else:
-            commands = COMMON
-        try:
-            await self.s.bot.set_my_commands([BotCommand(n, d) for n, d in commands], scope=BotCommandScopeChat(chat_id=user_id))
-        except TelegramError as exc:
-            await self.s.errors.record("personal_command_scope", exc)
         return bool(groups)
 
     async def is_admin(self, update):
@@ -1512,16 +1501,6 @@ class Handlers:
         media = filters.PHOTO | filters.VIDEO | filters.Sticker.ALL | filters.ANIMATION | filters.VIDEO_NOTE | filters.VOICE | filters.AUDIO | filters.Document.ALL
         app.add_handler(MessageHandler(media, moderation.collect), group=2)
 
-    async def publish_commands(self):
-        for scope, entries in (
-            (BotCommandScopeDefault(), COMMON),
-            (BotCommandScopeAllPrivateChats(), COMMON),
-            (BotCommandScopeAllGroupChats(), COMMON),
-            (BotCommandScopeAllChatAdministrators(), COMMON + ADMIN),
-            (BotCommandScopeChat(chat_id=OWNER_ID), COMMON + ADMIN + OWNER_ONLY),
-        ):
-            await self.s.bot.set_my_commands([BotCommand(name, description) for name, description in entries], scope=scope)
-        await self.s.bot.set_chat_menu_button(menu_button=MenuButtonCommands())
 
 
 def be47_transfer_progress(message):

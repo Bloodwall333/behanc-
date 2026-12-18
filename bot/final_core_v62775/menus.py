@@ -5,6 +5,9 @@ execution-time authorization remains in pre-existing protected handlers.
 """
 from __future__ import annotations
 import asyncio
+import hashlib
+import json
+from pathlib import Path
 from dataclasses import dataclass
 import logging
 from telegram.error import BadRequest
@@ -16,7 +19,7 @@ from telegram import (BotCommand, BotCommandScopeAllGroupChats,
 from .utils import registered_commands
 
 LOG=logging.getLogger('media_guard.final75.menus')
-MAX_MENU=90
+MAX_MENU=100  # Telegram's limit
 # Audited public additions; unknown extension commands default to hidden in member menus.
 MEMBER=(
     'help','start','id','quiz','quizeasy','quizmed','quizhard','quiztopics',
@@ -25,6 +28,8 @@ MEMBER=(
     'party','bet','duel','betbalance','bethistory','betrank','betverify','betgames',
     'truth','dare','wyr','nhie','icebreaker','betcancel','gift','profile','ranking','rank',
 )
+# Public commands that other modules' menu edits must not drop.
+MEMBER_EXTRA=('afk','meow','q','str','tts')
 VOICE=(
     'play','screen','callhealth','queue','nowplaying',
     'pause','resume','skip','stop','volume','playtime','call',
@@ -34,54 +39,15 @@ ADMIN=(
     'games','news','videonews','headlines','cyber','science','history','brain','f',
     'shitpost','memes','facts','debate','automation','betcover','download',
     'screencover','wcover','xpcover','shipcover','dcover','tcover',
-    'giftorders',
+    'giftorders','dw',
 )
 OWNER=('p','beconfig','dcover','flogo','screencover','shipcover','wcover','xpcover')
 OWNER_ONLY=frozenset({'p','beconfig','dcover','flogo','screencover','shipcover','wcover','xpcover','tcover','giftorders'})
 SENSITIVE=frozenset(ADMIN) | frozenset(OWNER) | {'mtproto','mtprotoadd','mtprotoassign','admin','ban','unban','kick'}
 EXCLUDE=frozenset({'bot','memes','profile','rank','ranking'})  # deprecated/hidden aliases
-DESCRIPTIONS={
-'help':('list commands','View available commands'),
-'start':('open the bot','Open bot'),
-'id':('Mostrar identificadores','Show IDs'),
-'chess':('play chess in the mini app','Play chess in the Mini App'),
-'msg':('messages seen today','Messages observed today'),
-'cw':('voice-call ranking','Voice-call ranking'),
-'qw':('quiz ranking','Quiz ranking'),
-'betcancel':('cancel a pending challenge','Cancel pending challenge'),
-'gift':('browse gifts','Explore available gifts'),
-'quiz':('answer a quiz','Answer a quiz'),
-'quizeasy':('easy quiz','Easy quiz'),
-'quizmed':('medium quiz','Medium quiz'),
-'quizhard':('hard quiz','Hard quiz'),
-'quiztopics':('quiz subjects','Explore quiz subjects'),
-'im':('xp and level','View XP and level'),
-'w':('message ranking','Message ranking'),
-'d':('group ranking','Group leaderboard'),
-'who':('member profile','User profile'),
-'actv':('group activity','Group activity'),
-'gc':('group stats','Group statistics'),
-'v':('Foto do perfil','Profile photograph'),
-'ship':('compatibility','Social compatibility'),
-'play':('play music in the main group','Play music in the primary call'),
-'screen':('stream video in the main group','Broadcast video in the primary call'),
-'queue':('music queue','Music queue'),
-'music':('download music','Download music'),
-'download':('download media','Download media'),
-'panel':('group settings','Group settings'),
-'delc':('auto-delete settings','Configure automatic deletion'),
-'errors':('group errors','Group errors'),
-'report':('moderation stats','Moderation summary'),
-'p':('authorise another group','Authorize another group'),
-'dcover':('/d background','Header image for /d'),
-'flogo':('/f card logo','Logo on /f cards'),
-'beconfig':('owner settings','Owner-only configuration'),
-'truth':('truth','Online truth'),
-'dare':('Desafio online','Online dare'),
-'wyr':('would you rather','Would you rather'),
-'nhie':('never have i ever','Never have I ever'),
-'icebreaker':('Iniciar conversa online','Start an online conversation'),
-}
+# Hidden aliases that are in the menu but not in the command table.
+ALIAS_DESCRIPTIONS={'cf':'Flip a coin'}
+DESCRIPTIONS={}  # other modules may still register extra (text,text) pairs here
 
 @dataclass(frozen=True)
 class Plan:
@@ -91,12 +57,19 @@ class Plan:
     voice_public: tuple[str,...]
     voice_admin: tuple[str,...]
 
+def _admin_only(name):
+    from ..ui.commands import BY_NAME
+    row=BY_NAME.get(name)
+    return bool(row and row.admin)
+
 def build_plan(available):
     active = frozenset(available)
-    visible=tuple(name for name in MEMBER if name in active and name not in EXCLUDE and name not in SENSITIVE)
+    # Members never see a command the command table flags as admin.
+    visible=tuple(name for name in (*MEMBER,*MEMBER_EXTRA) if name in active and name not in EXCLUDE and name not in SENSITIVE and not _admin_only(name))
     privileged=tuple(name for name in ADMIN if name in active and name not in OWNER_ONLY and name not in EXCLUDE)
     owner_extra=tuple(name for name in OWNER if name in active and name not in EXCLUDE)
     voice=tuple(name for name in VOICE if name in active)
+    voice_members=tuple(name for name in voice if not _admin_only(name))
     def dedup(seq):
         out=[]; seen=set()
         for name in seq:
@@ -104,15 +77,15 @@ def build_plan(available):
                 out.append(name);seen.add(name)
         return tuple(out[:MAX_MENU])
     return Plan(public=dedup(visible),admin=dedup(visible+privileged),
-                owner=dedup(visible+privileged+owner_extra+voice),
-                voice_public=dedup(visible+voice),
-                voice_admin=dedup(visible+privileged+voice))
+                owner=dedup(visible+voice+privileged+owner_extra),
+                voice_public=dedup(visible+voice_members),
+                voice_admin=dedup(visible+voice+privileged))
 
 def description(name,lang='en'):
-    base=DESCRIPTIONS.get(name)
-    if base:
-        return base[0 if lang=='pt' else 1][:256]
-    return ('Abrir /'+name if lang=='pt' else 'Open /'+name)[:256]
+    """Menu text comes from the single command table (bot/ui/commands.py)."""
+    from ..ui.commands import describe
+    extra=DESCRIPTIONS.get(name)
+    return (describe(name) or (extra[1] if extra else '') or ALIAS_DESCRIPTIONS.get(name) or 'Open /'+name)[:256]
 
 def commands(names,lang='en'):
     return [BotCommand(name,description(name,lang)) for name in names]
@@ -124,6 +97,7 @@ class MenuPublisher:
         self.last_scope={}
         self._lock=asyncio.Lock()
         self._member_role_cache={}
+        self._digests=None
 
     @property
     def owner_id(self):
@@ -138,9 +112,31 @@ class MenuPublisher:
         self.plan=build_plan(registered_commands(self.app))
         return self.plan
 
+    def _state_file(self):
+        return Path(self.s.config.data_dir)/'menu_state.json'
+
+    def _state(self):
+        if self._digests is None:
+            try:self._digests=json.loads(self._state_file().read_text())
+            except (OSError,ValueError):self._digests={}
+        return self._digests
+
     async def _send(self,scope,names,lang='en'):
-        if not names:return
-        await self.s.bot.set_my_commands(commands(names,lang),scope=scope)
+        """Publish one scope, but only when its content differs from what was last published."""
+        if not names:return False
+        rows=commands(names,lang)
+        key=json.dumps(scope.to_dict(),sort_keys=True)
+        digest=hashlib.sha1(json.dumps([(r.command,r.description) for r in rows]).encode()).hexdigest()
+        state=self._state()
+        if state.get(key)==digest:return False
+        await self.s.bot.set_my_commands(rows,scope=scope)
+        state[key]=digest
+        try:
+            tmp=self._state_file().with_suffix('.tmp')
+            tmp.write_text(json.dumps(state));tmp.replace(self._state_file())
+        except OSError:
+            LOG.warning('menu state not saved')
+        return True
 
     def _groups(self):
         multigroup=getattr(self.s,'multigroup',None)
@@ -169,7 +165,7 @@ class MenuPublisher:
                 all_admin=p.voice_admin if cid==primary else p.admin
                 steps.extend(((BotCommandScopeChat(cid),all_member,lang),
                               (BotCommandScopeChatAdministrators(cid),all_admin,lang)))
-            good=0
+            good=0;sent=0
             # MG107: avoid duplicate requests to scopes already rejected as unreachable.
             # A failed group/member scope does not suppress global command menus.
             unavailable_scopes=set()
@@ -178,7 +174,7 @@ class MenuPublisher:
                 if scope_chat is not None and str(scope_chat) in unavailable_scopes:
                     continue
                 try:
-                    await self._send(scope,names,lang)
+                    sent+=int(bool(await self._send(scope,names,lang)))
                     good+=1
                 except Exception as exc:
                     detail=str(exc).casefold()
@@ -191,7 +187,7 @@ class MenuPublisher:
                         LOG.info('MG107 MENU | inaccessible_scope_skipped | type=%s',type(scope).__name__)
                     else:
                         LOG.warning('Menu scope %s unavailable: %s',type(scope).__name__,type(exc).__name__)
-            LOG.info('command menus | scopes=%s/%s | public=%s | admin=%s',good,len(steps),len(p.public),len(p.admin))
+            LOG.info('command menus | scopes=%s/%s | sent=%s | public=%s | admin=%s',good,len(steps),sent,len(p.public),len(p.admin))
             return good
 
     async def publish_chat(self,chat_id,language='en'):

@@ -437,13 +437,6 @@ class Runtime:
             if getattr(self, 'ops86', None):
                 self.ops86.start()
             self.task = asyncio.create_task(self.worker(),name='behanc64_reputation')
-            if callable(getattr(self.r,'publish_group',None)):
-                async def refresh_menu():
-                    try:
-                        await self.r.publish_group(self.s.music.chat_id)
-                    except Exception as error:
-                        self.r.index.capture('commands.refresh',error,self.s.music.chat_id)
-                self.menu_task=asyncio.create_task(refresh_menu(),name='behanc65_menu_refresh')
         except Exception as exc:
             self.r.index.capture('rep.startup',exc)
 

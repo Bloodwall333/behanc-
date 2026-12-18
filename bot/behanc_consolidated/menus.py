@@ -1,7 +1,6 @@
-"""Reconcile the existing publisher; never start another menu worker."""
+"""Drop unknown or retired names from outgoing menus; never add any."""
 from __future__ import annotations
 import json
-import sys
 
 RETIRED = frozenset({'xp', 'rank', 'rankings'})
 PUBLIC = frozenset('start help play music screen download dw str shitpost memes videonews im msg actv w d cw qw who v q f quiz quizmed quizhard quizeasy quiztopics ship afk meow translate trs tts ping cf chess bet'.split())
@@ -66,15 +65,6 @@ def reconcile(data, names=None):
             return data
     if not isinstance(rows, (list, tuple)):
         return data
-    scope = data.get('scope') or {'type': 'default'}
-    if hasattr(scope, 'to_dict'):
-        scope = scope.to_dict()
-    if isinstance(scope, str):
-        try:
-            scope = json.loads(scope)
-        except ValueError:
-            return data
-    scope_type = scope.get('type', 'default') if isinstance(scope, dict) else ''
     result, seen = [], set()
     for entry in rows:
         row = entry.to_dict() if hasattr(entry, 'to_dict') else entry
@@ -87,16 +77,7 @@ def reconcile(data, names=None):
             continue
         result.append(row)
         seen.add(name)
-    # General scopes can receive only explicitly public additions. Existing
-    # owner/chat/member-specific scope policies remain with their own publisher.
-    eligible = PUBLIC if scope_type in ('default', 'all_private_chats', 'all_group_chats') else (
-        PUBLIC | ADMIN if scope_type in ('all_chat_administrators', 'chat_administrators') else frozenset())
-    if known is not None:
-        for name in sorted((eligible & known) - RETIRED - seen):
-            language = str(data.get('language_code', '')).lower()
-            desc = (DESCRIPTIONS if language.startswith('pt') else ENGLISH).get(name)
-            if desc:
-                result.append({'command': name, 'description': desc})
+    # The only menu publisher is final_core_v62775/menus.py: nothing is added here.
     out = dict(data)
     out['commands'] = json.dumps(result[:100], ensure_ascii=False) if encoded else result[:100]
     return out
