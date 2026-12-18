@@ -136,20 +136,30 @@ class ChessMini:
             task=self.schedule_warmup()
             await asyncio.wait_for(asyncio.shield(task),timeout=40)
             page=self._telegraph if self._telegraph_host==self.web.url else None
-            if not page:return
+            if not page and self.web.state!='ready':return
             current=await self.notices.current(room)
             if not current or current['message_id']!=message_id:return
-            text='<a href="'+html.escape(page,quote=True)+'">\u2063</a>'+caption
+            if page:
+                text='<a href="'+html.escape(page,quote=True)+'">\u2063</a>'+caption
+                preview=LinkPreviewOptions(url=page,show_above_text=True,prefer_large_media=True)
+            else:
+                text=caption;preview=LinkPreviewOptions(is_disabled=True)
             await self.bot.edit_message_text(text,chat_id=current['chat_id'],message_id=message_id,
-                parse_mode='HTML',reply_markup=self.open_button(room),
-                link_preview_options=LinkPreviewOptions(url=page,show_above_text=True,prefer_large_media=True))
+                parse_mode='HTML',reply_markup=self.open_button(room),link_preview_options=preview)
         except (asyncio.CancelledError,):raise
         except Exception as exc:
             LOG.debug('Chess preview enrichment skipped: %s',type(exc).__name__)
 
     async def command(self,update,context):
         chat=update.effective_chat;msg=update.effective_message;user=update.effective_user
-        if not chat or chat.type not in ('group','supergroup') or not msg or not user or msg.sender_chat:return
+        if not chat or not msg or not user or msg.sender_chat:return
+        if chat.type=='private':
+            # web_app buttons only work in private chats: open straight into a fresh match here is not
+            # supported (games belong to a group), so explain and show the live status.
+            self.schedule_warmup()
+            await self.bot.send_message(chat.id,'Chess is played in groups. Send /chess in a group and tap Open on the invitation.\n'+self.web.status_text())
+            raise ApplicationHandlerStop
+        if chat.type not in ('group','supergroup'):return
         try:
             await self.allowed(chat.id)
             count=await self.store.count(chat.id,user.id)
@@ -173,7 +183,9 @@ class ChessMini:
                 caption=(f'{html.escape(public_player_name(user))} challenged '
                          f'<a href="tg://user?id={target_id}">{html.escape(public_player_name(target))}</a>. '
                          'Open chess to accept the invitation.')
-            rendered=('<a href="'+html.escape(page,quote=True)+'">\u2063</a>'+caption) if page else caption
+            # Never silent: if the tunnel is not up, say so (the preview edit later removes this note).
+            note=('' if self.web.state=='ready' else '\n'+html.escape(self.web.status_text())+' Tap Open again in a moment.')
+            rendered=('<a href="'+html.escape(page,quote=True)+'">\u2063</a>'+caption+note) if page else caption+note
             args=dict(parse_mode='HTML',reply_markup=self.open_button(room),message_thread_id=msg.message_thread_id)
             if page:args['link_preview_options']=LinkPreviewOptions(url=page,show_above_text=True,prefer_large_media=True)
             posted=await self.bot.send_message(chat.id,rendered,**args)
@@ -185,7 +197,7 @@ class ChessMini:
             LOG.info('Mini Chess lobby created | group=%s room=%s',chat.id,room)
         except Exception as exc:
             LOG.warning('Mini Chess command failed: %s',type(exc).__name__,exc_info=True)
-            message='chess is temporarily unavailable. check the https tunnel and dependencies.' if isinstance(exc,RuntimeError) else str(exc)
+            message=('Chess is temporarily unavailable. '+self.web.status_text()) if isinstance(exc,RuntimeError) else str(exc)
             await self.bot.send_message(chat.id,message[:350],message_thread_id=msg.message_thread_id)
         raise ApplicationHandlerStop
     async def start_private(self,update,context):
@@ -201,7 +213,7 @@ class ChessMini:
             raise ApplicationHandlerStop
         try:await self.web.ensure()
         except Exception:
-            await self.bot.send_message(chat.id,'Chess is temporarily unavailable. Reopen the invitation to retry.',reply_markup=InlineKeyboardMarkup([[Button('Retry',url=self.deep_link(room),style='primary')]]))
+            await self.bot.send_message(chat.id,'Chess is temporarily unavailable. '+self.web.status_text()+' Tap Retry in a moment.',reply_markup=InlineKeyboardMarkup([[Button('Retry',url=self.deep_link(room),style='primary')]]))
             raise ApplicationHandlerStop
         await self.bot.send_message(chat.id,'Chess is ready. Play against a member or the engine.',
                    reply_markup=self.app_button(room))
@@ -313,6 +325,8 @@ def install(app,service):
     try:
         if app.job_queue:
             app.job_queue.run_once(feature.warmup_job,when=2,name='chess-https-prewarm-v62771', job_kwargs={'misfire_grace_time': 30, 'coalesce': True, 'max_instances': 1})
+            # Keeps the tunnel alive: re-verifies the URL and relaunches after a drop.
+            app.job_queue.run_repeating(feature.warmup_job,interval=120,first=60,name='chess-https-keepalive',job_kwargs={'misfire_grace_time':60,'coalesce':True,'max_instances':1})
             app.job_queue.run_repeating(feature.notices.tick,interval=40,first=20,name='chess-notice-maintenance-v62771')
     except Exception as exc:
         LOG.warning('Chess background prewarm scheduling failed: %s',type(exc).__name__)

@@ -29,6 +29,8 @@ class WebChess:
         self._last_verified=0.0
         # Identity is not an auth key. It only ensures the public URL targets this process.
         self._instance=secrets.token_urlsafe(18)
+        # Human-readable tunnel status for /chess: idle | starting | ready | failed.
+        self.state='idle';self.last_error='';self.registered=False
 
     def _public_config(self):
         configured=os.environ.get('BEHANC_CHESS_PUBLIC_URL','').strip().rstrip('/')
@@ -43,7 +45,7 @@ class WebChess:
     async def _probe(self,url):
         """Public URL is usable only when HTTPS returns this exact local instance."""
         try:
-            timeout=ClientTimeout(total=3.5,connect=2.5)
+            timeout=ClientTimeout(total=8,connect=5)
             async with ClientSession(timeout=timeout,trust_env=False) as session:
                 async with session.get(url+'/health',allow_redirects=False,headers={'Cache-Control':'no-cache'}) as res:
                     if res.status!=200:return False
@@ -60,10 +62,30 @@ class WebChess:
                 return True
             if self.proc is not None and self.proc.returncode is not None:return False
             if time.monotonic()>=deadline:return False
-            await asyncio.sleep(0.85)
+            await asyncio.sleep(1.5)
+
+    def status_text(self):
+        """Short English status for chat replies."""
+        if self.state=='ready' and self.url:return 'Chess server: online.'
+        if self.state=='failed':
+            return 'Chess server: offline. '+(self.last_error or 'The HTTPS tunnel could not start.')+' It retries automatically.'
+        return 'Chess server: starting. The free HTTPS tunnel needs up to a minute after boot.'
 
     async def ensure(self):
         async with self._lock:
+            if self.state!='ready':self.state='starting'
+            try:
+                url=await self._ensure_locked()
+            except asyncio.CancelledError:raise
+            except BaseException as exc:
+                self.state='failed'
+                self.last_error=str(exc)[:160] if isinstance(exc,RuntimeError) else 'Unexpected tunnel error.'
+                raise
+            self.state='ready';self.last_error=''
+            return url
+
+    async def _ensure_locked(self):
+        if True:
             await self._serve()
             configured=self._public_config()
             if configured:
@@ -79,21 +101,31 @@ class WebChess:
                 return configured
             if self.url and self.proc and self.proc.returncode is None:
                 # MG_BET_DNS_628172: never reuse an unverified public hostname.
-                if await self._ready(self.url,12):return self.url
+                if await self._ready(self.url,20):return self.url
             # On a dead endpoint, discard the old hostname before starting a new tunnel.
             await self._stop_tunnel()
-            binary=self._cloudflared()
+            binary=self._cloudflared() or await self._download_cloudflared()
             if not binary:
-                raise RuntimeError('cloudflared is unavailable; configure a stable HTTPS tunnel')
+                raise RuntimeError('cloudflared is missing and could not be downloaded.')
+            self._kill_stale()
+            self.registered=False
+            # http2: QUIC (UDP 7844) is blocked on many mobile networks.
+            proto=os.environ.get('BEHANC_CHESS_TUNNEL_PROTOCOL','http2').strip() or 'http2'
             self.proc=await asyncio.create_subprocess_exec(
-                binary,'tunnel','--no-autoupdate','--url',f'http://127.0.0.1:{self.port}',
+                binary,'tunnel','--no-autoupdate','--protocol',proto,'--url',f'http://127.0.0.1:{self.port}',
                 stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.PIPE,
                 stdin=asyncio.subprocess.DEVNULL,limit=131072)
             try:
-                candidate=await asyncio.wait_for(self._wait_url(),timeout=32)
+                candidate=await asyncio.wait_for(self._wait_url(),timeout=60)
                 self.reader_task=asyncio.create_task(self._drain_log())
-                if not await self._ready(candidate,45):
-                    raise RuntimeError('temporary HTTPS URL was created but did not become publicly reachable')
+                # trycloudflare DNS can take 10-60 s to propagate; be patient.
+                if not await self._ready(candidate,90):
+                    # Python's resolver (proot) may lag behind Telegram's; a registered
+                    # edge connection is good evidence the tunnel is serving.
+                    if self.registered and self.proc is not None and self.proc.returncode is None:
+                        LOG.warning('Chess tunnel registered but local probe could not resolve it; using it anyway')
+                    else:
+                        raise RuntimeError('The temporary HTTPS URL never became reachable (network or DNS).')
                 self.url=candidate
                 return candidate
             except BaseException:
@@ -102,6 +134,8 @@ class WebChess:
 
     def _cloudflared(self):
         from ..portable_env import ROOT, native_binary_usable
+        forced=os.environ.get('BEHANC_CLOUDFLARED','').strip()
+        if forced and native_binary_usable(forced):return forced
         local_tool=Path(os.environ.get('MG_ROOT',str(ROOT)))/'.tools/cloudflared'
         if native_binary_usable(local_tool):return str(local_tool)
         result=shutil.which('cloudflared')
@@ -115,14 +149,53 @@ class WebChess:
         while self.proc is not None and self.proc.returncode is None:
             raw=await self.proc.stderr.readline()
             if not raw:break
-            match=TEMP_HOST.search(raw.decode('utf-8','replace'))
+            line=raw.decode('utf-8','replace')
+            if 'Registered tunnel connection' in line:self.registered=True
+            match=TEMP_HOST.search(line)
             if match:return match.group(0)
-        raise RuntimeError('cloudflared did not announce an HTTPS address')
+        raise RuntimeError('cloudflared exited before announcing an HTTPS address.')
+
+    async def _download_cloudflared(self):
+        """Last-resort fetch when install.sh could not download the binary."""
+        import platform
+        from ..portable_env import ROOT, native_binary_usable
+        arch={'aarch64':'arm64','arm64':'arm64','armv7l':'arm','armv8l':'arm','x86_64':'amd64','amd64':'amd64'}.get(platform.machine().lower())
+        if not arch:return None
+        dest=Path(os.environ.get('MG_ROOT',str(ROOT)))/'.tools/cloudflared'
+        try:
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            part=dest.with_suffix('.part')
+            async with ClientSession(timeout=ClientTimeout(total=180)) as session:
+                async with session.get('https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-'+arch) as res:
+                    if res.status!=200:return None
+                    with part.open('wb') as f:
+                        async for chunk in res.content.iter_chunked(1<<16):f.write(chunk)
+            part.chmod(0o755);part.replace(dest)
+            return str(dest) if native_binary_usable(dest) else None
+        except Exception as exc:
+            LOG.warning('cloudflared download failed: %s',type(exc).__name__)
+            return None
+
+    def _kill_stale(self):
+        """Terminate cloudflared left over from a previous bot process (same port)."""
+        needle=f'127.0.0.1:{self.port}'.encode()
+        me=os.getpid()
+        try:entries=os.listdir('/proc')
+        except OSError:return
+        for name in entries:
+            if not name.isdigit() or int(name)==me:continue
+            try:
+                cmd=Path('/proc',name,'cmdline').read_bytes()
+                if b'cloudflared' in cmd.split(b'\0',1)[0] and b'tunnel' in cmd and needle in cmd:
+                    os.kill(int(name),15);LOG.info('Stopped stale cloudflared pid=%s',name)
+            except (OSError,ValueError):continue
 
     async def _drain_log(self):
         try:
             while self.proc and self.proc.returncode is None:
-                if not await self.proc.stderr.readline():break
+                raw=await self.proc.stderr.readline()
+                if not raw:break
+                if b'Registered tunnel connection' in raw:self.registered=True
         except asyncio.CancelledError:raise
         except Exception:LOG.debug('tunnel log stream closed')
 
@@ -132,7 +205,7 @@ class WebChess:
             await asyncio.gather(self.reader_task,return_exceptions=True)
             self.reader_task=None
         proc=self.proc
-        self.proc=None;self.url=None;self._last_verified=0
+        self.proc=None;self.url=None;self._last_verified=0;self.registered=False
         if proc and proc.returncode is None:
             try:
                 proc.terminate()
