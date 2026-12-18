@@ -27,6 +27,11 @@ from . import reporting
 LOG = logging.getLogger('behanc.runtime62')
 MARKER = 'BEHANC_UNIFIED_62862'
 GUARD_GROUP = -1_000_000
+# Commands whose handlers run before GUARD_GROUP. The early gate sits ahead of
+# all of them so an unauthorized group can never reach them.
+EARLY_GATE_GROUP = -10_000_300
+EARLY_COMMANDS = frozenset({'errors', 'erros', 'w', 'ney', 'delc', 'afk', 'find', 'tap',
+                            'reps', 'rep', 'repstatus', 'profile'})
 BARE_GROUP = -999_999
 COMMAND_GROUP = -999_900
 _EXTERNAL_COMMANDS = frozenset({'trs', 'translate', 'ocr', 'transcribe', 'transcription', 'note', 'rules'})
@@ -132,6 +137,15 @@ class Runtime:
             return result
         finally:
             preserve_content.reset(token)
+
+    async def early_gate(self, update, context):
+        chat = update.effective_chat
+        msg = update.effective_message
+        if not chat or chat.type not in ('group', 'supergroup') or not msg or not msg.text:
+            return
+        name = msg.text.split(None, 1)[0].lstrip('/.').split('@', 1)[0].lower()
+        if name in EARLY_COMMANDS and not self.allowed(chat.id):
+            raise ApplicationHandlerStop
 
     async def guard(self, update, context):
         chat = update.effective_chat
@@ -446,6 +460,7 @@ def install(app, service):
     runtime._loop_error = loop_error
     loop.set_exception_handler(loop_error)
     app.add_handler(TypeHandler(Update, runtime.guard), group=GUARD_GROUP)
+    app.add_handler(TypeHandler(Update, runtime.early_gate), group=EARLY_GATE_GROUP)
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, runtime.bare), group=BARE_GROUP)
     app.add_handler(CommandHandler(NAMES, runtime.commands.dispatch), group=COMMAND_GROUP)
     app.add_handler(CallbackQueryHandler(runtime.old_auth, pattern=r'^mgp:'), group=COMMAND_GROUP)

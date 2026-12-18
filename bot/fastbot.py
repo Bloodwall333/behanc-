@@ -90,7 +90,22 @@ def _settle(key, task: asyncio.Task, epoch: int) -> None:
         _cache.popitem(last=False)
 
 
+_acked = OrderedDict()  # callback_query ids already answered (auto or by a handler)
+ACK_AFTER = float(os.getenv('MG_CALLBACK_ACK_AFTER', '1.2'))
+
+
 class BehancBot(ExtBot):
+    async def answer_callback_query(self, callback_query_id, *args, **kwargs):
+        # An automatic ack may already have stopped the client spinner. A late
+        # second answer would only raise "query is too old"; swallow it.
+        if _acked.get(callback_query_id) == 'auto':
+            _acked[callback_query_id] = 'done'
+            return True
+        _acked[callback_query_id] = 'done'
+        while len(_acked) > 512:
+            _acked.popitem(last=False)
+        return await super().answer_callback_query(callback_query_id, *args, **kwargs)
+
     async def get_chat_member(self, chat_id, user_id, *args, **kwargs):
         if MEMBER_TTL <= 0:
             return await super().get_chat_member(chat_id, user_id, *args, **kwargs)
@@ -266,6 +281,27 @@ def install_invalidation(app) -> None:
             forget(change.chat.id, change.new_chat_member.user.id)
 
     app.add_handler(TypeHandler(Update, evict, block=True), group=-3_000_000)
+
+    async def auto_ack(update, _context):
+        # Handlers that are slow (render, DB, network) used to leave the button
+        # spinning. If nobody has answered after ACK_AFTER s, answer silently.
+        query = update.callback_query
+        if query is None or ACK_AFTER <= 0:
+            return
+        qid, bot = query.id, app.bot
+
+        async def later():
+            await asyncio.sleep(ACK_AFTER)
+            if qid in _acked:
+                return
+            _acked[qid] = 'auto'
+            try:
+                await ExtBot.answer_callback_query(bot, qid)
+            except Exception:
+                pass
+        asyncio.create_task(later(), name='cbq_ack')
+
+    app.add_handler(TypeHandler(Update, auto_ack, block=False), group=-3_000_001)
 
 
 class StyledBehancBot(BehancBot):

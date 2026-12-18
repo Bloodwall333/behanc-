@@ -78,6 +78,17 @@ class PerfCore:
         self._shutdown = False
         self.snapshot_file = self.log_dir / 'perf_core_v62763.json'
 
+    # Network-bound work (uploads, translation, news publishing) is slow by
+    # nature on a tablet link; only warn well past normal.
+    _NET_SLOW = (('telegram', 'send', 8.0), ('telegram', 'edit', 6.0), ('translator', '', 10.0),
+                 ('automation', 'publish', 12.0), ('rss', '', 10.0))
+
+    def _slow_for(self, k):
+        for layer, prefix, limit in self._NET_SLOW:
+            if k[0] == layer and k[1].startswith(prefix):
+                return max(self.slow_s, limit)
+        return self.slow_s
+
     def record(self, layer, key, elapsed, failed=False):
         if not self.enabled:
             return
@@ -101,7 +112,7 @@ class PerfCore:
             metric.max_s = max(metric.max_s, elapsed)
             self.count += 1
             now = time.monotonic()
-            if (k != ('telegram', 'getUpdates') or failed) and elapsed >= self.slow_s and now - metric.last_slow >= 70:
+            if (k != ('telegram', 'getUpdates') or failed) and elapsed >= self._slow_for(k) and now - metric.last_slow >= 70:
                 metric.last_slow = now
                 LOG.warning('SLOW %s/%s | ms=%d | failed=%s', k[0], k[1],
                             int(elapsed * 1000), int(bool(failed)))

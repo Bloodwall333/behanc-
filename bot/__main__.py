@@ -99,7 +99,7 @@ _STOPPED_BY = []  # signals that asked the bot to stop; Ctrl+C exits 130 so the 
 async def run(cfg):
     from concurrent.futures import ThreadPoolExecutor
     asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(
-        max_workers=bounded_env('MG_THREAD_WORKERS', 6, 2, 12),
+        max_workers=bounded_env('MG_THREAD_WORKERS', 10, 2, 16),
         thread_name_prefix='behanc-worker'))
     db = Database(cfg.data_dir / "bot.db")
     # Emoji/CJK/symbol names render on every card instead of □ boxes.
@@ -108,7 +108,7 @@ async def run(cfg):
     # Same transport limits as before, plus the getChatMember cache (fastbot.py).
     from .fastbot import build_bot, install_invalidation
     app = (Application.builder().bot(build_bot(cfg.token, ResponsiveLimiter()))
-           .concurrent_updates(bounded_env('MG_CONCURRENT_UPDATES', 12, 4, 24))
+           .concurrent_updates(bounded_env('MG_CONCURRENT_UPDATES', 24, 4, 48))
            .build())
     install_invalidation(app)
     from .fastbot import install_file_cache
