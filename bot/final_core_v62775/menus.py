@@ -6,7 +6,6 @@ execution-time authorization remains in pre-existing protected handlers.
 from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
-import html
 import logging
 from telegram.error import BadRequest
 import time
@@ -231,57 +230,6 @@ class MenuPublisher:
         if len(self._member_role_cache)>256:self._member_role_cache.clear()
         self._member_role_cache[key]=(role,now+15)
         return role
-
-    def page_items(self,scope,*,primary):
-        p=self._plan()
-        # MG79: /help is public for EVERY role. No private settings or role labels.
-        return p.voice_public if primary else p.public
-
-    async def help(self,update,context):
-        chat=update.effective_chat;user=update.effective_user
-        if not chat or not user:return
-        role='member'  # MG79: identical public help for owner, admins and members
-        page=0
-        try:
-            if context.args and context.args[0].isdigit():page=int(context.args[0])-1
-        except Exception:pass
-        text,mark=self._page(role,chat.id,page)
-        await self.s.bot.send_message(chat_id=chat.id,text=text,parse_mode='HTML',reply_markup=mark,
-                                      message_thread_id=getattr(update.effective_message,'message_thread_id',None))
-
-    def _page(self,role,chat_id,page):
-        from telegram import InlineKeyboardMarkup,InlineKeyboardButton
-        items=self.page_items(role,primary=int(chat_id)==self.primary_chat)
-        if not items:
-            return 'No commands available.',None
-        page_size=18
-        pages=max(1,(len(items)+page_size-1)//page_size)
-        page=max(0,min(int(page),pages-1))
-        raw=items[page*page_size:(page+1)*page_size]
-        # No "commands owner" banner or private-role disclosure.
-        lines=[f'<b>/{html.escape(n)}</b>  <i>{html.escape(description(n, "en"))}</i>' for n in raw]
-        buttons=[]
-        if page>0:buttons.append(InlineKeyboardButton('Previous',callback_data=f'bc75:h:{page-1}',style='primary'))
-        if page+1<pages:buttons.append(InlineKeyboardButton('Next',callback_data=f'bc75:h:{page+1}',style='primary'))
-        return '\n'.join(lines),InlineKeyboardMarkup([buttons]) if buttons else None
-
-    async def help_callback(self,update,context):
-        q=update.callback_query
-        if not q:return
-        await q.answer()
-        chat=update.effective_chat;user=update.effective_user
-        if not chat or not user:return
-        role='member'  # MG79: pagination never reveals owner/admin tools
-        page=int(q.data.rsplit(':',1)[-1]) if (q.data or '').split(':')[-1].isdigit() else 0
-        text,mark=self._page(role,chat.id,page)
-        try:
-            if getattr(q.message,'text',None) is None:
-                await self.s.bot.send_message(chat_id=chat.id,text=text,parse_mode='HTML',reply_markup=mark)
-            else:
-                await q.edit_message_text(text,parse_mode='HTML',reply_markup=mark)
-        except Exception as exc:
-            if 'not modified' not in str(exc).lower():
-                LOG.warning('Help edit failed: %s',type(exc).__name__)
 
     async def owner_config(self,update,context):
         user=update.effective_user;chat=update.effective_chat

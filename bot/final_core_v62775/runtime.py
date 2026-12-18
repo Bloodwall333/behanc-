@@ -29,12 +29,6 @@ def install(app,service):
         raise RuntimeError('Final Core already installed: refusing double registration')
     core=FinalCore(app,service)
     service.final_core=core
-    # The already-installed MultiGroup route guard executes in group -100.
-    # These routes follow the guard but precede legacy /help in group 0.
-    app.add_handler(CommandHandler('help',core.menus.help),group=-50)
-    app.add_handler(CallbackQueryHandler(core.menus.help_callback,pattern=r'^bc75:h:\d{1,3}$'),group=-50)
-    app.add_handler(CallbackQueryHandler(core.menus.help_callback,pattern=r'^home:help$'),group=-50)
-    app.add_handler(CallbackQueryHandler(core.menus.help_callback,pattern=r'^mghelp:\d{1,3}$'),group=-50)
     app.add_handler(CommandHandler('beconfig',core.menus.owner_config),group=-49)
     app.add_handler(CommandHandler(list(KINDS),core.social.command),group=-49)
     app.add_handler(CallbackQueryHandler(core.social.callback,pattern=r'^bc75:s:(next|change)$'),group=-49)

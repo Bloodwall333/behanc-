@@ -167,31 +167,15 @@ class Commands:
         raise ApplicationHandlerStop
 
     async def cmd_help(self, update, args):
-        # BEHANC_STYLE_HELP_62879 — Telegraph catalog with original command fallback.
-        try:
-            from bot.behanc_style_v62879.help import render_help
-            if await render_help(self, update, args):
-                return
-        except Exception:
-            import logging
-            logging.getLogger('behanc.help79').exception('Catalog error; retaining original help')
+        # One /help: plain HTML built from the command table (bot/ui/commands.py).
+        from ..ui.help import help_text
         user, chat = update.effective_user, update.effective_chat
-        owner = user.id == self.r.owner and chat.type == 'private'
-        admin = False
-        if chat.type in ('group', 'supergroup'):
+        owner = user.id == self.r.owner
+        admin = owner
+        if not owner and chat.type in ('group', 'supergroup'):
             admin = is_admin(await self.r.bot.get_chat_member(chat.id, user.id, read_timeout=8))
-        names = sorted(registered(self.r.app))
-        visible = [n for n in names if owner or (n not in OWNER and (admin or n not in ADMIN) and not self.r.hidden(n))]
-        page = int(args[0]) if args and args[0].isdigit() else 1
-        pages = max(1, (len(visible)+21)//22)
-        page = max(1, min(page, pages))
-        lines = []
-        for n in visible[(page-1)*22:page*22]:
-            text = DESCRIPTIONS.get(n, self.r.description(n))
-            lines.append('<b>' + html.escape(n) + '</b>\n' + html.escape(text))
-        await self.r.say(update, card('behanc', '\n\n'.join(lines),
-            f'page {page} of {pages}\nuse help {page+1 if page<pages else 1} to continue',
-            'commands accept a slash or the plain lowercase form.'))
+        await self.r.say(update, help_text(admin=admin, owner=owner and chat.type == 'private',
+                                           available=registered(self.r.app)))
 
     async def cmd_p(self, update, args):
         self.owner_dm(update)
