@@ -212,32 +212,32 @@ class WrittenQuiz:
     @staticmethod
     def keyboard():
         return InlineKeyboardMarkup([
-          [InlineKeyboardButton('WRITE | Como responder',callback_data='qc:hint')],
-          [InlineKeyboardButton('Próxima pergunta',callback_data='qc:next'),InlineKeyboardButton('Placar',callback_data='qc:score')],
-          [InlineKeyboardButton('Encerrar',callback_data='qc:close')]])
+          [InlineKeyboardButton('WRITE | How to answer',callback_data='qc:hint')],
+          [InlineKeyboardButton('Next question',callback_data='qc:next'),InlineKeyboardButton('Score',callback_data='qc:score')],
+          [InlineKeyboardButton('End',callback_data='qc:close')]])
     async def menu(self,update):
         await update.effective_message.reply_text(
-            '<b>QUIZ | MODOS</b>\n\nObjetivo: /quiz ou /quiz medium\nEscrito: /quiz write',
+            '<b>QUIZ | MODES</b>\n\nMultiple choice: /quiz or /quiz medium\nWritten: /quiz write',
             parse_mode='HTML',reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton('WRITE | Iniciar',callback_data='qc:start')],
-                [InlineKeyboardButton('Fechar',callback_data='qc:menuclose')]]))
+                [InlineKeyboardButton('WRITE | Start',callback_data='qc:start')],
+                [InlineKeyboardButton('Close',callback_data='qc:menuclose')]]))
 
     def panel(self,idx,footer=''):
         q=WRITTEN[idx]
         title=f'<b>QUIZ | WRITE | {html.escape(q[0].upper())}</b>\n\n{html.escape(q[1])}'
-        return title+'\n\nResponda usando <code>/write sua justificativa</code> ou respondendo a esta mensagem.\n'+('<i>'+html.escape(footer)+'</i>' if footer else '')
+        return title+'\n\nAnswer with <code>/write your justification</code> or by replying to this message.\n'+('<i>'+html.escape(footer)+'</i>' if footer else '')
     async def start(self,update,context=None):
         chat=update.effective_chat
         user=update.effective_user
-        if not user or chat.type not in ('group','supergroup'):raise ValueError('Inicie o quiz dentro de um grupo.')
+        if not user or chat.type not in ('group','supergroup'):raise ValueError('Start the quiz inside a group.')
         cfg=await self.s.db.group(chat.id)
-        if not cfg or not cfg['active'] or not cfg['games_enabled']:raise ValueError('Quiz indisponível neste grupo.')
+        if not cfg or not cfg['active'] or not cfg['games_enabled']:raise ValueError('Quiz is not available in this group.')
         async with self.lock(chat.id):
             row=await asyncio.to_thread(self.store.active, chat.id)
             if row and row[3]>time.time():
                 if update.callback_query:
-                    return await update.callback_query.answer('Já existe um quiz escrito ativo.',show_alert=True)
-                return await update.effective_message.reply_text('Já existe um quiz escrito ativo. Responda à pergunta atual ou use os botões.')
+                    return await update.callback_query.answer('A written quiz is already active.',show_alert=True)
+                return await update.effective_message.reply_text('A written quiz is already active. Answer the current question or use the buttons.')
             idx,_,_=await asyncio.to_thread(self.store.choose, chat.id, 'written')
             if update.callback_query:
                 await update.callback_query.edit_message_text(self.panel(idx),parse_mode='HTML',reply_markup=self.keyboard())
@@ -251,7 +251,7 @@ class WrittenQuiz:
         if chat.type not in ('group','supergroup'):return
         words=context.args or []
         if not words:
-            return await update.effective_message.reply_text('Use /write seguido de uma justificativa de ao menos 6 palavras.')
+            return await update.effective_message.reply_text('Use /write followed by a justification of at least 6 words.')
         await self.evaluate(update,' '.join(words))
     async def reply(self,update,context):
         message=update.effective_message
@@ -268,16 +268,16 @@ class WrittenQuiz:
         async with self.lock(cid):
             row=await asyncio.to_thread(self.store.active, cid)
             if not row or row[3]<time.time():
-                return await message.reply_text('Não existe pergunta escrita ativa. Use /quiz write.')
+                return await message.reply_text('There is no active written question. Use /quiz write.')
             mid,idx,owner,deadline=row
             if (message.reply_to_message and message.reply_to_message.message_id!=mid):
                 return
-            if len(answer)>1300:return await message.reply_text('Resuma sua justificativa em até 1.300 caracteres.')
+            if len(answer)>1300:return await message.reply_text('Keep your justification under 1,300 characters.')
             correct,matched,total=grade_written(answer,WRITTEN[idx])
             new,score=await asyncio.to_thread(self.store.record, cid, mid, user.id, correct)
-            if not new:return await message.reply_text('Sua resposta nesta rodada já foi contabilizada.')
-            outcome='ACERTO' if correct else 'ERRO'
-            footer=f'Última avaliação: {outcome} | Acertos: {score[0]} | Erros: {score[1]}. Critérios: {matched}/{total}.'
+            if not new:return await message.reply_text('Your answer for this round is already counted.')
+            outcome='CORRECT' if correct else 'WRONG'
+            footer=f'Last result: {outcome} | Correct: {score[0]} | Wrong: {score[1]}. Criteria: {matched}/{total}.'
             try:
                 await self.s.bot.edit_message_text(chat_id=cid,message_id=mid,text=self.panel(idx,footer),parse_mode='HTML',reply_markup=self.keyboard())
             except BadRequest as exc:
@@ -290,28 +290,28 @@ class WrittenQuiz:
             await query.answer()
             return await self.start(update,context)
         if query.data=='qc:menuclose':
-            await query.answer('Menu encerrado.')
+            await query.answer('Menu closed.')
             return await query.edit_message_reply_markup(reply_markup=None)
         if query.data=='qc:hint':
-            return await query.answer('Envie /write sua justificativa, ou responda à mensagem da pergunta.',show_alert=True)
+            return await query.answer('Send /write your justification, or reply to the question message.',show_alert=True)
         async with self.lock(cid):
             row=await asyncio.to_thread(self.store.active, cid)
             if not row or row[0]!=query.message.message_id or row[3]<=time.time():
-                return await query.answer('Rodada encerrada.',show_alert=True)
+                return await query.answer('Round ended.',show_alert=True)
             if query.data=='qc:score':
                 correct,incorrect=await asyncio.to_thread(self.store.score, cid, query.from_user.id)
-                return await query.answer(f'Quiz escrito | Acertos: {correct} | Erros: {incorrect}',show_alert=True)
+                return await query.answer(f'Written quiz | Correct: {correct} | Wrong: {incorrect}',show_alert=True)
             if query.from_user.id!=row[2]:
-                return await query.answer('Somente quem iniciou pode avançar ou encerrar.',show_alert=True)
+                return await query.answer('Only the person who started it can skip or end.',show_alert=True)
             if query.data=='qc:close':
                 await asyncio.to_thread(self.store.clear, cid)
-                await query.answer('Encerrado.')
+                await query.answer('Ended.')
                 return await query.edit_message_reply_markup(reply_markup=None)
             if query.data=='qc:next':
                 idx,_,_=await asyncio.to_thread(self.store.choose, cid, 'written')
                 await query.edit_message_text(self.panel(idx),parse_mode='HTML',reply_markup=self.keyboard())
                 await asyncio.to_thread(self.store.set_active, cid, query.message.message_id, idx, query.from_user.id)
-                return await query.answer('Próxima pergunta.')
+                return await query.answer('Next question.')
             await query.answer()
     def install(self,app):
         app.add_handler(CommandHandler('write',self.write))

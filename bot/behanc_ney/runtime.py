@@ -267,7 +267,7 @@ class Runtime:
         except NeyError as exc:
             if exc.reason == 'text_required':
                 try:
-                    await msg.reply_text('Use /ney seguido do texto.', do_quote=False)
+                    await msg.reply_text('Use /ney followed by your text.', do_quote=False)
                 except Exception:
                     LOG.warning('ney usage_delivery_failed')
             return

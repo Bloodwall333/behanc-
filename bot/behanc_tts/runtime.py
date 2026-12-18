@@ -128,6 +128,10 @@ class Runtime:
         source = getattr(message,'reply_to_message',None)
         text = getattr(source,'text',None)
         if not isinstance(text,str) or not text.strip() or len(text)>65_536:
+            try:
+                await message.reply_text('Reply to a text message with /tts to hear it.')
+            except Exception:
+                pass
             return
         key = (message.chat_id,message.message_id)
         now = time.monotonic()

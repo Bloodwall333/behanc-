@@ -710,7 +710,7 @@ async def install_handler(update, context, service, level, prefer_visual=False):
                                          prefer_visual=prefer_visual)
     except Exception as exc:
         LOG.exception('quiz alias %s failure: %s',level,type(exc).__name__)
-        await service.bot.send_message(chat_id=chat.id,text='Não foi possível publicar o quiz. Tente novamente.',
+        await service.bot.send_message(chat_id=chat.id,text='Could not publish the quiz. Please try again.',
                                       message_thread_id=getattr(msg,'message_thread_id',None))
 
 
@@ -729,14 +729,14 @@ def install(app, service):
         info=engine.info()
         counts=info['counts']
         visual=info['visual']
-        lines=['QUIZ | CATÁLOGO V6.27.58',
-               f'Total: {sum(counts.values())} questões distintas',
+        lines=['QUIZ | CATALOG V6.27.58',
+               f'Total: {sum(counts.values())} distinct questions',
                f'Easy: {counts.get("easy",0)} | Medium: {counts.get("medium",0)} | Hard: {counts.get("hard",0)}',
-               f'Estímulos visuais: medium {visual.get("medium",0)} | hard {visual.get("hard",0)}',
-               'Geração paramétrica sob demanda: 30 modelos adicionais; sem reciclar perguntas.',
-               'Comandos: /quizeasy · /quizmed · /quizhard',
-               'Também: /quiz easy|medium|hard|random · /quiz write',
-               '', 'Matérias:']
+               f'Visual prompts: medium {visual.get("medium",0)} | hard {visual.get("hard",0)}',
+               'On-demand generated questions: 30 extra templates; no recycled questions.',
+               'Commands: /quizeasy · /quizmed · /quizhard',
+               'Also: /quiz easy|medium|hard|random · /quiz write',
+               '', 'Subjects:']
         lines.extend(f'{category}: {amount}' for category,amount in sorted(info['subjects'].items()))
         await service.bot.send_message(chat_id=update.effective_chat.id,
                                        text='\n'.join(lines)[:3900],

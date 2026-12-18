@@ -86,7 +86,7 @@ class MiniBetCommands:
                 raise ArenaError('that member is not in this group')
         elif getattr(msg,'reply_to_message',None):
             target=msg.reply_to_message.from_user
-        else:raise ArenaError('Use /bet @username Ou Responda A Uma Mensagem.')
+        else:raise ArenaError('Use /bet @username or reply to a message.')
         if not target or target.is_bot or target.id==user.id:
             raise ArenaError('Selecione Outro Participante.')
         return target
@@ -208,7 +208,7 @@ class MiniBetCommands:
     async def performance(self,update,context):
         chat,user,msg=update.effective_chat,update.effective_user,update.effective_message
         if not chat or chat.type not in ('group','supergroup') or not user or not msg:
-            raise ArenaError('Use /perf Em Um Grupo.')
+            raise ArenaError('Use /perf inside a group.')
         monitor=getattr(self.s,'runtime_health',None)
         report=monitor.snapshot() if monitor else {}
         worker=getattr(self.s,'workload',None)

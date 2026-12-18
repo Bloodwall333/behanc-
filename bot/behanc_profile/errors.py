@@ -133,12 +133,15 @@ def scan(root, chat_id, is_owner, live):
     return events[-MAX_ROWS:]
 
 
+_KIND_EN={'Erro':'error','Aviso':'warning','Lentidão':'slow'}
+
+
 def format_report(events,scope):
     counters=Counter(row[1] for row in events)
     modules=Counter(row[2] for row in events)
     commands=Counter(row[3] for row in events if row[3])
     out=['behanc · command diagnostics',
-         'Escopo: '+scope+' · recent records',
+         'Scope: '+scope+' · recent records',
          f'events {len(events)} · errors {counters["Erro"]} · slow {counters["Lentidão"]} · warnings {counters["Aviso"]}']
     if not events:
         out.append('no events found')
@@ -146,9 +149,9 @@ def format_report(events,scope):
     else:
         out.append('modules · '+', '.join(f'{name} ({count})' for name,count in modules.most_common(6)))
         if commands:
-            out.append('Comandos: '+', '.join(f'{name} ({count})' for name,count in commands.most_common(6)))
+            out.append('Commands: '+', '.join(f'{name} ({count})' for name,count in commands.most_common(6)))
         out.append('latest')
-        out.extend(f'{timestamp or "no time"} · {kind} · {module}' for timestamp,kind,module,_ in events[-8:])
+        out.extend(f'{timestamp or "no time"} · {_KIND_EN.get(kind,kind)} · {module}' for timestamp,kind,module,_ in events[-8:])
     return '\n'.join(out)[:3800]
 
 
@@ -206,7 +209,7 @@ class Runtime:
                 await self._send(update,context,'admins only')
                 return
             events=await asyncio.wait_for(asyncio.to_thread(scan,self.root,msg.chat_id,is_owner,self.events.items),timeout=9)
-            report=format_report(events,'global' if is_owner else 'grupo')
+            report=format_report(events,'global' if is_owner else 'group')
             state=[]
             for name,attribute in (('gen','behanc_gen'),('tts','behanc_tts')):
                 obj=getattr(self.service,attribute,None)
@@ -214,7 +217,7 @@ class Runtime:
                 if queue is not None:
                     state.append(f'{name} · active {int(queue.active)} · waiting {queue.queued} · done {queue.completed} · failed {queue.failed}')
             if state:
-                report+='\nFilas atuais:\n'+'\n'.join(state)
+                report+='\nCurrent queues:\n'+'\n'.join(state)
             await self._send(update,context,report[:4000])
         except asyncio.CancelledError:
             raise

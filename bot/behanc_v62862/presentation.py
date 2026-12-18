@@ -253,7 +253,8 @@ def format_request(endpoint, data, commands, issue):
 
 
 def card(title, *paragraphs):
-    title = sentence_start(html.escape(title.lower()))
+    title = html.escape(title.lower())
+    title = title[:1].upper() + title[1:]
     blocks = [str(x).strip() for x in paragraphs if x and str(x).strip()]
     if not blocks:
         return '<b>' + title + '</b>'

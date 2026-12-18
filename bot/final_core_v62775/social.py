@@ -249,15 +249,13 @@ class Social:
         options=[p for p in pool if hashlib.sha256(p.encode()).hexdigest() not in previous]
         return secrets.choice(options if options else pool)
     def _locale(self,chat_id):
-        multi=getattr(self.s,'multigroup',None)
-        try:return multi.language(chat_id) if multi else 'pt'
-        except Exception:return 'pt'
+        return 'en'  # the bot speaks English; the curated English bank is instant
     async def generate(self,chat_id,kind):
         previous=await asyncio.to_thread(self.store.previous,chat_id,kind)
         lang=self._locale(chat_id)
         # Brazilian groups use carefully curated translated prompts instantly.
         # English groups may query the PG provider with a short deadline.
-        remote=await self._remote(kind) if lang=='en' else None
+        remote=None  # curated local prompts: no network wait
         if remote and hashlib.sha256(remote.encode()).hexdigest() not in previous:
             return remote,'internet'
         return self._local(kind,previous,lang),'local'

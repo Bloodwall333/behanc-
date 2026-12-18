@@ -130,12 +130,12 @@ def install(service, app=None):
         async def quizstats(update,context):
             stats=Counter(q.category for q in instance._pool)
             tier=Counter(q.tier for q in instance._pool)
-            lines=['BEHANC QUIZ | QUALIDADE',
-                   f'Total: {len(instance._pool)} | Matérias: {len(stats)}',
+            lines=['BEHANC QUIZ | QUALITY',
+                   f'Total: {len(instance._pool)} | Subjects: {len(stats)}',
                    f'Easy: {tier["easy"]} | Medium: {tier["medium"]} | Hard: {tier["hard"]}',
-                   'Anti-repetição: SQLite por grupo; alternativas balanceadas',
+                   'Anti-repeat: SQLite per group; balanced answer options',
                    'Visual: Behanc kit 1200 px',
-                   'Matérias mais presentes:']
+                   'Most common subjects:']
             lines.extend(f'{subject}: {count}' for subject,count in stats.most_common(15))
             await service.bot.send_message(chat_id=update.effective_chat.id,text='\n'.join(lines))
         app.add_handler(CommandHandler('quizstats',quizstats))
