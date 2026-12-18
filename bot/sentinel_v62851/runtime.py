@@ -19,7 +19,7 @@ from .policy import Policy, Verdict, snapshot, normalize, host
 from .store import Store, DEFAULTS
 
 LOG=logging.getLogger('behanc.sentinel')
-COMMANDS=('guard','scan,'sweep','case','locks','free','vault','probe')
+COMMANDS=('guard','scan','sweep','case','locks','free','vault','probe')
 ADMIN=('administrator','creator','owner')
 VERSION='6.28.52'
 FILTERS=tuple(k for k,v in DEFAULTS.items() if isinstance(v,bool))
