@@ -73,10 +73,11 @@ class AIRouter:
         self.day_key=''
         self.lock=asyncio.Lock()
         try:
-            value=int(os.getenv('AI_SOFT_LIMIT_DAILY','105'))
+            value=int(os.getenv('AI_SOFT_LIMIT_DAILY','400'))
         except (ValueError,OverflowError):
-            value=105
-        self.soft_limit=max(1,min(120,value))
+            value=400
+        self.soft_limit=max(1,min(5000,value))
+        self.last_failure=''
         self.pause_until=0.0
         self.pause_reported_day=''
         self.provider_pause_reported={}
@@ -91,12 +92,12 @@ class AIRouter:
         try:
             utc=datetime.fromtimestamp(float(timestamp),timezone.utc)
         except (ValueError,TypeError,OverflowError,OSError):
-            return 'horario indisponivel (UTC)'
+            return 'time unavailable (UTC)'
         try:
             local=utc.astimezone(ZoneInfo('America/Bahia'))
         except (ZoneInfoNotFoundError,ModuleNotFoundError,ImportError,OSError):
             local=utc.astimezone(timezone(timedelta(hours=-3)))
-        return local.strftime('%d/%m/%Y as %H:%M:%S (Bahia)')
+        return local.strftime('%d/%m/%Y at %H:%M:%S (Bahia)')
 
     async def _report_safe(self, event: str) -> None:
         """Telemetry failure must not disable AI fallback or response delivery."""
@@ -106,7 +107,7 @@ class AIRouter:
             raise
         except Exception as exc:
             logging.getLogger('ccg').warning(
-                'Falha no registro do provedor: %s',type(exc).__name__)
+                'AI telemetry failed: %s',type(exc).__name__)
 
 
     async def proactive_pause(self):
@@ -121,7 +122,7 @@ class AIRouter:
             self.pause_until=datetime.combine(tomorrow,datetime.min.time(),timezone.utc).timestamp()
             if self.pause_reported_day!=day:
                 self.pause_reported_day=day
-                await self._report_safe(f'PAUSA PREVENTIVA | limite local {self.daily_total}/{self.soft_limit} chamadas | retomada prevista {self.resumed_at(self.pause_until)}')
+                await self._report_safe(f'AI PAUSE | local limit {self.daily_total}/{self.soft_limit} calls | resumes {self.resumed_at(self.pause_until)}')
             return True
 
 
@@ -195,7 +196,7 @@ class AIRouter:
     async def complete(self,kind:str,system:str,prompt:str, max_tokens:int|None=None)->Completion|None:
         if await self.proactive_pause():return None
         for provider in self.routes(kind):
-            key={'gemini':self.c.gemini_key,'groq':self.c.groq_key,'openrouter':self.c.openrouter_key}[provider]
+            key=getattr(self.c,provider+'_key','')
             if not key or time.monotonic()<self.cooldown.get(provider,0): continue
             async with self.lock:
                 # Conservative, independent hard budget; all costs must stay on the provider's free plan.
@@ -221,7 +222,7 @@ class AIRouter:
                     next_time=time.time()+cooldown
                     if self.provider_pause_reported.get(provider,0)<time.time():
                         self.provider_pause_reported[provider]=next_time
-                        await self._report_safe(f'PAUSA POR COTA | provedor={provider} | retomada estimada {self.resumed_at(next_time)} | valor estimado conforme Retry-After ou cooldown local')
+                        await self._report_safe(f'AI QUOTA | provider={provider} | resumes about {self.resumed_at(next_time)} | estimate from Retry-After or local cooldown')
                 await self._report_safe(f'AI REQUEST | provider={provider} task={kind} status={exc.code} cooldown={int(cooldown)}s')
             except (httpx.RequestError,asyncio.TimeoutError) as exc:
                 self.cooldown[provider]=time.monotonic()+self.c.provider_cooldown
@@ -262,6 +263,10 @@ class AIRouter:
             model=self.c.groq_model
             url='https://api.groq.com/openai/v1/chat/completions'
             key=self.c.groq_key
+        elif provider=='xai':
+            model=self.c.xai_model
+            url='https://api.x.ai/v1/chat/completions'
+            key=self.c.xai_key
         else:
             model=self.c.openrouter_model
             # Hard guard against accidentally selecting a billed OpenRouter model.

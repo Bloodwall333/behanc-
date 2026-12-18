@@ -37,7 +37,7 @@ def panel_html(section: str='overview') -> str:
         'cognitive': '<b>BEHANC</b>  <code>COGNITIVE</code>\n\n'
                      'mention the bot with your question\n\n'
                      '<code>@bot_username what is the difference between RAM and ROM?</code>\n\n'
-                     'Sem respostas espontâneas. Sem histórico automático.',
+                     'No spontaneous replies. No automatic history.',
         'social': '<b>BEHANC</b>  <code>SOCIAL</code>\n\n'
                   '/quiz   balanced questions\n'
                   '/quizmed   medium\n'

@@ -18,6 +18,7 @@ _SAFE_ID = re.compile(r'^[A-Za-z0-9._:/-]{2,128}$')
 
 # Preferences are only considered when the account/provider advertises them.
 GROQ_PREFERENCE = ('openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b')
+XAI_PREFERENCE = ('grok-4.5', 'grok-latest')
 GEMINI_PREFERENCE = ('gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash')
 
 
@@ -26,14 +27,14 @@ def choose_model(provider: str, obj: Any, current: str) -> str | None:
     if not isinstance(obj, dict):
         return None
     candidates = []
-    if provider == 'groq':
+    if provider in ('groq','xai'):
         for item in obj.get('data', []) if isinstance(obj.get('data'), list) else []:
             if not isinstance(item, dict) or item.get('active') is False:
                 continue
             candidate = item.get('id')
             if isinstance(candidate, str) and _SAFE_ID.fullmatch(candidate) and '://' not in candidate:
                 candidates.append(candidate)
-        preferred = GROQ_PREFERENCE
+        preferred = GROQ_PREFERENCE if provider == 'groq' else XAI_PREFERENCE
     elif provider == 'gemini':
         for item in obj.get('models', []) if isinstance(obj.get('models'), list) else []:
             if not isinstance(item, dict):
@@ -52,7 +53,7 @@ def choose_model(provider: str, obj: Any, current: str) -> str | None:
     unique = list(dict.fromkeys(candidates))
     options = [c for c in preferred if c in unique and c != current]
     if not options:
-        options = [c for c in unique if c != current and (c.startswith('gemini-') if provider=='gemini' else True)]
+        options = [c for c in unique if c != current and (c.startswith('gemini-') if provider=='gemini' else (c.startswith('grok') and not any(w in c for w in ('image','imagine','video','vision'))) if provider=='xai' else True)]
     return options[0] if options else None
 
 
@@ -67,12 +68,15 @@ class RobustAIRouter(AIRouter):
         self._model_search_attempts: set[tuple[str, str]] = set()
 
     async def _discover(self, provider: str, current: str) -> str | None:
-        key={'gemini':self.c.gemini_key,'groq':self.c.groq_key}.get(provider)
+        key=getattr(self.c,provider+'_key','') if provider in ('gemini','groq','xai') else ''
         if not key or (provider, current) in self._model_search_attempts:
             return None
         self._model_search_attempts.add((provider,current))
         if provider == 'groq':
             url='https://api.groq.com/openai/v1/models'
+            headers={'Authorization':f'Bearer {key}'}
+        elif provider == 'xai':
+            url='https://api.x.ai/v1/models'
             headers={'Authorization':f'Bearer {key}'}
         elif provider == 'gemini':
             url='https://generativelanguage.googleapis.com/v1beta/models'
@@ -92,7 +96,7 @@ class RobustAIRouter(AIRouter):
         try:
             return await super()._call(provider,system,prompt,max_tokens=max_tokens)
         except ProviderError as exc:
-            if exc.code == 'http_404' and provider in ('groq','gemini'):
+            if exc.code == 'http_404' and provider in ('groq','gemini','xai'):
                 attr=f'{provider}_model'
                 current=getattr(self.c,attr)
                 alternate=await self._discover(provider,current)

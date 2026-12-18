@@ -89,9 +89,9 @@ def try_solve(text:str)->str|None:
     m=re.search(r'(?:varia[cç][aã]o|mudan[cç]a|redu[cç][aã]o|aumento).*?(-?\d+(?:[.,]\d+)?)\s*(?:para|at[eé]|->)\s*(-?\d+(?:[.,]\d+)?)',s)
     if m:
         a,b=[Decimal(g.replace(',','.')) for g in m.groups()]
-        if a==0:return 'A variacao percentual nao e definida com valor inicial zero.'
+        if a==0:return 'Percent change is undefined when the starting value is zero.'
         p=(b-a)/abs(a)*100
-        return f'Variacao percentual: {p.quantize(Decimal("0.01")):.2f}%. Diferença absoluta: {fmt(b-a)}.'
+        return f'Percent change: {p.quantize(Decimal("0.01")):.2f}%. Absolute difference: {fmt(b-a)}.'
     m=re.search(r'(?<!\d)(\d+(?:[.,]\d+)?)\s*%\s*(?:de|do|dos|da)\s*(\d+(?:[.,]\d+)?)',s)
     if m:
         p,v=[Decimal(g.replace(',','.')) for g in m.groups()]
