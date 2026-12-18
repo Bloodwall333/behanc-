@@ -15,4 +15,5 @@ yt-dlp>=2025.1.1
 
 # Album-cover generation and embedded ID3 metadata for music playback.
 Pillow>=11,<13
+numpy>=1.26  # /rewind soundtrack (optional: silent clip without it)
 mutagen>=1.47,<2

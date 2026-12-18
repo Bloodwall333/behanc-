@@ -150,8 +150,9 @@ def install(app, service):
             LOG.info('/rewind rendered | group=%s | seconds=%.1f | bytes=%d', chat.id, time.monotonic() - started,
                      os.path.getsize(path))
             with open(path, 'rb') as fh:
-                await update.effective_message.reply_animation(fh, filename='rewind.mp4', read_timeout=60,
-                                                                write_timeout=60, connect_timeout=15, pool_timeout=15)
+                await update.effective_message.reply_video(fh, filename='rewind.mp4', supports_streaming=True,
+                                                            read_timeout=60, write_timeout=60, connect_timeout=15,
+                                                            pool_timeout=15)
             last_video[chat.id] = time.monotonic()
         except Exception as exc:
             LOG.warning('/rewind failed | cause=%s', type(exc).__name__)

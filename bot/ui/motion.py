@@ -6,8 +6,9 @@ copy of the settled canvas plus the moving parts (bars, the self-drawing line an
 glow, the racing rows, counters, light sweeps). Raw RGB frames are streamed into one
 ffmpeg process via stdin.
 
-Speed knobs (env): BEHANC_MOTION_FPS (default 24) and BEHANC_MOTION_WIDTH (default
-900; 1080/30 on a fast host, 720 as a fallback on slow devices). Height is always width * 1.25.
+Landscape 16:9. Speed knobs (env): BEHANC_MOTION_FPS (default 24) and BEHANC_MOTION_WIDTH
+(default 1280 -> 1280x720; 1920 -> 1080p, 960 on slow devices). The soundtrack is
+synthesised by motion_audio (needs numpy; without it the clip is silent).
 """
 
 from __future__ import annotations
@@ -143,11 +144,11 @@ def _dot_glow(d: int, blur: float) -> Image.Image:
 class Replay:
     """Lays out the card once, then draws frame ``i`` on demand."""
 
-    def __init__(self, title: str, data: Mapping, group_photo=None, photos: Sequence = (), width: int = 1080,
+    def __init__(self, title: str, data: Mapping, group_photo=None, photos: Sequence = (), width: int = 1280,
                  fps: int = 30):
-        self.S = width / 1080
+        self.S = width / 1280
         self.W = int(round(width / 2)) * 2
-        self.H = int(round(width * 1.25 / 2)) * 2
+        self.H = int(round(width * 9 / 16 / 2)) * 2
         self.fps = fps
         self.frames = int(DURATION * fps)
         days = [max(0, int(v or 0)) for v in (data.get("days") or [])][-14:]
@@ -186,83 +187,84 @@ class Replay:
 
     # .............................................................. static
     def _build(self, group_photo) -> None:
+        """Landscape 16:9 layout (units are px at 1280 wide): header and chart on the
+        left, hero total and the top-5 race on the right."""
         u, W, H = self.u, self.W, self.H
-        M = u(44)
+        M = u(48)
         self.M = M
+        split = u(752)                      # left column ends here
+        rx = split + u(32)                  # right column starts here
+        top = u(150)                        # panels start under the header
         self.bg = k.background(W, H).copy()
         bg = self.bg
         # header layer
-        tmp = bg.crop((0, 0, W, u(206)))
-        d = u(108)
-        cx, cy = M + u(8) + d // 2, u(40) + d // 2
+        tmp = bg.crop((0, 0, W, top - u(8)))
+        d = u(80)
+        cx, cy = M + d // 2, u(30) + d // 2
         k.ring_avatar(tmp, (cx, cy), d, group_photo, self.title)
-        tx = cx + d // 2 + u(36)
+        tx = cx + d // 2 + u(28)
         maxw = W - M - tx
-        k.kicker(tmp, (tx, cy - u(26)), "rewind · 14 days", size=u(16))
-        nf = k.fit_size(self.title, "bold", u(48), u(32), maxw)
-        k.draw_text(tmp, (tx - 2, cy + u(26)), k.fit(self.title, nf, maxw), nf, k.TEXT)
+        k.kicker(tmp, (tx, cy - u(20)), "rewind · 14 days", size=u(14))
+        nf = k.fit_size(self.title, "bold", u(40), u(26), maxw)
+        k.draw_text(tmp, (tx - 2, cy + u(18)), k.fit(self.title, nf, maxw), nf, k.TEXT)
         if self.range_label:
-            sf = k.font("medium", u(24))
-            k.draw_text(tmp, (tx, cy + u(62)), self.range_label, sf, k.TEXT_2)
-        head = tmp.convert("RGBA")
-        self.head_layer = head
-        # hero pill
-        self.hero_box = (M, u(214), W - M, u(398))
+            k.draw_text(tmp, (tx, cy + u(46)), self.range_label, k.font("medium", u(19)), k.TEXT_2)
+        self.head_layer = tmp.convert("RGBA")
+        # hero pill (top of the right column)
+        self.hero_box = (rx, top, W - M, top + u(168))
         x0, y0, x1, y1 = self.hero_box
         hero = bg.copy()
-        k.focus_pill(hero, self.hero_box, radius=u(52), lift=u(12))
-        k.label(hero, (x0 + u(52), y0 + u(54)), "messages · last 14 days", size=u(16), fill=(206, 198, 201))
+        k.focus_pill(hero, self.hero_box, radius=u(40), lift=u(10))
+        k.label(hero, (x0 + u(32), y0 + u(42)), "messages · 14 days", size=u(14), fill=(206, 198, 201))
         pad = u(8)
-        self.hero_layer = crop_layer(hero, (0, y0 - pad, W, y1 + u(40)))
+        self.hero_layer = crop_layer(hero, (0, y0 - pad, W, y1 + u(30)))
         self.hero_off = y0 - pad
-        self.hero_mask = k.round_mask(x1 - x0, y1 - y0, u(52))
-        # right column of the hero (fades in at the end)
+        self.hero_mask = k.round_mask(x1 - x0, y1 - y0, u(40))
         side = Image.new("RGBA", (W, y1 - y0), (0, 0, 0, 0))
-        rx = x1 - x0 - u(52)
+        sx = x1 - u(32)
         for j, (lab, val) in enumerate((("active members", num(self.active)),
-                                        ("busiest day", self.full[self.busiest] if self.busiest is not None else "—"))):
-            yy = u(54) + j * u(84)
-            k.label(side, (x0 + rx, yy), lab, size=u(15), fill=(206, 198, 201), anchor="rs")
-            k.draw_text(side, (x0 + rx, yy + u(42)), val, k.font("semibold", u(32)), k.TEXT, anchor="rs")
+                                        ("busiest day", self.full[self.busiest] if self.busiest is not None else "-"))):
+            yy = u(42) + j * u(68)
+            k.label(side, (sx, yy), lab, size=u(13), fill=(206, 198, 201), anchor="rs")
+            vf = k.fit_size(val, "semibold", u(26), u(18), u(150))
+            k.draw_text(side, (sx, yy + u(34)), val, vf, k.TEXT, anchor="rs")
         self.side_layer = side
-        # chart panel
-        self.chart_box = (M, u(438), W - M, u(812))
+        # chart panel (left column)
+        self.chart_box = (M, top, split, H - M)
         cx0, cy0, cx1, cy1 = self.chart_box
         chart = bg.copy()
-        k.pill(chart, self.chart_box, radius=u(40))
-        k.label(chart, (cx0 + u(40), cy0 + u(52)), "messages per day", size=u(15))
-        self.plot = (cx0 + u(40), cy0 + u(110), cx1 - u(40), cy1 - u(72))
+        k.pill(chart, self.chart_box, radius=u(36))
+        k.label(chart, (cx0 + u(32), cy0 + u(44)), "messages per day", size=u(14))
+        self.plot = (cx0 + u(32), cy0 + u(96), cx1 - u(32), cy1 - u(54))
         px0, py0, px1, py1 = self.plot
         slot = (px1 - px0) / 14
         self.slot = slot
-        self.bar_w = max(6, int(slot * 0.52)) // 2 * 2
+        self.bar_w = max(6, int(slot * 0.5)) // 2 * 2
         track = vpill_mask(self.bar_w, py1 - py0)
         for i in range(14):
             bx = int(px0 + slot * i + (slot - self.bar_w) / 2)
             chart.paste((36, 16, 21), (bx, py0), track)
         self.chart_layer = crop_layer(chart, (0, cy0, W, cy1 + 1))
-        # race panel
-        top = u(872)
-        self.race_label_y = top
-        self.row_h = u(70)
-        self.row_gap = u(14)
-        self.row_y0 = top + u(30)
-        self.rail_x = M + u(118)
+        # race panel (under the hero)
+        rtop = y1 + u(38)
+        self.row_h = u(52)
+        self.row_gap = u(6)
+        self.row_y0 = rtop + u(18)
+        self.rail_x = rx + u(50)
         race = bg.copy()
-        k.kicker(race, (M, top), "race to the top", size=u(16))
+        k.kicker(race, (rx, rtop), "race to the top", size=u(14))
         n = max(1, len(self.members))
-        span = (self.row_y0 - u(10), self.row_y0 + n * (self.row_h + self.row_gap))
-        k.rail(race, self.rail_x, span[0], span[1] + u(30), width=max(2, u(3)))
-        rf = k.font("bold", u(40))
+        k.rail(race, self.rail_x, self.row_y0 - u(6), self.row_y0 + n * (self.row_h + self.row_gap) + u(4),
+               width=max(2, u(3)))
+        rf = k.font("bold", u(28))
         for i in range(len(self.members)):
             ry = self.row_y0 + i * (self.row_h + self.row_gap) + self.row_h // 2
-            k.draw_text(race, (self.rail_x - u(30), ry + u(14)), f"#{i + 1}", rf, k.NUMBER, anchor="rs")
-            k.dot(race, (self.rail_x, ry), u(22), k.BG, ring=k.RING, ring_w=max(1.5, 2.5 * self.S))
-            k.line(race, (self.rail_x + u(11), ry, self.rail_x + u(46), ry), k.CONNECTOR, max(1, u(2)))
-        self.race_layer = crop_layer(race, (0, top - u(40), W, H))
-        self.race_off = top - u(40)
-        # row plates (normal + leader) and per-member sprites
-        rx0 = self.rail_x + u(46)
+            k.draw_text(race, (self.rail_x - u(18), ry + u(10)), f"#{i + 1}", rf, k.NUMBER, anchor="rs")
+            k.dot(race, (self.rail_x, ry), u(16), k.BG, ring=k.RING, ring_w=max(1.5, 2.2 * self.S))
+            k.line(race, (self.rail_x + u(8), ry, self.rail_x + u(26), ry), k.CONNECTOR, max(1, u(2)))
+        self.race_off = rtop - u(30)
+        self.race_layer = crop_layer(race, (0, self.race_off, W, H))
+        rx0 = self.rail_x + u(26)
         self.row_x = rx0
         rw = W - M - rx0
         self.row_w = rw
@@ -270,61 +272,63 @@ class Replay:
         k.pill(plate, (0, 0, rw, self.row_h), fill=k.SURFACE_REST, stroke=k.STROKE_REST, stroke_w=1.5)
         self.plate = plate.convert("RGBA")
         self.plate.putalpha(k.round_mask(rw, self.row_h, None))
-        g = u(36)
+        g = u(28)
         lead = Image.new("RGB", (rw + 2 * g, self.row_h + 2 * g), k.BG)
         lmask = Image.new("L", lead.size, 0)
-        k.glow(lmask, (g, g, g + rw, g + self.row_h + u(6)), color=255, opacity=0.5, blur=u(20))
+        k.glow(lmask, (g, g, g + rw, g + self.row_h + u(4)), color=255, opacity=0.5, blur=u(16))
         lead.paste(k.ACCENT, (0, 0), lmask)
         k.pill(lead, (g, g, g + rw, g + self.row_h), radius=None,
                gradient=((0.0, (76, 40, 48)), (1.0, (36, 14, 18))),
-               stroke_gradient=((0.0, (248, 136, 156)), (0.5, k.STROKE_HI), (1.0, (90, 30, 42))), stroke_w=2.2)
+               stroke_gradient=((0.0, (248, 136, 156)), (0.5, k.STROKE_HI), (1.0, (90, 30, 42))), stroke_w=2.0)
         full = lmask.copy()
         full.paste(255, (g, g), k.round_mask(rw, self.row_h, None))
         self.lead = lead.convert("RGBA")
         self.lead.putalpha(full)
         self.lead_pad = g
-        ad = u(52)
+        ad = u(40)
         self.av_d = ad
-        self.bar_x = u(84)
-        self.bar_max = rw - self.bar_x - u(150)
-        nfnt = k.font("semibold", u(24))
+        self.bar_x = u(60)
+        self.bar_max = rw - self.bar_x - u(92)
+        nfnt = k.font("semibold", u(19))
         for m in self.members:
             m["av"] = k.avatar(m["photo"], ad, m["name"])
-            nm = Image.new("RGBA", (self.bar_max, u(34)), (0, 0, 0, 0))
-            k.draw_text(nm, (0, u(26)), k.fit(m["name"], nfnt, self.bar_max), nfnt, k.TEXT)
+            nm = Image.new("RGBA", (self.bar_max, u(28)), (0, 0, 0, 0))
+            k.draw_text(nm, (0, u(21)), k.fit(m["name"], nfnt, self.bar_max), nfnt, k.TEXT)
             m["name_img"] = nm
         self.final_max = max([m["cum"][-1] for m in self.members] or [1]) or 1
         self.day_max = max(self.days) or 1
-        # the settled canvas: everything static composited once
         settled = bg.copy()
-        for layer, y in ((self.head_layer, 0), (self.hero_layer, self.hero_off),
-                         (self.chart_layer, self.chart_box[1]), (self.race_layer, self.race_off)):
+        for layer, y in self._layers():
             settled.paste(layer, (0, y), layer)
         self.settled = settled
-        self.lfont = k.font("medium", u(19))
-        self.vfont = k.font("semibold", u(22))
-        self.tipfont = k.font("bold", u(22))
+        self.lfont = k.font("medium", u(15))
+        self.vfont = k.font("semibold", u(20))
+        self.tipfont = k.font("bold", u(18))
+
+    def _layers(self):
+        return ((self.head_layer, 0), (self.chart_layer, self.chart_box[1]),
+                (self.hero_layer, self.hero_off), (self.race_layer, self.race_off))
 
     def _build_title(self) -> None:
         """Letter sprites for the kinetic opener: REWIND / 14 DAYS / total."""
         u = self.u
-        big = k.font("bold", u(190))
+        big = k.font("bold", u(170))
         self.letters = []
         word = "REWIND"
         widths = [big.getlength(ch) for ch in word]
         x = (self.W - sum(widths) - u(4) * (len(word) - 1)) / 2
         for ch, w in zip(word, widths):
-            pad = u(40)
-            im = Image.new("RGBA", (int(w) + 2 * pad, u(260)), (0, 0, 0, 0))
+            pad = u(36)
+            im = Image.new("RGBA", (int(w) + 2 * pad, u(230)), (0, 0, 0, 0))
             m = Image.new("L", im.size, 0)
-            ImageDraw.Draw(m).text((pad, u(200)), ch, font=big, fill=255, anchor="ls")
-            halo = m.filter(ImageFilter.GaussianBlur(u(18))).point(k._alpha_lut(0.8))
+            ImageDraw.Draw(m).text((pad, u(180)), ch, font=big, fill=255, anchor="ls")
+            halo = m.filter(ImageFilter.GaussianBlur(u(16))).point(k._alpha_lut(0.8))
             im.paste(k.ACCENT + (255,), (0, 0), halo)
             im.paste(k.TEXT + (255,), (0, 0), m)
             self.letters.append((im, int(x - pad)))
             x += w + u(4)
-        sub = Image.new("RGBA", (self.W, u(60)), (0, 0, 0, 0))
-        k.label(sub, (self.W // 2, u(40)), f"last 14 days  ·  {num(self.total)} messages", size=u(24),
+        sub = Image.new("RGBA", (self.W, u(50)), (0, 0, 0, 0))
+        k.label(sub, (self.W // 2, u(34)), f"last 14 days  ·  {num(self.total)} messages", size=u(22),
                 fill=(232, 170, 184), anchor="ms")
         self.title_sub = sub
 
@@ -333,7 +337,7 @@ class Replay:
             return
         u = self.u
         out = ease_in_out((t - 0.95) / 0.4)       # the whole title flies up and away
-        base_y = int(self.H * 0.40 - out * u(260))
+        base_y = int(self.H * 0.52 - out * u(220))
         for i, (im, x) in enumerate(self.letters):
             p = ease_back((t - 0.05 - i * 0.055) / 0.45)
             if p <= 0:
@@ -342,11 +346,11 @@ class Replay:
             if a <= 0.01:
                 continue
             lay = alpha_layer(im, a)
-            img.paste(lay, (x, base_y - u(200) + int((1 - p) * u(140))), lay)
+            img.paste(lay, (x, base_y - u(180) + int((1 - p) * u(120))), lay)
         line_p = ease_out((t - 0.3) / 0.5)
         if line_p > 0 and out < 1:
-            lw = int(self.W * 0.62 * line_p)
-            ly = base_y + u(46)
+            lw = int(self.W * 0.5 * line_p)
+            ly = base_y + u(36)
             m = hpill_mask(max(u(6), lw), u(6))
             img.paste(HOT, ((self.W - m.width) // 2, ly), k.scale_mask(m, 1 - out))
             g = _bar_glow(max(u(24), lw + u(24)), u(30), u(10))
@@ -354,7 +358,7 @@ class Replay:
         sp = ease_out((t - 0.5) / 0.4) * (1 - out)
         if sp > 0.01:
             lay = alpha_layer(self.title_sub, sp)
-            img.paste(lay, (0, base_y + u(70) + int((1 - sp) * u(24))), lay)
+            img.paste(lay, (0, base_y + u(52) + int((1 - sp) * u(20))), lay)
 
     def _embers(self, img, t) -> None:
         u = self.u
@@ -379,17 +383,55 @@ class Replay:
         return cum[i] + (cum[i + 1] - cum[i]) * (c - i)
 
     def _plan_rows(self) -> None:
-        """Smoothed slot position of every member on every frame (rows glide when ranks swap)."""
+        """Per-frame slot position of every member. A rank change starts a 0.4 s eased
+        glide from where the row is now; the row that gains places is drawn on top and
+        nudged sideways so two plates never sit flat on each other."""
         n = len(self.members)
-        pos = list(range(n))
+        first = sorted(range(n), key=lambda j: (-self.members[j]["cum"][1], j))
+        pos = [0.0] * n
+        for r, j in enumerate(first):
+            pos[j] = float(r)
+        tw = [(p, p, -1.0) for p in pos]  # from, to, start time
+        dur = 0.4
         self.row_pos = []
         for f in range(self.frames):
-            c = self.cursor(f / self.fps)
+            t = f / self.fps
+            c = self.cursor(t)
             vals = [self._at(m["cum"], c) for m in self.members]
-            order = sorted(range(n), key=lambda j: (-vals[j], j))
+            rank_by = vals if c >= 1.0 else [m["cum"][1] for m in self.members]  # no churn on day-0 noise
+            order = sorted(range(n), key=lambda j: (-rank_by[j], j))
             target = {j: r for r, j in enumerate(order)}
-            pos = [p + (target[j] - p) * 0.22 for j, p in enumerate(pos)]
-            self.row_pos.append((list(pos), vals, order[0] if n else None))
+            lift = [0.0] * n
+            for j in range(n):
+                a, b, st = tw[j]
+                if target[j] != b:
+                    tw[j] = (pos[j], float(target[j]), t)
+                a, b, st = tw[j]
+                p = ease_in_out((t - st) / dur) if st >= 0 else 1.0
+                pos[j] = a + (b - a) * p
+                if b < a and p < 1:
+                    lift[j] = math.sin(math.pi * p)
+            z = sorted(range(n), key=lambda j: (lift[j] > 0, -pos[j]))
+            self.row_pos.append((list(pos), vals, order[0] if n else None, lift, z))
+
+    def cue_times(self) -> dict:
+        """Moments the soundtrack hits: day ticks, total impact, sweeps, swaps."""
+        def inv(v):
+            lo, hi = 0.0, 1.0
+            for _ in range(30):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if ease_in_out(mid) < v else (lo, mid)
+            return SWEEP[0] + lo * (SWEEP[1] - SWEEP[0])
+        swaps = []
+        prev = None
+        for f, row in enumerate(self.row_pos):
+            if prev is not None and row[2] != prev and f / self.fps > SWEEP[0] + 0.2:
+                swaps.append(f / self.fps)
+            prev = row[2]
+        return dict(letters=[0.05 + i * 0.055 for i in range(6)], title_out=0.95,
+                    panels=[INTRO[0] + j * 0.12 for j in range(4)],
+                    ticks=[inv((i + 0.5) / 14) for i in range(14)], impact=SWEEP[1] + 0.15,
+                    shimmer=[SWEEP[1] + 0.2, SWEEP[1] + 0.9], swaps=swaps[:4], duration=DURATION)
 
     # .............................................................. frame
     def frame(self, f: int) -> Image.Image:
@@ -400,13 +442,12 @@ class Replay:
             img = self.settled.copy()
         else:
             img = self.bg.copy()
-            for j, (layer, y) in enumerate(((self.head_layer, 0), (self.hero_layer, self.hero_off),
-                                            (self.chart_layer, self.chart_box[1]), (self.race_layer, self.race_off))):
+            for j, (layer, y) in enumerate(self._layers()):
                 p = ease_out((t - INTRO[0] - j * 0.12) / 0.6)
                 if p <= 0:
                     continue
                 lay = alpha_layer(layer, p)
-                img.paste(lay, (0, y + int((1 - p) * u(46))), lay)
+                img.paste(lay, (0, y + int((1 - p) * u(40))), lay)
         self._orb(img, t)
         c = self.cursor(t)
         self._chart(img, t, c)
@@ -427,7 +468,7 @@ class Replay:
 
     def _orb(self, img, t) -> None:
         """A slow light leak drifting across the card: the 'camera' feels alive."""
-        d = self.u(760)
+        d = self.u(700)
         m = _orb_mask(d)
         a = 0.5 - 0.5 * math.cos(2 * math.pi * t / DURATION)
         x = int(self.W * (0.85 - 0.75 * t / DURATION) - d / 2)
@@ -450,7 +491,7 @@ class Replay:
             if lab_a > 0 and self.labels[i]:
                 hot = i == self.busiest and c >= 14
                 fill = k.mix(k.BG, k.TEXT if hot else k.TEXT_3, lab_a)
-                k.draw_text(img, (bx + self.bar_w / 2, py1 + u(40)), self.labels[i], self.lfont, fill, anchor="ms")
+                k.draw_text(img, (bx + self.bar_w / 2, py1 + u(34)), self.labels[i], self.lfont, fill, anchor="ms")
             if h < 2:
                 continue
             h = max(h, self.bar_w) if g > 0.3 else h
@@ -515,14 +556,15 @@ class Replay:
             return
         shown = int(round(self._at(self.cum, c)))
         flare = math.exp(-((t - SWEEP[1] - 0.15) / 0.25) ** 2)
-        k.hero(img, (x0 + u(46), y0 + u(140)), num(shown), u(84), glow_opacity=round(0.55 + 0.4 * flare, 2))
+        k.hero(img, (x0 + u(28), y0 + u(112)), num(shown), u(62), glow_opacity=round(0.55 + 0.4 * flare, 2))
         cap_a = clamp((t - SWEEP[1]) / 0.5)
         if cap_a > 0:
-            busiest = f"peak {num(self.days[self.busiest])} · {self.full[self.busiest]}" if self.busiest is not None else ""
-            k.draw_text(img, (x0 + u(52), y0 + u(178)), busiest, k.font("medium", u(23)),
-                        k.mix((40, 16, 20), (214, 160, 172), cap_a))
+            if self.busiest is not None:
+                cap = f"peak {num(self.days[self.busiest])} · {self.full[self.busiest]}"
+                k.draw_text(img, (x0 + u(32), y0 + u(144)), cap, k.font("medium", u(17)),
+                            k.mix((40, 16, 20), (214, 160, 172), cap_a))
             side = alpha_layer(self.side_layer, cap_a)
-            img.paste(side, (int((1 - cap_a) * u(30)), y0), side)
+            img.paste(side, (int((1 - cap_a) * u(24)), y0), side)
         light_sweep(img, self.hero_box, self.hero_mask, phase(t, (SWEEP[1] + 0.2, SWEEP[1] + 1.3)))
 
     def _race(self, img, t, f) -> None:
@@ -531,15 +573,14 @@ class Replay:
                         k.TEXT_2)
             return
         u = self.u
-        pos, vals, leader = self.row_pos[f]
+        pos, vals, leader, lift, order = self.row_pos[f]
         step = self.row_h + self.row_gap
-        order = sorted(range(len(self.members)), key=lambda j: -pos[j])  # leader drawn last (on top)
-        for j in order:
+        for j in order:  # rows gaining places are drawn last (on top)
             m = self.members[j]
             p = ease_out((t - INTRO[0] - 0.5 - 0.09 * j) / 0.7)
             if p <= 0:
                 continue
-            x = self.row_x + int((1 - p) * -u(160))
+            x = self.row_x + int((1 - p) * -u(120)) + int(lift[j] * u(14))
             y = self.row_y0 + int(round(pos[j] * step))
             is_lead = j == leader and t > SWEEP[0] + 0.2
             if is_lead:
@@ -549,20 +590,20 @@ class Replay:
                 lay = alpha_layer(self.plate, p)
                 img.paste(lay, (x, y), lay)
             av = alpha_layer(m["av"], p)
-            img.paste(av, (x + u(14), y + (self.row_h - self.av_d) // 2), av)
+            img.paste(av, (x + u(8), y + (self.row_h - self.av_d) // 2), av)
             nm = alpha_layer(m["name_img"], p)
-            img.paste(nm, (x + self.bar_x, y + u(6)), nm)
+            img.paste(nm, (x + self.bar_x, y + u(3)), nm)
             frac = vals[j] / self.final_max
             bw = int(self.bar_max * frac)
-            bh = u(10)
-            by = y + self.row_h - u(22)
+            bh = u(8)
+            by = y + self.row_h - u(16)
             img.paste((58, 24, 32), (x + self.bar_x, by), hpill_mask(self.bar_max, bh))
             if bw >= bh:
                 col = k.ACCENT if is_lead else k.ACCENT_DIM
                 if is_lead:
                     img.paste(col, (x + self.bar_x - u(6), by - u(6)), _bar_glow(bw + u(12), bh + u(12), u(5)))
                 img.paste(col, (x + self.bar_x, by), hpill_mask(bw, bh))
-            k.draw_text(img, (x + self.row_w - u(28), y + self.row_h // 2 + u(9)), num(int(round(vals[j]))),
+            k.draw_text(img, (x + self.row_w - u(20), y + self.row_h // 2 + u(8)), num(int(round(vals[j]))),
                         self.vfont, k.TEXT if is_lead else k.TEXT_2, anchor="rs")
             if is_lead:
                 light_sweep(img, (x, y, x + self.row_w, y + self.row_h), k.round_mask(self.row_w, self.row_h, None),
@@ -609,14 +650,26 @@ def ffmpeg_bin() -> str:
 
 
 def render_replay(title: str, data: Mapping, group_photo, photos: Sequence, out_path: str,
-                  width: int | None = None, fps: int | None = None) -> str:
-    """Render the MP4 to ``out_path`` (blocking; call it in a thread)."""
-    width = width or _env_int("BEHANC_MOTION_WIDTH", 900, 360, 1080)
+                  width: int | None = None, fps: int | None = None, audio: bool = True) -> str:
+    """Render the MP4 (with soundtrack) to ``out_path`` (blocking; call it in a thread)."""
+    width = width or _env_int("BEHANC_MOTION_WIDTH", 1280, 640, 1920)
     fps = fps or _env_int("BEHANC_MOTION_FPS", 24, 12, 30)
     scene = Replay(title, data, group_photo, photos, width=width, fps=fps)
+    wav = None
+    if audio:
+        try:
+            from . import motion_audio
+            wav = motion_audio.write_wav(scene.cue_times(), out_path + ".wav")
+        except Exception:  # noqa: BLE001 - a silent clip beats no clip
+            wav = None
     cmd = [ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
-           "-s", f"{scene.W}x{scene.H}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast",
-           "-tune", "animation", "-crf", "25", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", out_path]
+           "-s", f"{scene.W}x{scene.H}", "-r", str(fps), "-i", "-"]
+    if wav:
+        cmd += ["-i", wav, "-c:a", "aac", "-b:a", "128k", "-shortest"]
+    else:
+        cmd += ["-an"]
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-tune", "animation", "-crf", "24", "-maxrate", "4M",
+            "-bufsize", "8M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_path]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         for f in range(scene.frames):
@@ -629,4 +682,10 @@ def render_replay(title: str, data: Mapping, group_photo, photos: Sequence, out_
         proc.kill()
         proc.wait()
         raise
+    finally:
+        if wav:
+            try:
+                os.unlink(wav)
+            except OSError:
+                pass
     return out_path
