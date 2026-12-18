@@ -5,7 +5,7 @@ user ID, animation, or PRNG state. The selected sticker is uploaded on first use
 Telegram's returned file_id is reused to keep subsequent sends low-latency.
 
 Rendered with 60 FPS masters and Telegram-compatible 30 FPS VP9 exports.
-Each 2.3-second clip finishes on the result face.
+Each 2.5-second clip (HEADS=cara, TAILS=coroa) finishes on the result face; re-render with tools/render_coin.py.
 """
 from __future__ import annotations
 
