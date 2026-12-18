@@ -385,10 +385,9 @@ class MultiGroup:
             LOG.warning("Per-group scoped menu unavailable: %s", type(exc).__name__)
 
 def install(app,service):
-    from .content_delivery_v622 import allowed_group_ids
+    from .group_isolation_v62836 import allowed_ids
     from .handlers import OWNER_ID
-    chat_id=getattr(getattr(service.voice,'cfg',None),'chat_id',0)
-    baseline=allowed_group_ids(chat_id)
+    baseline=allowed_ids()   # same source as the ingress filter and the database guards
     plugin=MultiGroup(app,service,OWNER_ID,baseline)
     service.multigroup=plugin
     from telegram.ext import MessageHandler, filters

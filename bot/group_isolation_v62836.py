@@ -22,18 +22,34 @@ def current_group():
     return int(raw)
 
 
+_ACTIVE = None   # set once by install(); the handler never re-reads the environment
+
+
+def allowed_ids():
+    """The one source of truth for which group chats the bot serves (frozenset of chat ids)."""
+    return frozenset({_ACTIVE if _ACTIVE is not None else current_group()})
+
+
+def is_allowed(chat_id):
+    try:
+        return int(chat_id) in allowed_ids()
+    except (TypeError, ValueError, RuntimeError):
+        return False
+
+
 def allowed_chat(chat_id):
     if chat_id is None:
         return True
     # Private chat remains available for legitimate commands; dedicated group
     # selectors are constrained separately at the Database layer.
-    return int(chat_id) >= 0 or int(chat_id) == current_group()
+    return int(chat_id) >= 0 or is_allowed(chat_id)
 
 
 async def reject_other_groups(update: Update, context):
-    group = current_group()
+    # Fail closed: with no validated group every group update is dropped. Never raise
+    # here; an exception inside a handler lets PTB continue to the other groups.
     chat = update.effective_chat
-    if chat is not None and chat.id < 0 and chat.id != group:
+    if chat is not None and chat.id < 0 and chat.id != _ACTIVE:
         LOG.warning('ISOLATION | rejected foreign chat update | chat_id=%s', chat.id)
         raise ApplicationHandlerStop
     # Poll answers and other update types without a chat identity must not be
@@ -44,7 +60,9 @@ async def reject_other_groups(update: Update, context):
 
 
 def install(app, service=None):
-    group = current_group()
+    global _ACTIVE
+    group = current_group()   # invalid or missing configuration stops the boot here
+    _ACTIVE = group
     # Earlier than all normal group 0-2 handlers, including third-party modules.
     app.add_handler(TypeHandler(Update, reject_other_groups, block=True), group=-10000)
     LOG.info('ISOLATION | inbound updates restricted to single group %s', group)
