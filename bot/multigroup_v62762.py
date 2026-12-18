@@ -434,7 +434,7 @@ def install(app,service):
     app.add_handler(CommandHandler('p',plugin.command),group=-1)
     app.add_handler(CallbackQueryHandler(plugin.callback,pattern=r'^mgp:'),group=-1)
     # Secondary chats are Bot API only. No auxiliary MTProto registration.
-    plugin.locale.intercept()
+    # No runtime translation: text is English at the source.
     LOG.info('BEHANC multigroup admission initialized | persisted=%s original=%s',
              len(plugin.registry.records),len(baseline))
     return plugin

@@ -3,7 +3,6 @@ import io
 import logging
 
 from bot import console
-from bot.text_style import style
 
 
 def test_console_prints_one_plain_line_per_event():
@@ -64,23 +63,3 @@ def test_describe_filters_noise_and_keeps_warnings_and_errors():
     assert "‹token›" in console.tidy("token 123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
 
 
-def test_text_style_keeps_length_and_code():
-    for text, mode in (("QUIZ | MATÉRIAS", None), ("<b>SCREEN | LIVE</b>\n<code>A | B</code>", "HTML"),
-                       ("Fácil: 1 | Médio: 2", "HTML"), ("KKKK QUE ISSO", None)):
-        assert len(style(text, mode)) == len(text)
-    assert style("QUIZ | MATÉRIAS") == "Quiz · matérias"
-    assert style("MTPROTO | ID DO GRUPO") == "MTProto · ID do grupo"
-    assert "<code>A | B</code>" in style("<b>X | Y</b>\n<code>A | B</code>", "HTML")
-    assert style("a | b", "MarkdownV2") == "a | b"
-    assert style("KKKK QUE ISSO") == "KKKK QUE ISSO"   # user shouting untouched
-
-
-def test_decorate_bolds_headers_and_escapes():
-    from bot.text_style import decorate
-    assert decorate('SCREEN | LIVE\nVideos: 3', None) == ('<b>Screen · live</b>\nVideos: 3', 'HTML')
-    text, mode = decorate('Título\n\nA<B & C\nUso: /p', None)
-    assert mode == 'HTML' and '&lt;B &amp; C' in text and '<i>Uso: /p</i>' in text
-    assert decorate('Claro\nresposta livre', None)[0] == 'Claro\nresposta livre'
-    assert decorate('a | b', 'MarkdownV2') == ('a | b', 'MarkdownV2')
-    long = 'x <' * 1500
-    assert decorate('T | X\n' + long, None)[1] is None   # too long once escaped: stays plain

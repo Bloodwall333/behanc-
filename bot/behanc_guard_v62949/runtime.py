@@ -140,13 +140,6 @@ class Security:
             if not isinstance(data,dict):
                 if endpoint in BAN_TRANSPORT:raise PermissionError('ban_request_shape_unknown')
                 return await original(bot,endpoint,data,*args,**kwargs)
-            # Correct a known old /help caption advertising unsafe bare commands.
-            if endpoint == 'sendMessage' and isinstance(data.get('text'),str):
-                old_help='commands accept a slash or the plain lowercase form.'
-                if old_help in data['text']:
-                    data=dict(data)
-                    data['text']=(data['text'].replace(old_help,'commands require / or . before the name.')
-                                  .replace('use help ','use /help '))
             info=CURRENT.get()
             chat=_as_int(data.get('chat_id'))
             if endpoint in BAN_TRANSPORT:
