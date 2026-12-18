@@ -206,7 +206,7 @@ class Web:
         try:
             return json.loads(raw)
         except (ValueError, UnicodeError) as exc:
-            raise SourceUnavailable('A fonte retornou uma resposta JSON inválida.') from exc
+            raise SourceUnavailable('the source returned invalid JSON') from exc
 
     async def download(self, url, path, limit):
         try:

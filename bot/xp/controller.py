@@ -110,7 +110,7 @@ class XPController:
             from .user_files_manager import media_type
             # MG_XP_SAFE_USER_62720
             await self.db.accept(chat_id=cid,user_id=u.id,message_id=m.message_id,
-                name=str(getattr(u,'full_name',None) or getattr(u,'username',None) or f'Usuário {u.id}')[:100],username=u.username[:64] if u.username else None,
+                name=str(getattr(u,'full_name',None) or getattr(u,'username',None) or f'member {u.id}')[:100],username=u.username[:64] if u.username else None,
                 timestamp=int(m.date.timestamp()),fingerprint=signature(m),
                 media=bool(media_type(m)),media_kind=media_type(m),antispam=bool(config['antispam']),
                 announce=bool(config['announce']))

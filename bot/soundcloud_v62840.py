@@ -73,7 +73,7 @@ def _check(music, chat_id):
     from .music_media import MusicError
     music.check_group(chat_id, voice=True)
     if getattr(music.s, 'screen', None) and music.s.screen.busy:
-        raise MusicError('Há uma transmissão /screen ativa. Use /screen stop antes.')
+        raise MusicError('/screen is running · use /screen stop first')
 
 
 def _capacity(music, requester):
@@ -89,7 +89,7 @@ async def enqueue(music, url, requester, chat_id):
     async with music.lock:
         capacity = _capacity(music, requester)
     if not capacity:
-        raise MusicError('Fila lotada ou limite de três faixas pendentes por solicitante.')
+        raise MusicError('queue full · 3 pending tracks per person max')
     started = time.monotonic()
     # Metadata worker resolves SoundCloud API IDs to canonical public webpages.
     # Only requester capacity is detailed, never the entire playlist.
@@ -101,9 +101,9 @@ async def enqueue(music, url, requester, chat_id):
         raise
     except Exception as exc:
         LOG.warning('MG40 playlist inventory failed | error=%s', type(exc).__name__)
-        raise MusicError('A playlist do SoundCloud não respondeu ou está indisponível. Nenhuma faixa foi adicionada.') from None
+        raise MusicError('SoundCloud playlist unavailable · nothing added') from None
     if not isinstance(data, dict) or not isinstance(data.get('entries'), list):
-        raise MusicError('O SoundCloud não retornou uma lista de faixas válida.')
+        raise MusicError('SoundCloud returned no valid track list')
     valid = []
     seen = set()
     for row in data['entries'][:8]:
@@ -112,7 +112,7 @@ async def enqueue(music, url, requester, chat_id):
             seen.add(track.url)
             valid.append(track)
     if not valid:
-        raise MusicError('Nenhuma faixa pública compatível foi encontrada nessa playlist do SoundCloud.')
+        raise MusicError('no public tracks in this SoundCloud playlist')
     await music.s.db.ensure_group(chat_id)
     async with music.lock:
         # Network metadata is never awaited while holding the music queue lock.

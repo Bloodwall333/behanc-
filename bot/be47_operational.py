@@ -154,11 +154,11 @@ def _caption(owner,user,meta):
             f'failures · <b>{int(count)}</b> · kinds {int(meta.get("distinct_fingerprints",0))}\n'
             f'area · <code>{html.escape(str(first.get("component","runtime"))[:65])}</code>\n'
             f'exception · <code>{html.escape(str(first.get("error_class","unknown"))[:48])}</code>\n'
-            f'Localização: <code>{html.escape(where[:75])}</code>\n'
-            f'Causa provável: {html.escape(hint[:170])}\n'
-            f'Impacto percentual: não mensurável sem dados de falha/uso.\n'
-            f'Ação: investigar a pilha do arquivo anexo e validar o código antes de reiniciar.\n'
-            f'Relatório: arquivo técnico anexado.')[:1000]
+            f'where · <code>{html.escape(where[:75])}</code>\n'
+            f'likely cause · {html.escape(hint[:170])}\n'
+            f'impact · not measurable\n'
+            f'action · read the attached trace before restarting\n'
+            f'report attached')[:1000]
 
 
 

@@ -223,7 +223,7 @@ class Engine:
             except Exception as error:
                 self.failures[url] = time.monotonic() + 600
                 LOG.info('Meme candidate rejected: %s', type(error).__name__)
-        raise ValueError('Nenhum conteúdo adequado está disponível agora.')
+        raise ValueError('nothing suitable right now')
 
 
 async def choose(content, chat):
@@ -237,9 +237,9 @@ async def choose(content, chat):
         capacity = (getattr(driver, 'telemetry', None) or {}).get('cpu_percent_capacity')
         playing = bool(getattr(getattr(content.s, 'screen', None), 'busy', False)) or getattr(getattr(content.s, 'music', None), 'current', None) is not None
         if playing and type(capacity) in (int, float) and capacity >= 85:
-            raise ValueError('A reprodução atual precisa de prioridade. Tente novamente em instantes.')
+            raise ValueError('playback has priority · try again in a moment')
         try:
             async with asyncio.timeout(105):
                 return await engine.take(chat)
         except asyncio.TimeoutError:
-            raise ValueError('As fontes não responderam a tempo.') from None
+            raise ValueError('sources timed out') from None

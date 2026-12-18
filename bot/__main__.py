@@ -70,7 +70,7 @@ def process_lock(path):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
-            raise RuntimeError("Outro processo já está usando este diretório de dados.") from exc
+            raise RuntimeError("another process is using this data folder") from exc
         yield
 
 async def initialize_telegram_with_retry(app, attempts=3):

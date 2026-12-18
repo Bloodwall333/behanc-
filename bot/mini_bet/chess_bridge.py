@@ -67,10 +67,10 @@ def mount_chess(chess,app):
                 return web.json_response({'ok':False,'error':'too many requests'},status=429,headers=HEADERS)
             body=json.loads(await req.read())
             if not isinstance(body,dict) or len(body)>5:
-                raise ArenaError('Solicitação Inválida.')
+                raise ArenaError('invalid request')
             mid=body.get('match')
             if not isinstance(mid,str) or not re.fullmatch('[0-9a-f]{24}',mid):
-                raise ArenaError('Partida Inválida.')
+                raise ArenaError('invalid match')
             action=body.get('action')
             engine=mini.engine
             if action=='state':
@@ -84,7 +84,7 @@ def mount_chess(chess,app):
                     await asyncio.to_thread(engine.close_invite,mid,uid,'declined' if action=='decline' else 'cancelled')
                 # Mutation methods return limited fields. Refresh full view including balance.
                 result=await asyncio.to_thread(engine.state,mid,uid)
-            else:raise ArenaError('Ação Inválida.')
+            else:raise ArenaError('invalid action')
             return web.json_response({'ok':True,'data':result},headers=HEADERS)
         except (ArenaError,ValueError,TypeError,json.JSONDecodeError) as exc:
             return web.json_response({'ok':False,'error':str(exc)[:200]},status=400,headers=HEADERS)

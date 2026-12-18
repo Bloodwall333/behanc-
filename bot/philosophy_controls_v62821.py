@@ -24,12 +24,12 @@ MAX_SAVED=2_500_000
 
 
 def encode_image(data,kind):
-    if not 100<=len(data)<=MAX_TRANSFER:raise ValueError('Arquivo inválido ou maior que 4 MB.')
+    if not 100<=len(data)<=MAX_TRANSFER:raise ValueError('invalid file or over 4 MB')
     with Image.open(io.BytesIO(data)) as src:
         if src.format not in ('JPEG','PNG','WEBP'):
             raise ValueError('Utilize JPEG, PNG ou WEBP.')
         if src.width*src.height>20_000_000 or min(src.size)<180:
-            raise ValueError('Dimensões incompatíveis.')
+            raise ValueError('unsupported size')
         im=ImageOps.exif_transpose(src).convert('RGB')
         if kind=='cover':
             if im.width / max(1,im.height)<1.2:
@@ -39,7 +39,7 @@ def encode_image(data,kind):
             im.thumbnail((1400,1400),Image.Resampling.LANCZOS)
         b=io.BytesIO();im.save(b,'JPEG',quality=86,optimize=True)
         body=b.getvalue()
-        if not 500<len(body)<=MAX_SAVED:raise ValueError('A imagem processada é muito grande.')
+        if not 500<len(body)<=MAX_SAVED:raise ValueError('processed image is too large')
         return body
 
 
@@ -101,9 +101,9 @@ class PhilosophyControls:
                     raw=bytes(await f.download_as_bytearray(read_timeout=20))
                 else:
                     url=safe_link(arg)
-                    if urlsplit(url).scheme!='https':raise ValueError('Use HTTPS público.')
+                    if urlsplit(url).scheme!='https':raise ValueError('use a public https link')
                     raw,_,code=await self.service.web.bytes(url,limit=MAX_TRANSFER)
-                    if code!=200:raise ValueError('Imagem indisponível.')
+                    if code!=200:raise ValueError('image unavailable')
                 result=await asyncio.to_thread(encode_image,raw,kind)
                 await asyncio.to_thread(atomic_write,path,result)
         except (ValueError,OSError,TimeoutError) as exc:
