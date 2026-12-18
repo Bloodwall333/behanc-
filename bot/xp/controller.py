@@ -53,7 +53,7 @@ class XPController:
         # Tracking and the owner settings handler remain active internally.
         from .w_blackglass_route_v62726 import install_priority_w_v62726  # MG_W_PRIORITY_ROUTE_V62726
         install_priority_w_v62726(self, app)
-        for name,func in [('im',self.im),('w',self.ranking),
+        for name,func in [('im',self.im),
                           ('wcover',self.wcover),
                           ('xpcover',self.xpcover),('xpsettings',self.settings)]:
             app.add_handler(CommandHandler(name,func))
@@ -243,11 +243,6 @@ class XPController:
         except Exception as exc:
             LOG.warning('xp profile page unavailable: %s',type(exc).__name__)
             await self.tell(update,'Telegraph is temporarily unavailable; your statistics remain saved')
-
-    async def ranking(self,update,context):
-        """/w fallback registration: same image as the priority /w route."""
-        from ..rankings_glass_v62844.integration import top10
-        return await top10(self,update,context)
 
     async def wcover(self,update,context):
         """Persistent /w header image; only the exact authorized user can change it."""

@@ -15,7 +15,6 @@ import json
 import logging
 import os
 import re
-import secrets
 import sqlite3
 import time
 from collections import OrderedDict
@@ -25,7 +24,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, BotCommand, BotCommandScopeChat
-from telegram.ext import CallbackQueryHandler, CommandHandler
+from telegram.ext import CallbackQueryHandler
 
 LOG = logging.getLogger('media_guard.multigroup_v62762')
 LANGUAGES = OrderedDict([
@@ -354,42 +353,6 @@ class MultiGroup:
         if me.status not in ('administrator','creator'):
             raise PermissionError('Adicione BEHANC como administrador do grupo.')
         return group
-    async def command(self,update,context):
-        if not self.is_owner_dm(update):return
-        args=list(context.args)
-        if not args or args[0].lower() in ('list','lista'):
-            rows=[f'{cid} · {LANGUAGES[lang]} · {title[:38]}' for cid,(lang,title) in sorted(self.registry.records.items())]
-            msg='authorised groups\n'+'\n'.join(rows[:50]) if rows else 'no extra groups authorised'
-            await update.effective_message.reply_text(msg+'\n\n/p -100... to add\n/p revoke -100... to remove',do_quote=False)
-            return
-        if args[0].lower() in ('revoke','revogar','remove'):
-            if len(args)!=2 or not _ID.fullmatch(args[1]):
-                await update.effective_message.reply_text('/p revoke group id',do_quote=False);return
-            cid=int(args[1])
-            if cid in self.baseline:
-                await update.effective_message.reply_text('this group is built in · /p cannot remove it',do_quote=False);return
-            await self.registry.revoke(cid,self.owner_id)
-            # Stop future schedules and moderations without dropping history.
-            await self.s.db.execute('''UPDATE groups SET active=0,enabled=0,news_enabled=0,games_enabled=0 WHERE chat_id=?''',(cid,))
-            await self.s.db.execute('UPDATE content_settings SET enabled=0 WHERE chat_id=?',(cid,))
-            await update.effective_message.reply_text('authorisation removed · data kept',do_quote=False)
-            return
-        if len(args)!=1 or not _ID.fullmatch(args[0]):
-            await update.effective_message.reply_text('/p group id',do_quote=False);return
-        cid=int(args[0])
-        try:group=await self._group(cid)
-        except Exception as exc:
-            LOG.info('Owner group verification failed: %s',type(exc).__name__)
-            await update.effective_message.reply_text('could not check the group · confirm the id and make the bot admin',do_quote=False)
-            return
-        nonce=secrets.token_hex(5)
-        self.pending[nonce]=(cid,group.title or str(cid),time.monotonic()+300)
-        self.pending={k:v for k,v in list(self.pending.items())[-30:] if v[2]>time.monotonic()}
-        btn=[[InlineKeyboardButton(label,callback_data=f'mgp:{nonce}:{code}')
-              for code,label in list(LANGUAGES.items())[i:i+2]] for i in range(0,len(LANGUAGES),2)]
-        await update.effective_message.reply_text(
-            f'authorise group\n{group.title or cid}\nID: {cid}\n\ngroup language?',
-            reply_markup=InlineKeyboardMarkup(btn),do_quote=False)
     async def callback(self,update,context):
         q=update.callback_query
         if not q or not q.data or not q.data.startswith('mgp:'):return
@@ -431,7 +394,6 @@ def install(app,service):
     from telegram.ext import MessageHandler, filters
     app.add_handler(MessageHandler(filters.ALL,plugin.route_guard),group=-100)
     app.add_handler(CallbackQueryHandler(plugin.route_guard),group=-100)
-    app.add_handler(CommandHandler('p',plugin.command),group=-1)
     app.add_handler(CallbackQueryHandler(plugin.callback,pattern=r'^mgp:'),group=-1)
     # Secondary chats are Bot API only. No auxiliary MTProto registration.
     # No runtime translation: text is English at the source.

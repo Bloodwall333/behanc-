@@ -324,43 +324,7 @@ class Runtime:
             raise PublicError('the update is starting. please try again shortly')
         if not self.r.rate(('utility64', chat.id, user.id, name), 1, 2):
             raise PublicError('please wait before repeating this command')
-        if name == 'rep':
-            if user.is_bot:
-                raise PublicError('reputation is available to human members')
-            if chat.type != 'supergroup':
-                raise PublicError('administrator reputation requires a supergroup')
-            if not await self.rep.enabled(chat.id):
-                raise PublicError('reputation is paused in this group')
-            if day_at(update.effective_message.date.timestamp()) != day_at():
-                raise PublicError('this reputation request is from an earlier day')
-            uid = await self.target(update, args)
-            member = await self.r.commands.member(chat.id, uid)
-            await self.r.commands.member(chat.id, user.id)
-            if uid == user.id or member.user.is_bot or getattr(update.effective_message, 'sender_chat', None):
-                raise PublicError('give reputation to another human member')
-            accepted, points = await self.db.call('vote', chat.id, day_at(), user.id, uid, update.update_id)
-            if not accepted:
-                raise PublicError('you have already given your daily reputation point in this group')
-            promoted = await self.rep.promote(chat.id, uid) if points >= 10 else False
-            if not promoted:
-                # The promotion service itself sends exactly one tagged success notice.
-                if points < 10:
-                    await self.say(update, f"User's reputation increased, {max(0, 10 - points)} points needed to acquire tag.")
-                elif points == 10:
-                    grant = await self.db.call('grant', chat.id, uid)
-                    if grant and grant['state'] in ('active', 'manual'):
-                        await self.say(update, f"User's reputation increased, {max(0, 10 - points)} points needed to acquire tag.")
-                    else:
-                        await self.say(update, f"User's reputation increased, {max(0, 10 - points)} points needed to acquire tag. Promotion pending.")
-                else:
-                    await self.say(update, f"User's reputation increased, {max(0, 10 - points)} points needed to acquire tag.")
-        elif name == 'repstatus':
-            uid = await self.target(update, args, self_default=True)
-            points = await self.db.call('points', chat.id, uid)
-            n = await self.db.call('daily', chat.id, uid, day_at())
-            row = await self.db.call('grant', chat.id, uid)
-            await self.say(update, str(points) + ' reputation points; ' + str(max(0, 10 - points)) + ' needed; ' + str(n) + '/100 valid messages today; status ' + (row['state'] if row else 'member') + '.')
-        elif name == 'reppolicy':
+        if name == 'reppolicy':
             if not await self.staff(chat.id, user.id):
                 raise PublicError('this action requires a staff administrator')
             if args and args[0] in ('on', 'off') and (len(args) == 1):
@@ -534,7 +498,7 @@ def install(runtime):
         (TypeHandler(__import__('telegram').Update,obj.observe),-1_000_003),
         (TypeHandler(__import__('telegram').Update,obj.guard),-1_000_002),
         (CommandHandler('play',obj.ops86.wrap_play(obj.play)),-999_950),
-        (CommandHandler((*DESCS,'skip'),obj.command),-999_950),
+        (CommandHandler(tuple(n for n in (*DESCS,'skip') if n not in ('rep','repstatus')),obj.command),-999_950),  # /rep and /repstatus live in rep101
         (CallbackQueryHandler(obj.selected,pattern=r'^b64s:[0-9a-f]{16}:(?:[0-5]|cancel)$'),-999_950),
         (CallbackQueryHandler(obj.lyrics,pattern=r'^b95:(?:l|t):[0-9a-f]{12}$'),-999_950),
     ):

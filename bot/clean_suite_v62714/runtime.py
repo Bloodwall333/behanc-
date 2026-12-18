@@ -214,32 +214,6 @@ def install(app,service,handlers):
         lines.append('commands not installed are not listed')
         return await service.bot.send_message(chat_id=update.effective_chat.id,text='\n'.join(lines),parse_mode='HTML')
 
-    async def quiztopics(update,context):
-        # MG_QUIZ_ENGINE_62758
-        new_engine = getattr(service, "quiz_engine_v62757", None)
-        if new_engine is not None:
-            info = await asyncio.to_thread(new_engine.info)
-            counts = info["counts"]
-            pictures = info["visual"]
-            lines = ["QUIZ | MATÉRIAS",
-                f"{sum(counts.values())} reviewed questions",
-                f"easy {counts.get('easy',0)} · medium {counts.get('medium',0)} · hard {counts.get('hard',0)}",
-                f"images in medium · {pictures.get('medium',0)}/{counts.get('medium',0)}",
-                f"images in hard · {pictures.get('hard',0)}/{counts.get('hard',0)}",
-                "plus 30 generated templates on demand",
-                "Comandos: /quizeasy /quizmed /quizhard",
-                "/quiz easy · medium · hard · random",
-                "", "subjects"]
-            lines.extend(f"{category}: {amount}" for category,amount in sorted(info["subjects"].items()))
-            return await service.bot.send_message(chat_id=update.effective_chat.id, text="\n".join(lines)[:3900],
-                message_thread_id=getattr(update.effective_message,"message_thread_id",None))
-        from ..quiz_cognitive import OBJECTIVE
-        counts=Counter(row[1] for row in OBJECTIVE)
-        lines=['<b>quiz subjects</b>',f'{len(OBJECTIVE)} questions']
-        lines.extend(f'{html.escape(sub)}: {qty}' for sub,qty in sorted(counts.items()))
-        lines.append('Modos: /quiz easy, /quiz medium, /quiz hard, /quiz random.')
-        return await service.bot.send_message(chat_id=update.effective_chat.id,text='\n'.join(lines),parse_mode='HTML')
-
     async def trscheck(update,context):
         try:
             await _can_manage(update)
@@ -256,7 +230,6 @@ def install(app,service,handlers):
 
     app.add_handler(CommandHandler('panelcover',panelcover))
     app.add_handler(CommandHandler('covers',covers))
-    app.add_handler(CommandHandler('quiztopics',quiztopics))
     app.add_handler(CommandHandler('trscheck',trscheck))
     from .. import handlers as handlers_mod
     for name,description in (

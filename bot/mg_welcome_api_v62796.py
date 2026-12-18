@@ -610,56 +610,6 @@ class Welcome96:
             LOG.warning('WELCOME96 permission_lookup_failed kind=%s',type(exc).__name__)
         return chat_id in self.allowed
 
-    async def grant_from_owner_dm(self, update, context, *, silent=False):
-        """Support /p -100... in the owner's DM, integrating existing BEHANC DB.
-
-        If another module owns /p, we run only a silent observer AFTER it.
-        All grants require that the bot is a group admin with delete rights.
-        No third-party private DM may register a group.
-        """
-        message = getattr(update, 'effective_message', None)
-        chat = getattr(update, 'effective_chat', None)
-        actor = getattr(update, 'effective_user', None)
-        if (not chat or chat.type != 'private' or not actor or
-                int(actor.id) != self.owner_id()):
-            return
-        args = getattr(context,'args',None) or []
-        if len(args) != 1 or not re.fullmatch(r'-[0-9]{5,18}', str(args[0])):
-            if not silent and message:
-                await context.bot.send_message(chat.id, '/p group id\ne.g. /p -1001234567890')
-            return
-        target = int(args[0])
-        try:
-            group, member = await asyncio.gather(
-                context.bot.get_chat(target),
-                context.bot.get_chat_member(target, context.bot.id))
-            if group.type not in ('group','supergroup'):
-                raise ValueError('only_groups')
-            if (str(member.status) not in ('administrator','creator','owner') or
-                    not getattr(member, 'can_delete_messages', False)):
-                raise PermissionError('bot_requires_admin_delete_messages')
-            await self.service.db.ensure_group(target, group.title or '', self.owner_id())
-            await self.refresh_permissions(force=True)
-            if target not in self.allowed:
-                raise RuntimeError('grant_not_visible')
-        except (TelegramError, RuntimeError, OSError, ValueError, PermissionError) as exc:
-            LOG.warning('WELCOME96 p_rejected chat=%s reason=%s',target,type(exc).__name__)
-            if not silent:
-                await context.bot.send_message(chat.id,
-                    'permission not applied · check the id and the the bot admin rights')
-            return
-        LOG.info('WELCOME96 p_granted chat=%s mode=%s',target,
-                 'existing_command' if silent else 'native_command')
-        if not silent:
-            await context.bot.send_message(chat.id,
-                f'{target} authorised · welcome on')
-
-    async def command_p(self, update, context):
-        await self.grant_from_owner_dm(update,context,silent=False)
-
-    async def observe_p(self, update, context):
-        await self.grant_from_owner_dm(update,context,silent=True)
-
     async def store(self, operation, *args):
         return await asyncio.to_thread(db_op, str(self.db),operation,*args)
 
@@ -1510,18 +1460,5 @@ def install(app,service):
     app.add_handler(CommandHandler('welcomecheck',handler.command_check),group=-20)
     app.add_handler(CommandHandler('welcometest',handler.command_test),group=-20)
     service.welcome96=handler
-    # CommandHandler.commands is the stable PTB v22.8 API.
-    existing = [(group, item) for group, entries in app.handlers.items()
-                for item in entries if isinstance(item, CommandHandler)
-                and 'p' in getattr(item,'commands',())]
-    if existing:
-        app.add_handler(CommandHandler('p',handler.observe_p,
-                        filters=filters.ChatType.PRIVATE),
-                        group=max(0,max(group for group,_ in existing))+1)
-        LOG.info('WELCOME96 p_bridge=observer existing_command=1')
-    else:
-        app.add_handler(CommandHandler('p',handler.command_p,
-                        filters=filters.ChatType.PRIVATE),group=4)
-        LOG.info('WELCOME96 p_bridge=native existing_command=0')
     LOG.info('WELCOME96 installed enabled=%s groups=%s handlers=service,chat_member,chat_join_request',handler.enabled,','.join(map(str,sorted(allowlist))))
     return handler

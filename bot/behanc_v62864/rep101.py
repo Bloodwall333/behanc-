@@ -364,7 +364,7 @@ class System:
         if not await self.obj.rep.enabled(chat.id):raise PublicError('reputation is paused')
         name=self.r.command_name(update)
         args=list(getattr(context,'args',[]) or [])
-        if name in ('reps','repstatus'):
+        if name=='repstatus':
             target=await self.obj.target(update,args,self_default=True)
             points=await self.obj.db.call('rep101_points',chat.id,target)
             txt=f'{points} reputation points. {next_cycle(points)-points} points needed for the next cycle.'
@@ -419,7 +419,7 @@ def install(obj):
     obj.rep.tick=tick
     obj.rep.review=sys.review
     # Before previous REP guard; ApplicationHandlerStop prevents double votes.
-    h=CommandHandler(('rep','reps','repstatus'),sys.command)
+    h=CommandHandler(('rep','repstatus'),sys.command)  # /reps lives in reps111
     obj.r.app.add_handler(h,group=-1_000_020)
     obj.r.wrap_handler(h)
     bare=MessageHandler(filters.TEXT & ~filters.COMMAND,sys.bare)

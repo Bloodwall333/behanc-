@@ -16,7 +16,6 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from PIL import Image, ImageOps
-from telegram.ext import CommandHandler
 
 from .link_media import safe_link
 from .xp.w_cover import W_COVER_ADMIN_ID
@@ -202,70 +201,8 @@ class BrandCommands:
             await _finish(context, message, pending,
                           'Logo · Saved. Used only in philosophy cards (/f), without a background badge.')
 
-    async def v(self, update, context):
-        message = update.effective_message
-        chat = update.effective_chat
-        user = update.effective_user
-        if not message or not chat or not user:
-            return
-        args = context.args or []
-        reply = getattr(message, 'reply_to_message', None)
-        if reply and reply.from_user:
-            uid = reply.from_user.id
-        elif not args or args[0].casefold() in ('me', 'myself'):
-            uid = user.id
-        else:
-            needle = ' '.join(args).strip()
-            if not needle or len(needle) > 72 or any(c in needle for c in '\r\n\x00'):
-                await _send(context, message, 'Use /v me, reply /v, /v @username, or /v exact name.')
-                return
-            db = self.s.xp.db.db
-            if needle.startswith('@'):
-                name = needle[1:]
-                if not name or len(name) > 32 or not name.replace('_', '').isalnum():
-                    await _send(context, message, 'Invalid username.')
-                    return
-                sql = 'SELECT user_id FROM xp_users WHERE chat_id=? AND username=? COLLATE NOCASE LIMIT 2'
-            else:
-                name = needle
-                sql = ('SELECT user_id FROM xp_users WHERE chat_id=? AND '
-                       '(username=? COLLATE NOCASE OR name=? COLLATE NOCASE) LIMIT 2')
-            params = (chat.id, name) if needle.startswith('@') else (chat.id, name, name)
-            try:
-                async with db.execute(sql, params) as cursor:
-                    rows = await cursor.fetchall()
-            except Exception as exc:
-                LOG.warning('Profile lookup failed: %s', type(exc).__name__)
-                await _send(context, message, 'Unable to search recorded group members right now.')
-                return
-            if not rows:
-                await _send(context, message, 'User not found among recorded group members.')
-                return
-            if len(rows) != 1:
-                await _send(context, message, 'Name is ambiguous. Reply to the user or provide @username.')
-                return
-            uid = int(rows[0][0])
-        try:
-            async with asyncio.timeout(12):
-                data = await self.s.xp.avatar(uid)
-            if not data:
-                await _send(context, message, 'No accessible profile photo for this user.')
-                return
-            photo = io.BytesIO(data)
-            photo.name = 'profile.jpg'
-            params = {'chat_id': chat.id, 'photo': photo, 'caption': 'Profile photo'}
-            topic = getattr(message, 'message_thread_id', None)
-            if topic is not None:
-                params['message_thread_id'] = topic
-            await context.bot.send_photo(**params)
-        except Exception as exc:
-            LOG.warning('Profile photo retrieval: %s', type(exc).__name__)
-            await _send(context, message, 'Unable to retrieve the profile photo right now.')
-
 
 def install(app, service):
     instance = BrandCommands(service)
-    app.add_handler(CommandHandler('v', instance.v), group=-1)
     # /flogo was removed: no image draws the logo any more.
-    LOG.info('Commands registered: /v (group=-1)')
     return instance

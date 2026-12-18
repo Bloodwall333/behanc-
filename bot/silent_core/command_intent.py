@@ -234,7 +234,7 @@ def _dot_handler(handler):
 
 # Commands whose duplicate legacy handlers (the only carriers of their ".name"
 # clone) were removed. The live handler gets the dot clone instead.
-RESTORE_DOTS=frozenset({'callhealth','delc','errors','help','nowplaying','queue','skip'})
+RESTORE_DOTS=frozenset({'callhealth','delc','errors','help','nowplaying','queue','skip','p','rules','v'})
 
 
 def restore_dots(app, names=RESTORE_DOTS):
