@@ -19,7 +19,7 @@ from .policy import Policy, Verdict, snapshot, normalize, host
 from .store import Store, DEFAULTS
 
 LOG=logging.getLogger('behanc.sentinel')
-COMMANDS=('guard','rules','scan','sweep','case','locks','free','vault','probe')
+COMMANDS=('guard','scan,'sweep','case','locks','free','vault','probe')
 ADMIN=('administrator','creator','owner')
 VERSION='6.28.52'
 FILTERS=tuple(k for k,v in DEFAULTS.items() if isinstance(v,bool))
@@ -275,10 +275,10 @@ class Sentinel:
             # Separate bounded tasks; still one authenticated companion RPC at
             # a time. A failed channel or history page cannot stall live cases.
             for label,steps,interval in (
-                ('actions',(self.delete_case,),.7),
-                ('history',(self.sweep_tick,self.scan_tick),1.0),
-                ('vault',(self.archive_pending,self.expire),2.0),
-                ('notices',(self.reports,),2.0)):
+                ('actions',(self.delete_case,),3.0),
+                ('history',(self.sweep_tick,self.scan_tick),5.0),
+                ('vault',(self.archive_pending,self.expire),10.0),
+                ('notices',(self.reports,),10.0)):
                 workers.append(asyncio.create_task(cycle(label,steps,interval),name='sentinel52_'+label))
             await asyncio.gather(*workers)
         finally:
@@ -776,31 +776,6 @@ class Sentinel:
             cfg,rules=await self.config(chat.id,fresh=True)
             buttons=InlineKeyboardMarkup([[InlineKeyboardButton(v.title(),callback_data='be51:'+v) for v in ('on','watch','off')]])
             return await self.reply(update,guard_card(cfg,rules,notice),buttons)
-        if name=='rules':
-            if not args or args[0]=='list':
-                page=int(args[1]) if len(args)>1 else 1
-                if page<1:raise ValueError('Page must be positive')
-                lines=[f'{esc(r["kind"])} · <code>{esc(r["value"][:90])}</code>' for r in rules[(page-1)*15:page*15]]
-                return await self.reply(update,f'<b>Rules · {page}/{max(1,(len(rules)+14)//15)}</b>\n'+('\n'.join(lines) or 'Empty')+'\n/rules word add PHRASE\n/rules domain add example.com\n/rules allow add example.com\n/rules user add ID')
-            if len(args)<3 or args[0] not in ('word','domain','allow','user') or args[1] not in ('add','drop'):
-                raise ValueError('Use /rules word|domain|allow|user add|drop VALUE')
-            kind,action=args[:2];value=' '.join(args[2:])
-            if kind in ('domain','allow'):
-                value=host(value)
-                if not value or '.' not in value or '/' in value:raise ValueError('Invalid domain')
-            elif kind=='user':
-                if not value.isdecimal() or int(value)<=0:raise ValueError('Use a numeric user ID')
-            else:
-                value=normalize(value)
-                if not 2<=len(value)<=160:raise ValueError('Phrase length: 2–160')
-            if action=='add':
-                if len(rules)>=500:raise ValueError('Rule limit reached (500)')
-                await self.store.execute('INSERT OR IGNORE INTO rules VALUES (?,?,?)',(chat.id,kind,value))
-            else:
-                await self.store.execute('DELETE FROM rules WHERE chat=? AND kind=? AND value=?',(chat.id,kind,value))
-                await self.store.execute("UPDATE cases SET state='held' WHERE chat=? AND reason=? AND state IN ('queued','review')",(chat.id,kind+' rule'))
-            self.cache.pop(chat.id,None)
-            return await self.reply(update,'Rules · Updated')
         if name=='vault':
             if not args or args==['status']:
                 return await self.reply(update,await self.vault_status(chat.id,cfg))

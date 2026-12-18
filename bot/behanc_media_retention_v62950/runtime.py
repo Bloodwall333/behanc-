@@ -207,7 +207,7 @@ class Retention:
                     if rows:
                         await asyncio.gather(*(self.one(job) for job in rows))
                     else:
-                        await asyncio.sleep(0.9)
+                        await asyncio.sleep(5)
                 except asyncio.CancelledError:
                     raise
                 except Exception:

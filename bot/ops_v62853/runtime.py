@@ -40,9 +40,9 @@ class MasterOps:
         if self.running:return
         self.running=True
         await self.reporter.start()
-        self.tasks=[asyncio.create_task(self.monitor(),name='behanc53_eventloop_monitor'),
-                    asyncio.create_task(self.cleanup(),name='behanc53_safe_cleanup')]
-        LOG.info('OPS53 online | incident capture, event loop sampler, safe cache sweep')
+        # The periodic temp sweep is owned by maintenance63; sweep() stays for /cleanup.
+        self.tasks=[asyncio.create_task(self.monitor(),name='behanc53_telemetry')]
+        LOG.info('OPS53 online | incident capture, telemetry loop')
 
     async def ready(self):
         await self.reporter.ready()
@@ -104,21 +104,6 @@ class MasterOps:
                     write_atomic(self.state_path,(json.dumps(future,sort_keys=True)+'\n').encode())
                 return result
             return await asyncio.to_thread(work)
-
-    async def cleanup(self):
-        try:
-            await asyncio.sleep(1800)
-            while True:
-                try:
-                    self.last_clean=await self.sweep(True)
-                    if self.last_clean['removed']:
-                        LOG.info('Own stale temporary folders removed=%d bytes=%d',
-                                 self.last_clean['removed'],self.last_clean['bytes_freed'])
-                except asyncio.CancelledError:raise
-                except Exception as exc:
-                    LOG.error('Safe maintenance failure: %s',type(exc).__name__,exc_info=True)
-                await asyncio.sleep(1800)
-        except asyncio.CancelledError:raise
 
     def pulse(self):
         vals=sorted(self.lags)

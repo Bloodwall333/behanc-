@@ -206,9 +206,6 @@ def install(obj):
         if not jq.get_jobs_by_name('behanc_janitor_62948'):
             jq.run_repeating(_job,interval=3600,first=900,data=obj.r,
                              name='behanc_janitor_62948',job_kwargs={'max_instances':1,'coalesce':True})
-        if not jq.get_jobs_by_name('behanc_health_62948'):
-            jq.run_repeating(_health_job,interval=300,first=180,data=obj.r,
-                             name='behanc_health_62948',job_kwargs={'max_instances':1,'coalesce':True})
     else:
         LOG.warning('JANITOR48 no JobQueue; maintenance can run through manual CLI')
     LOG.info('MAINTENANCE48 activated; explicit commands only; /doc and /search retired')

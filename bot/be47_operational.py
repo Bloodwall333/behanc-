@@ -201,23 +201,6 @@ def install(service,app):
         raise ApplicationHandlerStop
     app.add_handler(CommandHandler('logs',command),group=-7)
     service.ops47=ctl
-    async def maintenance():
-        try:
-            await asyncio.sleep(1800)
-            while True:
-                try:
-                    result=await ctl.sweep(service.config.data_dir)
-                    if result['removed']:LOG.info('Own temporary files cleaned: %s bytes',result['bytes'])
-                except asyncio.CancelledError:raise
-                except Exception as exc:LOG.warning('Own temporary cleanup issue %s',type(exc).__name__)
-                await asyncio.sleep(3600)
-        except asyncio.CancelledError:raise
-    task=asyncio.create_task(maintenance(),name='be47-owned-temp-maintenance')
-    ctl.task=task
-    old_close=reporter.close
-    async def close_47():
-        task.cancel()
-        await asyncio.gather(task,return_exceptions=True)
-        await old_close()
-    reporter.close=close_47
+    # Periodic temp sweep is owned by maintenance63 (one sweeper); ctl.sweep stays for on-demand use.
+    ctl.task=None
     return ctl
