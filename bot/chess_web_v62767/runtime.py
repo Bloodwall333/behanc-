@@ -23,6 +23,7 @@ from .notices_v62771 import ChessNotices
 
 LOG=logging.getLogger('media_guard.chess_web62767')
 TTL=2*86400
+ELO_START=1200;ELO_K=32
 
 def public_player_name(user):
     """Names are only accepted from Telegram update objects or validated initData."""
@@ -35,6 +36,10 @@ def public_player_name(user):
         name=str(getattr(user,'full_name','') or getattr(user,'first_name','')).strip()
     name=re.sub(r'[\x00-\x1f\x7f\u202a-\u202e]','',name).strip()
     return (name[:48] or 'Telegram player')
+
+
+class _Replay(Exception):
+    pass
 
 
 class Store:
@@ -50,6 +55,8 @@ class Store:
             await conn.execute('PRAGMA journal_mode=WAL')
             await conn.execute('CREATE TABLE IF NOT EXISTS mini_chess (room TEXT PRIMARY KEY, chat INTEGER NOT NULL, owner INTEGER NOT NULL, updated REAL NOT NULL, expiry REAL NOT NULL, state TEXT NOT NULL)')
             await conn.execute('CREATE INDEX IF NOT EXISTS mini_chess_owner ON mini_chess(chat,owner,expiry)')
+            # Elo per user per group (migration: created on first open).
+            await conn.execute('CREATE TABLE IF NOT EXISTS mini_chess_rating (chat INTEGER NOT NULL, user INTEGER NOT NULL, rating INTEGER NOT NULL DEFAULT 1200, games INTEGER NOT NULL DEFAULT 0, updated REAL NOT NULL DEFAULT 0, PRIMARY KEY(chat,user))')
             await conn.commit();self.db=conn
     async def get(self,room):
         await self.ready()
@@ -69,6 +76,22 @@ class Store:
         async with self.db.execute('SELECT state FROM mini_chess WHERE chat=? AND owner=? AND expiry>?',(chat,owner,time.time())) as cur:
             rows=await cur.fetchall()
         return sum(1 for row in rows if not json.loads(row[0]).get('result'))
+    async def rating(self,chat,user):
+        if not isinstance(user,int) or user<=0:return None
+        await self.ready()
+        async with self.db.execute('SELECT rating FROM mini_chess_rating WHERE chat=? AND user=?',(chat,user)) as cur:
+            row=await cur.fetchone()
+        return row[0] if row else ELO_START
+    async def rate(self,chat,white,black,score):
+        """Standard Elo, K=32. score = white's result (1, .5, 0). Returns (dw, db)."""
+        rw=await self.rating(chat,white);rb=await self.rating(chat,black)
+        exp=1/(1+10**((rb-rw)/400))
+        dw=round(ELO_K*(score-exp));db=-dw
+        now=time.time()
+        for uid,new in ((white,rw+dw),(black,rb+db)):
+            await self.db.execute('INSERT INTO mini_chess_rating(chat,user,rating,games,updated) VALUES(?,?,?,1,?) '
+                'ON CONFLICT(chat,user) DO UPDATE SET rating=excluded.rating, games=games+1, updated=excluded.updated',(chat,uid,new,now))
+        return dw,db
     async def close(self):
         if self.db:await self.db.close();self.db=None
 
@@ -218,7 +241,19 @@ class ChessMini:
         await self.bot.send_message(chat.id,'Chess is ready. Play against a member or the engine.',
                    reply_markup=self.app_button(room))
         raise ApplicationHandlerStop
+    async def _view(self,s):
+        view=snapshot(s)
+        view['draw_by']=s.get('draw_by');view['rating_delta']=s.get('rating_delta')
+        for side in ('white','black'):
+            try:view[side+'_rating']=await self.store.rating(s['chat_id'],s.get(side+'_id'))
+            except Exception:view[side+'_rating']=None
+        return view
     async def action(self,method,room,uid,body,user=None):
+        try:return await self._action(method,room,uid,body,user)
+        except _Replay:
+            # Same move id retried after a lost reply: answer with the current state.
+            return await self._action('state',room,uid,{},user)
+    async def _action(self,method,room,uid,body,user=None):
         notifications=[]
         async with self.locks[room]:
             s=await self.store.get(room)
@@ -232,7 +267,7 @@ class ChessMini:
             if method=='state':
                 if s['mode']=='pvp' and s['black_id'] is None:pass
                 elif uid not in (s['owner_id'],s['black_id']):raise PermissionError('Private game')
-                view=snapshot(s)
+                view=await self._view(s)
                 view['viewer_id']=uid
                 view['can_accept']=(s['mode']=='pvp' and s.get('black_id') is None
                     and uid!=s['owner_id'] and (not s.get('target_id') or uid==s['target_id']))
@@ -256,14 +291,20 @@ class ChessMini:
             else:
                 if s['mode']=='select' or s['result']:raise ValueError('Game is not active')
                 expected=body.get('version')
-                if type(expected)!=int or expected!=s['version']:raise ValueError('Game updated. Refresh and try again.')
+                mid=body.get('mid')
+                replay=(method=='move' and isinstance(mid,str) and mid and s.get('mids',{}).get(str(uid))==mid)
+                if not replay and (type(expected)!=int or expected!=s['version']):raise ValueError('Game updated. Refresh and try again.')
                 if uid not in (s['white_id'],s['black_id']) or uid==-1:raise PermissionError('Only players can act')
                 if method=='move':
+                    mid=body.get('mid')
+                    if isinstance(mid,str) and mid and s.get('mids',{}).get(str(uid))==mid:
+                        raise _Replay()
                     if s.get('undo_by'):raise ValueError('Resolve the pending undo request first')
                     if s['mode']=='pvp' and not s['black_id']:raise ValueError('Waiting for opponent')
                     uci=body.get('uci','')
                     if not isinstance(uci,str) or len(uci) not in (4,5):raise ValueError('Invalid move')
-                    move(s,uci,uid)
+                    move(s,uci,uid);s['draw_by']=None
+                    if isinstance(mid,str) and 0<len(mid)<=40:s.setdefault('mids',{})[str(uid)]=mid
                     if s['mode']=='engine' and not s['result']:
                         # Bounded CPU work executed away from Telegram polling.
                         await asyncio.to_thread(engine_reply,s)
@@ -280,10 +321,25 @@ class ChessMini:
                         raise PermissionError('Only opponent can answer')
                     if body.get('accept') is True:undo(s,1)
                     else:s['undo_by']=None;s['version']+=1
+                elif method=='draw':
+                    if s['mode']!='pvp':raise ValueError('Draw offers are for player games')
+                    if s.get('draw_by') and s['draw_by']!=uid:s['result']='1/2-1/2'
+                    elif s.get('draw_by')==uid:raise ValueError('Draw already offered')
+                    else:s['draw_by']=uid
+                    s['version']+=1
+                elif method=='draw_answer':
+                    if not s.get('draw_by') or uid==s['draw_by']:raise PermissionError('Only opponent can answer')
+                    if body.get('accept') is True:s['result']='1/2-1/2'
+                    s['draw_by']=None;s['version']+=1
                 elif method=='resign':
                     s['result']='0-1' if uid==s['white_id'] else '1-0';s['version']+=1
                 else:raise ValueError('Unsupported action')
             # Persist first. Never publish a winner based on an uncommitted move.
+            if (s.get('result') and not s.get('rated') and s['mode']=='pvp'
+                    and isinstance(s.get('black_id'),int) and s['black_id']>0 and s['white_id']!=s['black_id']):
+                score={'1-0':1.0,'0-1':0.0}.get(s['result'],0.5)
+                dw,db=await self.store.rate(s['chat_id'],s['white_id'],s['black_id'],score)
+                s['rated']=True;s['rating_delta']={'white':dw,'black':db}
             if s.get('result') and not s.get('result_announced'):
                 result_view=snapshot(s)
                 winner=html.escape(result_view['winner'] or 'Unknown')
@@ -297,7 +353,7 @@ class ChessMini:
                 notifications.append((s,text))
                 s['result_announced']=True
             await self.store.save(s)
-            outcome=snapshot(s)
+            outcome=await self._view(s)
             outcome['viewer_id']=uid
             outcome['can_accept']=(s['mode']=='pvp' and s.get('black_id') is None and
                 uid!=s['owner_id'] and (not s.get('target_id') or uid==s['target_id']))

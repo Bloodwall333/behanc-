@@ -242,6 +242,8 @@ class WebChess:
         app.router.add_get('/sfx/{name}',self.sound)
         app.router.add_get('/app.js',self.script)
         app.router.add_get('/health',self.health)
+        app.router.add_get('/pieces/{name}',self.piece)
+        app.router.add_get('/avatar/{room}/{side}',self.avatar)
         app.router.add_post('/api/{method}',self.api)
         # MG_MINI_CHESS_BRIDGE_62817 | Shares Chess origin, TLS and tunnel.
         from ..mini_bet.chess_bridge import mount_chess
@@ -264,7 +266,7 @@ class WebChess:
 
     async def index(self,request):
         data=(BASE/'static/index.html').read_bytes()
-        return web.Response(body=data,content_type='text/html',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors https://web.telegram.org https://*.telegram.org"})
+        return web.Response(body=data,content_type='text/html',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors https://web.telegram.org https://*.telegram.org"})
     async def script(self,request):
         return web.FileResponse(BASE/'static/app.js',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
     async def banner(self,request):
@@ -283,6 +285,36 @@ class WebChess:
         return web.FileResponse(BASE/'static/sfx'/name,
             headers={'Cache-Control':'public, max-age=604800, immutable',
                      'X-Content-Type-Options':'nosniff'})
+
+    async def piece(self,request):
+        name=request.match_info.get('name','')
+        if not re.fullmatch('[wb][KQRBNP]\\.svg',name):raise web.HTTPNotFound()
+        return web.FileResponse(BASE/'static/pieces'/name,headers={'Cache-Control':'public, max-age=604800, immutable',
+            'Content-Type':'image/svg+xml','X-Content-Type-Options':'nosniff'})
+
+    async def avatar(self,request):
+        """Player photo for the board bars. initData travels in a header and is verified."""
+        room=request.match_info.get('room','');side=request.match_info.get('side','')
+        if not re.fullmatch('[0-9a-f]{16}',room) or side not in ('white','black'):raise web.HTTPNotFound()
+        try:
+            user=verify_init_data(request.headers.get('X-Init-Data',''),self.feature.bot.token)
+        except InvalidInitData:
+            return web.Response(status=401)
+        if not self._rate(user['id']):return web.Response(status=429)
+        s=await self.feature.store.get(room)
+        if not s or user['id'] not in (s.get('owner_id'),s.get('black_id'),s.get('target_id')) and not (
+                s.get('mode')=='pvp' and s.get('black_id') is None):
+            return web.Response(status=404)
+        target=s.get(side+'_id')
+        if not isinstance(target,int) or target<=0:return web.Response(status=404)
+        try:
+            from ..native_avatar_v62881 import user_photo_from_service
+            raw=await asyncio.wait_for(user_photo_from_service(self.feature.service,target),timeout=12)
+        except Exception:
+            raw=None
+        if not raw:return web.Response(status=404,headers={'Cache-Control':'private, max-age=300'})
+        kind='image/png' if raw[:4]==b'\x89PNG' else 'image/webp' if raw[8:12]==b'WEBP' else 'image/jpeg'
+        return web.Response(body=raw,content_type=kind,headers={'Cache-Control':'private, max-age=1800','X-Content-Type-Options':'nosniff'})
 
     def _rate(self,uid):
         now=time.monotonic();bucket=self._rates.get(uid)
@@ -330,7 +362,7 @@ class WebChess:
             self._watches.pop(old).set()
     async def api(self,request):
         method=request.match_info['method']
-        if method not in ('state','create','accept','move','undo','resign','undo_answer','watch'):
+        if method not in ('state','create','accept','move','undo','resign','undo_answer','draw','draw_answer','watch'):
             return web.json_response({'error':'Unknown action'},status=404)
         if request.content_type!='application/json':return web.json_response({'error':'JSON required'},status=415)
         try:
@@ -345,7 +377,7 @@ class WebChess:
             if method=='watch':
                 return await self.watch(room,uid,body,user)
             result=await self.feature.action(method,room,uid,body,user=user)  # BEHANC_CHESS_62769
-            if method in ('create','accept','move','undo','resign','undo_answer'):
+            if method in ('create','accept','move','undo','resign','undo_answer','draw','draw_answer'):
                 self.notify(room)
             return web.json_response(result,headers={'Cache-Control':'no-store'})
         except InvalidInitData as exc:return web.json_response({'error':str(exc)},status=401)

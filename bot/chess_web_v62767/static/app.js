@@ -1,248 +1,232 @@
-/* chess · verified identity on the server, reconnect and player names */
+/* Behanc chess · chess.com-style mobile board, verified Telegram identity, calm reconnects */
 (()=>{'use strict';
-const T=window.Telegram?.WebApp,params=new URLSearchParams(location.search),room=params.get('room');
-const $=id=>document.getElementById(id),files='abcdefgh';
-const symbols=Object.fromEntries(Object.entries({P:'♟',N:'♞',B:'♝',R:'♜',Q:'♛',K:'♚'}).flatMap(([k,v])=>[[k,v+'\uFE0E'],[k.toLowerCase(),v+'\uFE0E']]));let animated='';
-function initials(n){return String(n||'?').replace(/^@/,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?'}
-let game=null,sel=null,flipped=false,busy=false,loading=false;
+const T=window.Telegram?.WebApp,room=new URLSearchParams(location.search).get('room');
+const $=id=>document.getElementById(id),FILES='abcdefgh',VAL={p:1,n:3,b:3,r:5,q:9,k:0};
 const delay=t=>new Promise(ok=>setTimeout(ok,t));
-function sentence(v){if(typeof v!=='string')return v;if(game&&[game.white_name,game.black_name].some(n=>n&&v.startsWith(n)))return v;return v.replace(/^(\s*)([a-zà-öø-ÿ])/,(_,w,c)=>w+c.toUpperCase());}
-function buttonTone(label,primary){const k=String(label).toLowerCase();if(/\b(accept|confirm|join|start|save|yes|play)\b/.test(k)&&primary)return 'success';if(/\b(resign|cancel|delete|remove|decline|stop|quit|no|not now)\b/.test(k))return 'warn';return 'primary';}
-function hide(){$('overlay').classList.add('hidden')}
-function modal(title,detail,actions){
-  $('modalTitle').textContent=sentence(title);$('modalText').textContent=sentence(detail);
-  $('modalActions').replaceChildren();
-  for(const [label,fn,primary] of actions){
-    const b=document.createElement('button');b.className='btn '+buttonTone(label,primary);b.textContent=sentence(label);
-    b.onclick=fn;$('modalActions').append(b);
-  }
-  $('overlay').classList.remove('hidden');
-}
-function statusInfo(title,details){modal(title,details,[])}
-class ApiError extends Error{constructor(message,status){super(message);this.status=status}}
-function authData(){return T?.initData||''}
-async function api(method,extra={}){
-  const data=authData();
-  if(!data)throw new ApiError('open chess from the latest button in your bot private chat.',401);
-  for(let attempt=0;attempt<3;attempt++){
-    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),14000);
-    try{
-      const reply=await fetch('/api/'+method,{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({room,initData:authData(),...extra}),
-        cache:'no-store',signal:abort.signal
-      });
-      const payload=await reply.json();
-      if(!reply.ok)throw new ApiError(payload.error||'Request unavailable',reply.status);
-      return payload;
-    }catch(e){
-      // Never retry a rejected signature; retries must not circumvent authentication.
-      if(e.status===401||e.status===403||e.status===400)throw e;
-      if(attempt===2)throw e;
-      await delay(350*(attempt+1));
-    }finally{clearTimeout(timer)}
-  }
-}
-function showFailure(e){
-  if(e.status===401||e.status===403){
-    statusInfo('open through telegram',
-      'your telegram session could not be verified. close this window and open a fresh invitation.');
-  }else{
-    modal('connection interrupted','the server could not be reached. retry or reopen a fresh invitation in the bot.',[[
-      'retry',()=>{hide();refresh()},true
-    ]]);
-  }
-}
-function decodeFen(fen){
-  const data={};const ranks=fen.split(' ')[0].split('/');
-  for(let r=0;r<8;r++){let col=0;for(const p of ranks[r]){
-    if(p>='1'&&p<='8')col+=Number(p);else{data[files[col]+(8-r)]=p;col++}
-  }}return data;
-}
-function currentId(){return T?.initDataUnsafe?.user?.id||null}
-function render(){
-  if(!game)return;
-  const pieces=decodeFen(game.fen),board=$('board');board.replaceChildren();
-  const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
-  const cols=flipped?[...files].reverse():[...files];
-  const last=game.last_move?.uci||'';
-  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
-    const name=cols[c]+ranks[r],piece=pieces[name],sq=document.createElement('button');
-    sq.type='button';sq.className='sq '+(((files.indexOf(name[0])+Number(name[1]))%2)?'dark':'light');
-    if(last&&(name===last.slice(0,2)||name===last.slice(2,4)))sq.classList.add('last');
-    if(sel===name)sq.classList.add('selected');
-    if(sel&&game.legal?.[sel]?.some(to=>to.slice(0,2)===name))sq.classList.add(piece?'capture':'target');
-    sq.setAttribute('aria-label',name+(piece?' '+piece:''));
-    if(piece){const node=document.createElement('span');node.className='piece '+(piece===piece.toUpperCase()?'white':'black');node.textContent=symbols[piece];sq.append(node)}
-    if(c===7||r===7){const axis=document.createElement('span');axis.className='coord';axis.textContent=c===7?String(ranks[r]):cols[c];sq.append(axis)}
-    sq.dataset.sq=name;sq.onclick=()=>selectSquare(name,piece);board.append(sq);
-  }
-  const finished=!!game.result;
-  $('status').textContent=sentence(finished?'match finished':game.mode==='select'?'choose a mode':game.mode==='pvp'&&!game.black_id?'waiting for opponent':game.turn==='white'?'white to move':'black to move');
-  $('players').textContent=finished?'':(game.mode==='engine'?'vs engine':game.mode==='pvp'?'pvp':'');
-  $('nWhite').textContent=game.white_name;$('nBlack').textContent=game.black_name;
-  $('avWhite').textContent=initials(game.white_name);$('avBlack').textContent=initials(game.black_name);
-  $('pWhite').classList.toggle('on',!finished&&game.turn==='white'&&game.mode!=='select');
-  $('pBlack').classList.toggle('on',!finished&&game.turn==='black'&&game.mode!=='select');
-  $('pBlack').style.order=flipped?3:1;$('pWhite').style.order=flipped?1:3;
-  if(last&&last!==animated){animated=last;const from=board.querySelector(`[data-sq="${last.slice(0,2)}"]`),to=board.querySelector(`[data-sq="${last.slice(2,4)}"]`),p=to?.querySelector('.piece');
-    if(from&&p){const a=from.getBoundingClientRect(),b=to.getBoundingClientRect();p.style.transition='none';p.style.transform=`translate(${a.left-b.left}px,${a.top-b.top}px)`;p.getBoundingClientRect();p.style.transition='';p.style.transform=''}}
-  $('turn').textContent=finished?game.result:(game.mode==='select'?'Live':game.turn==='white'?'White to move':'Black to move');
-  $('undo').disabled=!game.moves?.length||finished;$('resign').disabled=game.mode==='select'||finished;
-  $('count').textContent=Math.ceil(game.moves.length/2)+' moves';
-  const history=$('moves');history.replaceChildren();
-  if(!game.moves.length){const n=document.createElement('div');n.className='empty';n.textContent='Awaiting the first move.';history.append(n)}
-  game.moves.forEach((m,i)=>{const span=document.createElement('span');span.textContent=(i%2===0?`${Math.floor(i/2)+1}.  `:'')+m.san;history.append(span)});
-  if(finished){
-    $('hint').textContent=sentence(game.result_message||'The match has finished.');
-    modal('match finished',game.result_message||'the match has finished.',[['Close',hide,true]]);
-  }else if(game.mode==='select'){
-    if(currentId()===game.owner_id)modal('choose your match','play against a member or the local chess engine.',[
-      ['player vs player',()=>changeMode('pvp'),true],['play vs engine',()=>changeMode('engine'),false]
-    ]);
-    else statusInfo('waiting for player',`${game.white_name} is choosing the game mode.`);
-    $('hint').textContent='Choose PvP or play vs engine.';
-  }else if(game.mode==='pvp'&&!game.black_id){
-    $('hint').textContent=`${game.white_name} challenged ${game.black_name}.`;
-    if(game.can_accept)modal('pvp invitation',`${game.white_name} has challenged you to a chess match. Play as Black?`,[
-      ['accept challenge',()=>accept(),true],['not now',hide,false]
-    ]);
-    else if(currentId()===game.owner_id)statusInfo('awaiting opponent',`${game.black_name} must accept the invitation.`);
-    else statusInfo('private challenge','This invitation is reserved for the invited player.');
-  }else if(game.undo_by&&game.undo_by!==currentId()){
-    $('hint').textContent=`${game.white_name} vs ${game.black_name} · Takeback requested.`;
-    modal('undo requested','your opponent wants to undo the last move.',[
-      ['accept',()=>undoAnswer(true),true],['decline',()=>undoAnswer(false),false]
-    ]);
-  }else{
-    $('hint').textContent=game.check?'Check · defend your king.':`${game.white_name} vs ${game.black_name} · Select a piece to move.`;
-    hide();
-  }
-}
-function myTurn(){const uid=currentId();return game?.mode==='engine'?
- uid===game.white_id&&game.turn==='white':
- (game?.turn==='white'?uid===game?.white_id:uid===game?.black_id)}
-function selectSquare(name,piece){
-  mg20UnlockAudio();
-  if(!game||busy||!myTurn()||game.result)return;
-  if(sel&&game.legal?.[sel]?.some(t=>t.slice(0,2)===name)){
-    const choices=game.legal[sel].filter(t=>t.slice(0,2)===name),from=sel;sel=null;
-    if(choices.length>1){
-      modal('promote pawn','choose a piece.',choices.map(to=>[
-        {q:'queen',r:'rook',b:'bishop',n:'knight'}[to.slice(2)]||'queen',
-        ()=>submitMove(from+name+to.slice(2)),to.endsWith('q')
-      ]));
-    }else submitMove(from+name+(choices[0]?.slice(2)||''));return;
-  }
-  sel=piece&&(game.turn==='white'?piece===piece.toUpperCase():piece===piece.toLowerCase())&&game.legal?.[name]?name:null;
-  render();
-}
-async function act(method,extra={}){
-  if(busy)return;busy=true;
-  try{sel=null;mg20RenderState(await api(method,extra))}
-  catch(e){if(e.status===400&&String(e.message).includes('updated'))await refresh();else showFailure(e)}
-  finally{busy=false}
-}
-async function submitMove(uci){hide();await act('move',{uci,version:game.version})}
-async function changeMode(mode){await act('create',{mode})}
-async function accept(){await act('accept')}
-async function undoAnswer(accept){await act('undo_answer',{accept,version:game.version})}
-async function refresh(){
-  if(loading)return;loading=true;
-  try{mg20RenderState(await api('state'))}
-  catch(e){showFailure(e)}finally{loading=false}
-}
-$('flip').onclick=()=>{flipped=!flipped;render()};
-$('undo').onclick=()=>{
-  if(!game)return;
-  const pvp=game.mode==='pvp';
-  modal(pvp?'request undo?':'take back moves?',pvp?'your opponent must approve the takeback.':'undo the last exchange.',[
-    [pvp?'request undo':'undo',()=>act('undo',{version:game.version}),true],['cancel',hide,false]
-  ]);
-};
-$('resign').onclick=()=>{if(!game)return;modal('resign this game?','this action is permanent.',[
-  ['resign game',()=>act('resign',{version:game.version}),true],['cancel',hide,false]
-])};
-if(T){T.ready();T.expand();T.setHeaderColor?.('#08090b');T.setBackgroundColor?.('#08090b');try{T.requestFullscreen?.()}catch{}}
-if(!room||!/^[a-f0-9]{16}$/.test(room))statusInfo('invalid invitation','open the latest chess invitation from the group.');
-else{
-  statusInfo('connecting to chess','verifying your telegram session…');
-  // WebView initData is sometimes injected shortly after the script is loaded.
-  (async()=>{for(let i=0;i<12&&!authData();i++)await delay(180);await refresh()})();
-}
-setInterval(()=>{
-  if(busy||loading||!game||game.result||document.visibilityState!=='visible')return;
-  api('state').then(s=>{if(s.version!==game.version||s.white_name!==game.white_name||s.black_name!==game.black_name){mg20RenderState(s)}}).catch(()=>{});
-},7000);
+let game=null,sel=null,flipped=null,busy=false,online=true,fails=0,pending=null,drag=null,shownResult=null,dismissed='';
+const avatars={};
 
-  /* MG20_CHESS_MUSIC_62820 */
-/* MG20: near-real-time chess with bounded long-poll; no duplicate moves. */
-let mg20WatchStarted=false,mg20WatchSupported=true,mg20Audio=null,mg20AudioBuffers={},mg20AudioRequested=new Set();
-function mg20UnlockAudio(){
-  try{
-    const AC=window.AudioContext||window.webkitAudioContext;
-    if(!AC)return;
-    if(!mg20Audio)mg20Audio=new AC();
-    if(mg20Audio.state!=='running')mg20Audio.resume().catch(()=>{});
-    for(const name of ['move','capture']){
-      if(mg20AudioBuffers[name]||mg20AudioRequested.has(name))continue;
-      mg20AudioRequested.add(name);
-      fetch('/sfx/'+name+'_v62820.wav',{cache:'force-cache'})
-        .then(r=>{if(!r.ok)throw Error('sound unavailable');return r.arrayBuffer()})
-        .then(b=>mg20Audio.decodeAudioData(b)).then(b=>mg20AudioBuffers[name]=b)
-        .catch(()=>{mg20AudioRequested.delete(name)});
-    }
-  }catch(e){/* audio optional; chess remains fully functional */}
-}
-function mg20PlaySound(capture){
-  try{
-    const sound=mg20AudioBuffers[capture?'capture':'move'];
-    if(!mg20Audio||mg20Audio.state!=='running')return;
-    if(!sound){
-      // Instant fallback for the first move while high-fidelity assets preload.
-      const oscillator=mg20Audio.createOscillator(),level=mg20Audio.createGain(),now=mg20Audio.currentTime;
-      oscillator.type='triangle';oscillator.frequency.setValueAtTime(capture?340:610,now);
-      oscillator.frequency.exponentialRampToValueAtTime(capture?170:345,now+.075);
-      level.gain.setValueAtTime(.045,now);
-      level.gain.exponentialRampToValueAtTime(.001,now+.12);
-      oscillator.connect(level);level.connect(mg20Audio.destination);
-      oscillator.start(now);oscillator.stop(now+.125);return;
-    }
-    const s=mg20Audio.createBufferSource(),gain=mg20Audio.createGain();
-    s.buffer=sound;gain.gain.value=.32;s.connect(gain);gain.connect(mg20Audio.destination);s.start();
-  }catch(e){/* never block a move for audio */}
-}
-function mg20RenderState(next){
-  if(!next)return;
-  const previous=game;
-  const oldMoves=previous?.moves?.length||0;
-  const newMoves=next.moves?.length||0;
-  if(previous&&newMoves>oldMoves&&next.last_move?.uci!==previous.last_move?.uci){
-    const last=next.moves[newMoves-1],san=String(last?.san||'');
-    mg20PlaySound(san.includes('x'));
-  }
-  game=next;render();
-}
-async function mg20WatchLoop(){
-  if(mg20WatchStarted)return;mg20WatchStarted=true;
-  let fails=0;
-  while(true){
-    if(document.visibilityState!=='visible'||busy||loading||!game||game.result){await delay(350);continue}
-    if(!mg20WatchSupported){await delay(900);continue}
+/* ---------- api: verified on every call, retries with backoff, idempotent moves ---------- */
+class ApiError extends Error{constructor(m,s){super(m);this.status=s}}
+const auth=()=>T?.initData||'';
+async function api(method,extra={},tries=4){
+  if(!auth())throw new ApiError('Open chess from the bot button.',401);
+  for(let i=0;;i++){
+    const ab=new AbortController(),tm=setTimeout(()=>ab.abort(),method==='watch'?16000:10000);
     try{
-      const next=await api('watch',{version:game.version});
-      fails=0;
-      if(!busy&&!loading&&game&&(next.version!==game.version||next.black_id!==game.black_id||next.undo_by!==game.undo_by)){
-        mg20RenderState(next);
-      }
+      const r=await fetch('/api/'+method,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:ab.signal,
+        body:JSON.stringify({room,initData:auth(),...extra})});
+      let data={};try{data=await r.json()}catch{}
+      if(!r.ok)throw new ApiError(data.error||'Server unavailable',r.status);
+      setOnline(true);return data;
     }catch(e){
-      if(e.status===404||e.status===400&&/Unknown action/.test(String(e.message))){mg20WatchSupported=false;break}
-      fails=Math.min(5,fails+1);
-      await delay(Math.min(8000,400*Math.pow(2,fails)));
-    }
+      if([400,401,403,404,429].includes(e.status))throw e;
+      setOnline(false);
+      if(i>=tries-1)throw e;
+      await delay(Math.min(6000,500*2**i));
+    }finally{clearTimeout(tm)}
   }
+}
+function setOnline(ok){
+  if(ok){fails=0;if(!online){online=true;$('pill').classList.remove('show');refresh()}return}
+  if(++fails>=2){online=false;$('pillText').textContent='Reconnecting…';$('pill').classList.add('show')}
+}
+let toastT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2200)}
+
+/* ---------- board model ---------- */
+function decode(fen){const out={},rows=fen.split(' ')[0].split('/');
+  rows.forEach((row,r)=>{let c=0;for(const ch of row){if(/\d/.test(ch))c+=+ch;else{out[FILES[c]+(8-r)]=ch;c++}}});return out}
+const me=()=>T?.initDataUnsafe?.user?.id||game?.viewer_id||null;
+const isWhite=p=>p===p.toUpperCase();
+function mySide(){if(!game)return null;const u=me();if(u===game.white_id)return 'white';if(u===game.black_id)return 'black';return null}
+function myTurn(){return !!game&&!game.result&&(game.mode==='engine'||game.mode==='pvp'&&game.black_id)&&mySide()===game.turn&&!game.undo_by}
+function sqXY(name){let c=FILES.indexOf(name[0]),r=8-+name[1];if(flipped){c=7-c;r=7-r}return [c,r]}
+function sqAt(x,y){const b=$('wrap').getBoundingClientRect(),s=b.width/8;let c=Math.floor((x-b.left)/s),r=Math.floor((y-b.top)/s);
+  if(c<0||c>7||r<0||r>7)return null;if(flipped){c=7-c;r=7-r}return FILES[c]+(8-r)}
+
+/* ---------- layout: biggest square board the viewport allows ---------- */
+function layout(){const st=document.querySelector('.stage').getBoundingClientRect();
+  const bs=Math.floor(Math.min(innerWidth,st.height-112)/8)*8;document.documentElement.style.setProperty('--bs',Math.max(200,bs)+'px')}
+addEventListener('resize',layout);T?.onEvent?.('viewportChanged',layout);
+
+/* ---------- rendering ---------- */
+function buildSquares(){const b=$('board');b.replaceChildren();
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const d=document.createElement('div');b.append(d)}}
+function paintSquares(){
+  const sq=[...$('board').children],last=game?.last_move?.uci||'',legal=sel&&game?.legal?.[sel]||[],pcs=decode(game.fen);
+  let checkSq=null;if(game.check){const k=game.turn==='white'?'K':'k';checkSq=Object.keys(pcs).find(n=>pcs[n]===k)}
+  sq.forEach((d,i)=>{let c=i%8,r=Math.floor(i/8);if(flipped){c=7-c;r=7-r}const n=FILES[c]+(8-r);
+    d.className='sq '+((c+r)%2?'d':'l');d.dataset.sq=n;
+    if(last&&(n===last.slice(0,2)||n===last.slice(2,4)))d.classList.add('last');
+    if(n===sel)d.classList.add('sel');
+    if(legal.some(t=>t.slice(0,2)===n))d.classList.add(pcs[n]?'ring':'dot');
+    if(n===checkSq)d.classList.add('check');
+    d.replaceChildren();
+    if(i%8===0){const e=document.createElement('span');e.className='co rk';e.textContent=n[1];d.append(e)}
+    if(i>=56){const e=document.createElement('span');e.className='co fl';e.textContent=n[0];d.append(e)}
+  })}
+function placePieces(pcs,animate){
+  const layer=$('pieces'),old=new Map([...layer.children].map(e=>[e.dataset.sq,e]));
+  const from=animate?.slice(0,2),to=animate?.slice(2,4);layer.replaceChildren();
+  for(const [n,p] of Object.entries(pcs)){const e=document.createElement('div');e.className='pc';e.dataset.sq=n;
+    e.style.backgroundImage=`url(/pieces/${isWhite(p)?'w':'b'}${p.toUpperCase()}.svg)`;
+    const [c,r]=sqXY(n);e.style.left=c*12.5+'%';e.style.top=r*12.5+'%';layer.append(e);
+    if(n===to&&from&&old.has(from)){const [c0,r0]=sqXY(from),s=$('wrap').clientWidth/8;
+      e.classList.add('still');e.style.transform=`translate(${(c0-c)*s}px,${(r0-r)*s}px)`;e.getBoundingClientRect();
+      e.classList.remove('still');e.style.transform=''}}
+}
+function captured(pcs){const start={p:8,n:2,b:2,r:2,q:1},have={};for(const p of Object.values(pcs))have[p]=(have[p]||0)+1;
+  const lost=c=>Object.keys(start).flatMap(k=>{const key=c==='w'?k.toUpperCase():k;return Array(Math.max(0,start[k]-(have[key]||0))).fill(k)});
+  const wl=lost('w'),bl=lost('b'),sum=a=>a.reduce((s,k)=>s+VAL[k],0);return {byWhite:bl,byBlack:wl,diff:sum(bl)-sum(wl)}}
+function capRow(el,list,color,adv){el.replaceChildren();let prev='';
+  for(const k of ['q','r','b','n','p'].flatMap(k=>list.filter(x=>x===k))){const i=document.createElement('img');i.src=`/pieces/${color}${k.toUpperCase()}.svg`;i.alt='';if(color==='b')i.classList.add('bk');if(prev&&prev!==k)i.classList.add('gap');prev=k;el.append(i)}
+  if(adv>0){const d=document.createElement('span');d.className='d';d.textContent='+'+adv;el.append(d)}}
+const initials=n=>String(n||'?').replace(/^@/,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>[...w][0]).join('').toUpperCase()||'?';
+function setAvatar(el,side){
+  const id=game[side+'_id'],name=game[side+'_name'];el.textContent=initials(name);
+  const a=avatars[side];if(a&&a.id===id&&a.url){el.style.backgroundImage=`url(${a.url})`;el.classList.add('img');return}
+  el.style.backgroundImage='';el.classList.remove('img');
+  if(!(id>0)||a&&a.id===id)return;avatars[side]={id};
+  fetch(`/avatar/${room}/${side}`,{headers:{'X-Init-Data':auth()},cache:'default'}).then(r=>r.ok?r.blob():null)
+    .then(b=>{if(b&&avatars[side].id===id){avatars[side].url=URL.createObjectURL(b);if(/^res/.test($('sheet').dataset.k||''))$('sheet').dataset.k='';render()}}).catch(()=>{avatars[side]=null});
+}
+function bar(pos,side){
+  const S=pos==='top'?'Top':'Bot',cap=captured(decode(game.fen));
+  $('n'+S).textContent=game[side+'_name']||'—';
+  const r=game[side+'_rating'],eng=side==='black'&&game.mode==='engine';
+  $('r'+S).textContent=eng?'':r?`(${r})`:'';
+  setAvatar($('av'+S),side);
+  capRow($('c'+S),side==='white'?cap.byWhite:cap.byBlack,side==='white'?'b':'w',side==='white'?cap.diff:-cap.diff);
+  const on=!game.result&&game.mode!=='select'&&game.turn===side&&!(game.mode==='pvp'&&!game.black_id);
+  $('bar'+S).classList.toggle('on',on);
+  $('t'+S).textContent=on?(mySide()===side?'Your move':eng?'Thinking':'To move'):'';
+}
+function strip(){const s=$('strip');s.replaceChildren();
+  if(!game.moves.length){const e=document.createElement('span');e.className='e';e.textContent='No moves yet';s.append(e);return}
+  game.moves.forEach((m,i)=>{if(i%2===0){const n=document.createElement('span');n.className='no';n.textContent=(i/2+1)+'.';s.append(n)}
+    const e=document.createElement('span');e.textContent=m.san;if(i===game.moves.length-1)e.className='cur';s.append(e)});
+  s.scrollLeft=s.scrollWidth}
+function render(anim){
+  if(!game)return;if(flipped===null)flipped=mySide()==='black';
+  const bottom=flipped?'black':'white',top=flipped?'white':'black';
+  paintSquares();placePieces(decode(game.fen),anim);bar('top',top);bar('bot',bottom);strip();
+  $('mode').textContent=game.mode==='engine'?'vs engine':game.mode==='pvp'?'rated · pvp':'';
+  const playing=!game.result&&game.mode!=='select'&&!!mySide();
+  $('undo').disabled=!playing||!game.moves.length;$('resign').disabled=!playing||!game.moves.length&&game.mode==='pvp'&&!game.black_id;
+  $('draw').disabled=!playing||game.mode!=='pvp'||!game.black_id||game.draw_by===me();
+  sheets();
 }
 
-document.addEventListener('pointerdown',mg20UnlockAudio,{once:true,passive:true});
-mg20WatchLoop();
+/* ---------- sheets (modals) ---------- */
+function sheet(nodes){$('sheet').replaceChildren(Object.assign(document.createElement('div'),{className:'grab'}),...nodes);$('overlay').classList.remove('hidden')}
+function hide(){$('overlay').classList.add('hidden');$('sheet').dataset.k=''}
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+function buttons(list){const w=el('div','btns');for(const [t,fn,p] of list){const b=el('button','btn'+(p?' primary':''),t);b.onclick=fn;w.append(b)}return w}
+function show(key,title,text,list,extra=[]){if($('sheet').dataset.k===key&&!$('overlay').classList.contains('hidden'))return;
+  sheet([el('h2','',title),...(text?[el('p','',text)]:[]),...extra,buttons(list)]);$('sheet').dataset.k=key}
+function playerCard(side,win){const p=el('div','p'+(win?' win':'')),a=el('div','av');a.style.backgroundImage='';
+  const av=avatars[side];a.textContent=initials(game[side+'_name']);if(av?.url){a.style.backgroundImage=`url(${av.url})`;a.classList.add('img')}
+  const d=game.rating_delta?.[side],r=game[side+'_rating'],pr=el('div','pr');
+  if(r&&!(side==='black'&&game.mode==='engine')){pr.textContent=r+' ';if(d!=null){const s=el('span',d>=0?'up':'dn',(d>=0?'+':'−')+Math.abs(d));pr.append(s)}}
+  p.append(a,el('div','pn',game[side+'_name']||'—'),pr);return p}
+function reason(){const none=!Object.keys(game.legal||{}).length;
+  if(game.result==='1/2-1/2')return none?'by stalemate':'by agreement';return none&&game.check?'by checkmate':'by resignation'}
+function sheets(){
+  const u=me(),side=mySide();
+  if(game.result){
+    if(dismissed===game.id+game.result)return hide();
+    const w=game.result==='1-0'?'white':game.result==='0-1'?'black':null;
+    const title=!w?'Draw':side===w?'You won':side?'You lost':(game[w+'_name']+' won');
+    const vs=el('div','vs');vs.append(playerCard('white',w==='white'),el('div','x',game.result==='1/2-1/2'?'½–½':game.result.replace('-','–')),playerCard('black',w==='black'));
+    return show('res'+game.result+(game.rating_delta?1:0),title,reason(),[['Close',()=>{dismissed=game.id+game.result;hide()},true]],[vs]);
+  }
+  if(game.mode==='select'){
+    if(u===game.owner_id)return show('mode','New game','Play a member of the group or the engine.',[['Play a member',()=>act('create',{mode:'pvp'}),true],['Play the engine',()=>act('create',{mode:'engine'})]]);
+    return show('wait-mode','Waiting',`${game.white_name} is choosing the game.`,[]);
+  }
+  if(game.mode==='pvp'&&!game.black_id){
+    if(game.can_accept)return show('accept','Chess challenge',`${game.white_name} challenged you. You play black.`,[['Accept',()=>act('accept'),true],['Not now',hide]]);
+    if(u===game.owner_id)return show('wait-opp','Waiting for opponent','The game starts as soon as your challenge is accepted.',[]);
+    return show('private','Private challenge','This invitation is for another player.',[]);
+  }
+  if(game.undo_by&&game.undo_by!==u&&side)return show('undo'+game.version,'Takeback requested','Your opponent wants to undo the last move.',[['Accept',()=>act('undo_answer',{accept:true,version:game.version}),true],['Decline',()=>act('undo_answer',{accept:false,version:game.version})]]);
+  if(game.draw_by&&game.draw_by!==u&&side)return show('draw'+game.version,'Draw offered','Your opponent offers a draw.',[['Accept draw',()=>act('draw_answer',{accept:true,version:game.version}),true],['Decline',()=>act('draw_answer',{accept:false,version:game.version})]]);
+  if(!['promo','confirm'].includes($('sheet').dataset.k))hide();
+}
+
+/* ---------- input: tap and drag ---------- */
+function targets(from){return game?.legal?.[from]||[]}
+function tryMove(from,to){const ch=targets(from).filter(t=>t.slice(0,2)===to);if(!ch.length)return false;
+  sel=null;if(ch.length>1){promo(from,to);return true}submit(from+to);return true}
+function promo(from,to){const c=mySide()==='white'?'w':'b',w=el('div','promo');
+  for(const k of ['q','r','b','n']){const b=el('button');b.style.backgroundImage=`url(/pieces/${c}${k.toUpperCase()}.svg)`;b.onclick=()=>{hide();submit(from+to+k)};w.append(b)}
+  sheet([el('h2','','Promote'),w,buttons([['Cancel',()=>{hide();render()}]])]);$('sheet').dataset.k='promo'}
+function mine(n){const p=decode(game.fen)[n];return p&&(isWhite(p)?'white':'black')===game.turn}
+const wrap=$('wrap');
+wrap.addEventListener('pointerdown',e=>{
+  if(!myTurn()||busy)return;const n=sqAt(e.clientX,e.clientY);if(!n)return;
+  if(sel&&n!==sel&&tryMove(sel,n))return;
+  if(mine(n)&&targets(n).length){sel=n;paintSquares();const pc=$('pieces').querySelector(`[data-sq="${n}"]`);
+    drag={n,pc,x:e.clientX,y:e.clientY,moved:false};wrap.setPointerCapture(e.pointerId)}
+  else{sel=null;paintSquares()}
+});
+wrap.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<6)return;drag.moved=true;drag.pc?.classList.add('drag');
+  if(drag.pc)drag.pc.style.transform=`translate(${dx}px,${dy}px)`;
+  const h=sqAt(e.clientX,e.clientY);document.querySelectorAll('.sq.hover').forEach(s=>s.classList.remove('hover'));
+  if(h&&targets(drag.n).some(t=>t.slice(0,2)===h))document.querySelector(`.sq[data-sq="${h}"]`)?.classList.add('hover')});
+function endDrag(e){if(!drag)return;const d=drag;drag=null;document.querySelectorAll('.sq.hover').forEach(s=>s.classList.remove('hover'));
+  if(!d.moved)return;const to=sqAt(e.clientX,e.clientY);
+  if(d.pc){d.pc.classList.remove('drag');d.pc.classList.add('still')}
+  if(to&&to!==d.n&&tryMove(d.n,to))return;
+  if(d.pc){d.pc.style.transform='';d.pc.getBoundingClientRect();d.pc.classList.remove('still')}}
+wrap.addEventListener('pointerup',endDrag);wrap.addEventListener('pointercancel',endDrag);
+
+/* ---------- actions ---------- */
+function optimistic(uci){const p=decode(game.fen),from=uci.slice(0,2),to=uci.slice(2,4),pc=p[from];delete p[from];
+  p[to]=uci[4]?(isWhite(pc)?uci[4].toUpperCase():uci[4]):pc;
+  if(pc.toLowerCase()==='k'&&Math.abs(FILES.indexOf(from[0])-FILES.indexOf(to[0]))===2){const r=to[1],k=to[0]==='g';const rf=(k?'h':'a')+r,rt=(k?'f':'d')+r;p[rt]=p[rf];delete p[rf]}
+  if(pc.toLowerCase()==='p'&&from[0]!==to[0]&&!decode(game.fen)[to])delete p[to[0]+from[1]];
+  return p}
+async function submit(uci){
+  if(busy)return;const mid=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  const ghost=optimistic(uci),dragged=$('pieces').querySelector('.pc.still');
+  game={...game,legal:{},last_move:{uci}};paintSquares();placePieces(ghost,dragged?null:uci);T?.HapticFeedback?.selectionChanged?.();
+  pending={uci,mid,version:game.version};await act('move',{uci,mid,version:pending.version},true);pending=null}
+async function act(method,extra={},keepSheet=false){
+  if(busy)return;busy=true;if(!keepSheet)hide();
+  try{apply(await api(method,extra,method==='move'?6:3))}
+  catch(e){if(e.status===400&&/updated/i.test(e.message)){toast('Board updated');await refresh(true)}
+    else if(e.status===401)return fatal();else{toast(e.message||'Action failed');await refresh(true)}}
+  finally{busy=false}}
+function apply(next){if(!next||!next.fen)return;const prev=game;game=next;
+  const anim=prev&&next.moves.length>prev.moves.length&&next.last_move?next.last_move.uci:null;
+  render(anim);
+  if(prev&&next.moves.length>prev.moves.length&&mySide()&&next.turn===mySide())T?.HapticFeedback?.impactOccurred?.('light')}
+async function refresh(force){if(busy&&!force)return;try{apply(await api('state',{},2))}catch(e){if(e.status===401||e.status===403)fatal()}}
+function fatal(){show('fatal','Open chess from Telegram','Your session could not be verified. Reopen the game from the bot button.',[])}
+
+$('flip').onclick=()=>{flipped=!flipped;sel=null;render()};
+$('undo').onclick=()=>{const pvp=game.mode==='pvp';show('confirm',pvp?'Request a takeback?':'Take back?',pvp?'Your opponent must approve.':'Undo your last move and the engine reply.',
+  [[pvp?'Request takeback':'Take back',()=>act('undo',{version:game.version}),true],['Cancel',hide]])};
+$('draw').onclick=()=>show('confirm','Offer a draw?','Your opponent can accept or decline.',[['Offer draw',()=>act('draw',{version:game.version}).then(()=>toast('Draw offered')),true],['Cancel',hide]]);
+$('resign').onclick=()=>show('confirm','Resign this game?','This ends the game and counts as a loss.',[['Resign',()=>act('resign',{version:game.version}),true],['Cancel',hide]]);
+
+/* ---------- live sync: long-poll with backoff, resync on focus ---------- */
+async function watch(){let back=0;
+  for(;;){
+    if(document.visibilityState!=='visible'||busy||!game||game.result){await delay(500);continue}
+    try{const n=await api('watch',{version:game.version},1);back=0;if(!busy&&(n.version!==game.version||n.black_id!==game.black_id))apply(n)}
+    catch(e){if(e.status===401)return fatal();back=Math.min(5,back+1);await delay(Math.min(10000,600*2**back))}
+  }}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
+addEventListener('focus',()=>refresh());addEventListener('online',()=>refresh());
+
+if(T){T.ready();T.expand();T.setHeaderColor?.('#120709');T.setBackgroundColor?.('#120709');T.setBottomBarColor?.('#120709');T.disableVerticalSwipes?.()}
+buildSquares();layout();
+if(!room||!/^[a-f0-9]{16}$/.test(room))show('bad','Invitation not found','Open the latest chess invitation from the group.',[]);
+else (async()=>{for(let i=0;i<15&&!auth();i++)await delay(150);
+  for(let i=0;!game;i++){try{apply(await api('state',{},3))}catch(e){if([401,403,404].includes(e.status)||e.status===400)
+    {if(e.status===401)return fatal();return show('err','Game unavailable',e.message,[])}await delay(Math.min(8000,1000*2**i))}}
+  watch()})();
 })();
