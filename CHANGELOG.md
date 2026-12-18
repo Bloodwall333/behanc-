@@ -1,5 +1,12 @@
 # Changelog
 
+## 7.6.2
+
+- `/cf` com moeda nova: moeda 3D de metal de verdade (borda serrilhada, aro chanfrado, relevo, brilho que corre pela face). Cara em ouro com o olho do Behanc e íris de esmalte vinho; coroa em prata com uma coroa e joias vinho. Escrito BEHANC e HEADS/TAILS no aro.
+- Giro novo: a moeda vira no próprio eixo com perspectiva e desfoque de movimento, cresce um pouco na direção da tela e assenta com uma balançadinha. Fica centrada, não sobe mais.
+- Continua sendo sticker de vídeo (512 px, 30 fps, 2,5 s, menos de 256 KB), enviado uma vez e reaproveitado pelo `file_id`: custo zero no tablet. O cache antigo se renova sozinho (hash mudou).
+- `scripts/render_coin.py` gera as moedas (só no PC de desenvolvimento).
+
 ## 7.6.1
 
 - Olho torto/rasgado no Termux: quadros grandes chegavam em pedaços e o Termux desenhava metade velha, metade nova. Quadros agora 3 a 5 vezes menores (fundo sem pulso, íris em anéis lisos, branco do olho iluminado pelo centro, piscada barata), e cada quadro vai entre marcadores de saída sincronizada (DEC 2026).

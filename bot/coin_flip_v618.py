@@ -4,8 +4,9 @@ Coin result is sampled with secrets.randbelow(2), never derived from local clock
 user ID, animation, or PRNG state. The selected sticker is uploaded on first use;
 Telegram's returned file_id is reused to keep subsequent sends low-latency.
 
-Rendered with 60 FPS masters and Telegram-compatible 30 FPS VP9 exports.
-Each 2.3-second clip finishes on the result face.
+Since 7.6.2 the clips come from scripts/render_coin.py: a ray-cast two-tone
+metal coin (gold heads, silver tails), 30 FPS VP9 with alpha, 2.5 s, each
+clip ending on the result face.
 """
 from __future__ import annotations
 

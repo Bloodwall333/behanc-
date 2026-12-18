@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776AB">
   <img alt="python-telegram-bot" src="https://img.shields.io/badge/python--telegram--bot-22.8-26A5E4">
-  <img alt="Version" src="https://img.shields.io/badge/version-7.6.1-111111">
+  <img alt="Version" src="https://img.shields.io/badge/version-7.6.2-111111">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Termux%20%7C%20Linux-555555">
 </p>
 
