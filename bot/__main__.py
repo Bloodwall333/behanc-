@@ -199,6 +199,8 @@ async def run(cfg):
     from .ultraviolet.runtime import configure as _configure_ultraviolet_v6262
     _configure_ultraviolet_v6262(service, app)
     service.xp.install(app)
+    from .insights_v77 import install as _install_insights  # /stats /streak /recap /status
+    _install_insights(app, service)
     # MG_CLEAN_QUIZ_OCR_PANEL_62714
     from .clean_suite_v62714.runtime import install as install_clean62714
     install_clean62714(app, service, handlers)

@@ -7,7 +7,8 @@ import logging
 
 LOG = logging.getLogger(__name__)
 RENDER_COMMANDS = frozenset({'w', 'd', 'im', 'gc', 'actv', 'msg', 'cw', 'qw', 'ship', 'q', 'profile',
-                             'reps', 'integrity', 'philosophy', 'sphilosophy', 'top', 'stats', 'rank'})
+                             'reps', 'integrity', 'philosophy', 'sphilosophy', 'top', 'stats', 'rank',
+                             'streak', 'recap', 'status'})
 _seen: dict[int, None] = {}  # recent update ids, insertion-ordered
 
 
