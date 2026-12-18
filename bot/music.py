@@ -238,8 +238,9 @@ class Music:
             self._request_skip = True
             return
         if self._audio_recover_attempts >= self._audio_recover_limit:
-            LOG.warning('MG51 AUDIO | early_eof_after_repair | remaining=%.1fs | no_replay=1', remaining)
-            # Não repetir a faixa nem pular imediatamente para a próxima.
+            LOG.warning('MG51 AUDIO | early_eof_after_repair | remaining=%.1fs | next', remaining)
+            # Never sit in silence: a source that died twice moves to the next track.
+            self._request_skip = True
             return
         if self._audio_resume_pending or now-self._mg51_last_recovery_at < 45:
             return
@@ -331,7 +332,8 @@ class Music:
         task, folder = self._next_prefetch_task, self._next_prefetch_folder
         self._next_prefetch_task = self._next_prefetch_track = self._next_prefetch_folder = None
         try:
-            file = await task
+            # A slow prefetch must never hold the next track hostage.
+            file = await asyncio.wait_for(task, 60)
             if file is not None and file.is_file() and file.stat().st_size > 0:
                 return folder, file
         except asyncio.CancelledError:
@@ -467,11 +469,15 @@ class Music:
             if _mg48_join_task is not None:
                 # Join and download run concurrently; one bounded join attempt.
                 await asyncio.wait_for(_mg48_join_task, timeout=32)
-            deadline = time.monotonic() + 32
+            begin = time.monotonic()
             while not self.s.voice.connected:
                 if self._request_skip or self.current is not track:
                     return
-                if time.monotonic() >= deadline:
+                waited = time.monotonic() - begin
+                # A worker that is still booting (slow under PRoot) gets up to 180 s.
+                diag = getattr(self.s.voice.driver, 'diagnostics', lambda: {})() or {}
+                booting = diag.get('alive') and not diag.get('permanent_error')
+                if waited >= (180 if booting else 32):
                     raise MusicError('Could not join the voice call. Check /call status.')
                 await asyncio.sleep(.15)
             if self._request_skip or self.current is not track:
@@ -660,10 +666,6 @@ class Music:
         from .music_clean_v6256 import send_clean_music
         return await send_clean_music(self, query, user_id, chat_id, progress=progress)
 
-# MG61_FASTSTART_HOOK_62861
-from .music_faststart_v62861 import install as _mg61_install
-_mg61_install(Music)
-del _mg61_install
 
 # BEHANC_MUSIC_REP_62864_1
 from .behanc_v62864.music import wait_tick as _behanc64_wait

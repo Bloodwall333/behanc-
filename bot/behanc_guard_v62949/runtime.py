@@ -73,8 +73,7 @@ class Security:
         self.blocked_plain=0
 
     async def gate(self, update, context):
-        """Earliest handler: hard stop for every text without explicit / or ."""
-        from telegram.ext import ApplicationHandlerStop
+        """Earliest handler: records the command context for the request ledger."""
         message=getattr(update,'effective_message',None)
         if message is None or getattr(update,'callback_query',None):
             # Callback actions are not commands; cannot inherit an earlier actor.
@@ -86,9 +85,7 @@ class Security:
         chat=getattr(message,'chat_id',None)
         msg_id=getattr(message,'message_id',None)
         CURRENT.set((chat,actor,name,msg_id,getattr(message,'message_thread_id',None)) if name else None)
-        if (getattr(message,'text',None) is not None or getattr(message,'caption',None) is not None) and not name:
-            self.blocked_plain+=1
-            raise ApplicationHandlerStop
+        # Plain text must reach moderation, quiz replies, AFK and mentions.
 
     def _allowlisted(self,chat,actor):
         """Optional explicit grants, separate from mute, scoped by group and ID.

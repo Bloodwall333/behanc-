@@ -152,7 +152,7 @@ class Runtime:
         msg = update.effective_message
         if not msg or update.edited_message or not update.message or not msg.text or '\n' in msg.text:
             return
-        if os.getenv('BEHANC_PLAIN_COMMANDS', '1').strip().lower() in ('0','false','off'):
+        if os.getenv('BEHANC_PLAIN_COMMANDS', '0').strip().lower() in ('0','false','off'):
             return
         first, *tail = msg.text.split(None, 1)
         inventory = registered(self.app)

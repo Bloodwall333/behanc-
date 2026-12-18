@@ -20,7 +20,6 @@ COVER_DESCRIPTIONS={
     'xplevelbg':'Fundo da imagem fixa de subida de nível XP.',
     'wcover':'Banner do ranking /w (restrito ao proprietário autorizado).',
     'screencover':'Capa da prévia e dos relatórios de /screen.',
-    'dorkcover':'Capa da página de pesquisa OSINT/dork no Telegraph.',
     'dcover':'Capa definida pelo módulo visual /d, se presente.',
     'acover':'Capa do módulo de atividade, se presente.',
     'cover':'Capa adicional de outro módulo, se presente.',

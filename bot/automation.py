@@ -238,7 +238,7 @@ class Automation:
                 try: await self.tick()
                 except asyncio.CancelledError: raise
                 except Exception as exc: await self.s.errors.record('content_worker',exc)
-                await asyncio.sleep(1)
+                await asyncio.sleep(5)  # schedules are minutes apart; 1 s polling only burned CPU
         finally:
             jobs = list(self.jobs.values())
             for job in jobs: job.cancel()

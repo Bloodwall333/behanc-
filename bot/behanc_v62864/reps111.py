@@ -186,7 +186,7 @@ class Board:
             return
         if str(getattr(msg,'text','')).strip().lower()!='reps':return
         import os
-        if os.getenv('BEHANC_PLAIN_COMMANDS','1').strip().lower() in ('0','off','false'):return
+        if os.getenv('BEHANC_PLAIN_COMMANDS','0').strip().lower() in ('0','off','false'):return
         await self.command(update,context)
 
 

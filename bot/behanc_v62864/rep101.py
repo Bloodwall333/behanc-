@@ -344,7 +344,7 @@ class System:
         if (not msg or getattr(update,'edited_message',None) or not getattr(msg,'text',None)
                 or getattr(msg,'via_bot',None) or getattr(msg,'forward_origin',None)):
             return
-        if os.getenv('BEHANC_PLAIN_COMMANDS','1').strip().lower() in ('0','false','off'):
+        if os.getenv('BEHANC_PLAIN_COMMANDS','0').strip().lower() in ('0','false','off'):
             return
         raw=msg.text.strip()
         if '\n' in raw or len(raw)>120:

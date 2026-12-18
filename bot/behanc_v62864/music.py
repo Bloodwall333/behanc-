@@ -149,17 +149,8 @@ class Music:
             self.last_skip = track
             await original_skip()
             m._behanc64_event.set()
-            # Stop the old audio while a cold next-track download completes.
-            # Re-check ownership UNDER the native lock, so a late pause can
-            # never silence the next track.
-            driver = self.voice.driver
-            self.protect_driver(driver)
-            if driver and m.state == 'playing':
-                async def pause_old():
-                    async with self.native_lock:
-                        if m.current is track and m._request_skip:
-                            await driver.pause(m.chat_id)
-                self.task(pause_old(), 'behanc64_skip_pause')
+            # No pause here: a paused ntgcalls source can carry its muted state
+            # into the next track. The old audio simply plays until the swap.
         self.patch(m, 'skip', skip)
         original_finish=m._finish
         async def finish():
@@ -260,9 +251,10 @@ class Music:
         self.drivers.add(id(driver))
 
     def install_prefetch(self):
+        # Music._maybe_prefetch is the single prefetcher; a second one doubled
+        # yt-dlp load and starved ffmpeg (audible stutter).
+        return
         m = self.m
-        if getattr(m, '_mg61', None) is not None or not callable(getattr(m.media,'download_voice',None)):
-            return
         # Respect a previously installed prefetch manager rather than running
         # two background downloads of the same next track.
         if any('prefetch' in k.lower() and v is not None for k,v in vars(m).items()):

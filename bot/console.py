@@ -377,9 +377,9 @@ class Console:
         self.log_dir = log_dir
         if fps is None:
             try:
-                fps = float(os.environ.get("BEHANC_CONSOLE_FPS", "10"))
+                fps = float(os.environ.get("BEHANC_CONSOLE_FPS", "6"))
             except ValueError:
-                fps = 10.0
+                fps = 6.0
         self.fps = max(2.0, min(float(fps), 20.0))
         self.lines = collections.deque(maxlen=HISTORY)
         self.lock = threading.Lock()

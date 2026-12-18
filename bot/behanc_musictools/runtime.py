@@ -1,6 +1,7 @@
 """Public /find and /tap commands, bounded requests and deleted-command-safe delivery."""
 from __future__ import annotations
 
+import os
 import asyncio
 from collections import OrderedDict
 from html import escape
@@ -141,6 +142,8 @@ class Runtime:
         raise ApplicationHandlerStop
 
     async def bare(self,update,context):
+        if os.getenv('BEHANC_PLAIN_COMMANDS','0').strip().lower() not in ('1','true','on'):
+            return
         msg=update.effective_message
         text=getattr(msg,'text','') if msg else ''
         found=BARE.match(text or '')

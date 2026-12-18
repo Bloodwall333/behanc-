@@ -48,6 +48,8 @@ async def download_private_mp4(*, api_id: int, api_hash: str, bot_token: str,
         raise ValueError('Invalid temporary upload destination.')
 
     try:
+        # First import takes seconds on ARM; keep it off the event loop.
+        await __import__('asyncio').to_thread(__import__('importlib').import_module, 'pyrogram')
         from pyrogram import Client
     except ImportError as exc:
         raise RuntimeError('PyrogramMod must be installed in the bot Python environment.') from exc

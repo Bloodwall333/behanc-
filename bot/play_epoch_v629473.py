@@ -19,7 +19,7 @@ def require_fresh(music, snapshot=None):
     if own is not None and own != latest:
         from .music_media import MusicError
         LOG.info('MG47 stale play request rejected own=%s current=%s', own, latest)
-        raise MusicError('Pedido anterior substituído por um novo /play.')
+        raise MusicError('Replaced by a newer /play.')
     return own
 
 
@@ -57,40 +57,29 @@ def install(obj):
         if update_id is not None and getattr(music, '_play_guard_last_update', None) == update_id:
             _REQUEST_EPOCH.set(music._play_guard_epoch)
             return None
+        # A new /play only retires running auto-playlists; the current track keeps
+        # playing and the request is queued (stopping here caused dead silence).
+        mix = getattr(obj, '_mix107', None)
+        sessions = list(getattr(mix, 'sessions', {}).values()) if mix else []
+        sessions = [s for s in sessions if getattr(s, 'chat', None) == chat.id]
+        if not sessions:
+            return None
         epoch = getattr(music, '_play_guard_epoch', 0) + 1
         music._play_guard_epoch = epoch
         music._play_guard_last_update = update_id
         _REQUEST_EPOCH.set(epoch)
-        LOG.info('MG47 new play generation=%s chat=%s', epoch, chat.id)
-        # Stop all writers, including SoundCloud and YouTube auto-playlist jobs.
-        # An older producer already running cannot enqueue once the epoch changes.
-        mix = getattr(obj, '_mix107', None)
-        sessions = list(getattr(mix, 'sessions', {}).values()) if mix else []
         for session in sessions:
             session.closed = True
             event = getattr(session, 'event', None)
             if event is not None:
                 event.set()
-        # Native stop remains responsible for cleaning/releasing the audio lease.
-        try:
-            await music.stop()
-            # The original Music.stop() always sets _request_skip=True.
-            # If no track is active, run() cannot call _finish() to reset it.
-            # Without this fix, the first new song after an idle stop is skipped.
-            if getattr(music, 'current', None) is None:
-                music._request_skip = False
-        finally:
-            for session in sessions:
-                try:
-                    await asyncio.wait_for(session.close(), timeout=6)
-                except asyncio.TimeoutError:
-                    LOG.warning('MG47 old playlist closure timed out; epoch invalidation remains active')
-                except Exception as exc:
-                    LOG.warning('MG47 old playlist closure kind=%s', type(exc).__name__)
-            if mix:
-                for session in sessions:
-                    if mix.sessions.get(getattr(session, 'chat', None)) is session:
-                        mix.sessions.pop(session.chat, None)
+        for session in sessions:
+            try:
+                await asyncio.wait_for(session.close(), timeout=3)
+            except Exception as exc:
+                LOG.warning('playlist close kind=%s', type(exc).__name__)
+            if mix.sessions.get(session.chat) is session:
+                mix.sessions.pop(session.chat, None)
         # Old task content still cannot enter the new generation after stop.
         require_fresh(music, epoch)
         return None

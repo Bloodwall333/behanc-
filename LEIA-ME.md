@@ -45,6 +45,7 @@ Se o `behanc` mostrar "O Android matou o Behanc (sinal 9)" ou o Termux voltar pa
 
 ## O que mudou na 7.6
 
+- **7.7:** /play não corta mais a música atual (entra na fila), buscas e downloads bem mais rápidos, sem mudo depois do /skip nem silêncio no meio da faixa, voz sobe sem varrer conversas e sem castigo de 15 minutos, moderação volta a ver texto comum, faxina pesada a cada boot e olho a 6 quadros. OSINT removido.
 - **7.6.1:** o olho não sai mais torto ou rasgado no Termux (quadros bem menores, desenhados de uma vez onde o terminal permite) e a tela gasta metade da CPU. As tarefas agendadas (faxina de hora em hora, check de saúde) voltaram a rodar: faltava o `job-queue` do python-telegram-bot.
 - Tela nova: um olho gigante de caracteres, vermelho, igual ao vídeo de referência (cores medidas glifo por glifo). Ele olha em volta, pisca, o fundo pulsa e escurece quando ele pisca, gotas vermelhas escorrem. Feito para o tablet deitado: o olho cresce até onde a altura deixa, sem deformar.
 - O log aparece em branco em lugares aleatórios ao redor do olho, montando letra por letra, e some depois de 14 s (erros, em vermelho, ficam 45 s). Sem barra de memória e status.

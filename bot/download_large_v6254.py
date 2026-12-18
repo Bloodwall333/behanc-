@@ -124,6 +124,8 @@ class EphemeralMTProtoSender:
         if not (api_id and api_hash and token and str(api_id).isdigit()):
             raise RuntimeError('Large uploads require VOICE_API_ID, VOICE_API_HASH and BOT_TOKEN in .env.')
         try:
+            # First import takes seconds on ARM; keep it off the event loop.
+            await __import__('asyncio').to_thread(__import__('importlib').import_module, 'pyrogram')
             from pyrogram import Client
         except ImportError as exc:
             raise RuntimeError('PyrogramMod is not installed in the MediaGuard environment.') from exc

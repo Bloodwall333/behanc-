@@ -1,19 +1,99 @@
-"""Age-based recovery of Media Guard's own abandoned media directories.
+"""Boot purge: wipe Behanc's own leftovers so every start is light.
 
-Only fixed, bot-generated prefixes inside the configured data root are removed.
-Active files are never touched: default retention exceeds the longest playlist.
+Runs once at startup, before any media job exists (the bot holds bot.lock and
+the voice worker has not started), so nothing here can be in use. Only fixed,
+bot-generated names are touched. Databases, sessions, .env and user state stay.
 """
 from __future__ import annotations
 
-import re
+import os
 import shutil
-import time
+import tempfile
 from pathlib import Path
 
-_STAGING = re.compile(r'^(screen_inbox_|screen_|link_delivery_|music_)[a-zA-Z0-9_-]{4,}$')
+# Per-job staging folders inside DATA_DIR.
+_DATA_PREFIXES = ('music_', 'screen_', 'link_delivery_', 'large_download_', 'mg-', 'job_', 'mg105_')
+_DATA_FIXED = ('str29_tmp', 'auto_transcribe_tmp', 'temporary_video', '.mg61_prefetch',
+               '.mg_music_audio_cache_62828', 'voice_runtime/session_leases')
+_KEEP = {'screen_dashboard'}
+# Scratch files the bot leaves in $TMPDIR.
+_TMP_PREFIXES = ('behanc_find_', 'bot_edits_', 'mg_editorial_worker_', 'mg_fig_', 'at594_')
+# Logs that grow without rotation.
+_LOG_DROP = ('diagnostics_v62772', 'LogsBerrank', 'perf_core_v62763.json', 'botapi_v62782.json')
+_LOG_TRIM = ('launcher.log', 'terminal.log')
+_TRIM_BYTES = 512 * 1024
+
+
+def _size(path: Path) -> int:
+    try:
+        if path.is_symlink() or path.is_file():
+            return path.lstat().st_size
+        return sum(p.lstat().st_size for p in path.rglob('*') if not p.is_symlink() and p.is_file())
+    except OSError:
+        return 0
+
+
+def _remove(path: Path) -> int:
+    freed = _size(path)
+    try:
+        if path.is_symlink() or path.is_file():
+            path.unlink()
+        elif path.is_dir():
+            shutil.rmtree(path)
+        else:
+            return 0
+    except OSError:
+        return 0
+    return freed
+
+
+def _trim(path: Path) -> int:
+    """Keep only the tail of an append-only log."""
+    try:
+        size = path.stat().st_size
+        if size <= _TRIM_BYTES:
+            return 0
+        with path.open('rb') as fh:
+            fh.seek(-_TRIM_BYTES, os.SEEK_END)
+            tail = fh.read()
+        path.write_bytes(tail[tail.find(b'\n') + 1:])
+        return size - path.stat().st_size
+    except OSError:
+        return 0
+
+
+def purge(data_dir, log_dir=None, tmp_dir=None) -> dict:
+    data = Path(data_dir)
+    targets = []
+    if data.is_dir():
+        # Staging is always a mkdtemp folder; files like music_pin.json are state.
+        targets += [p for p in data.iterdir() if p.name.startswith(_DATA_PREFIXES)
+                    and p.is_dir() and not p.is_symlink() and p.name not in _KEEP]
+        targets += [data / name for name in _DATA_FIXED]
+        targets += list((data / 'voice_runtime').glob('restarts_*.json'))
+    tmp = Path(tmp_dir or tempfile.gettempdir())
+    if tmp.is_dir():
+        targets += [p for p in tmp.iterdir() if p.name.startswith(_TMP_PREFIXES)]
+    locks = Path.home() / '.cache' / 'media_guard_sessions'
+    if locks.is_dir():
+        targets += list(locks.glob('*.lock'))
+    if log_dir is not None and Path(log_dir).is_dir():
+        for name in _LOG_DROP:
+            path = Path(log_dir) / name
+            # Folders stay (writers may already hold them); only their contents go.
+            targets += list(path.iterdir()) if path.is_dir() and not path.is_symlink() else [path]
+    deleted = freed = 0
+    for path in targets:
+        if path.exists() or path.is_symlink():
+            got = _remove(path)
+            deleted += 1
+            freed += got
+    if log_dir is not None:
+        for name in _LOG_TRIM:
+            freed += _trim(Path(log_dir) / name)
+    return {'deleted': deleted, 'bytes_freed': freed}
 
 
 def clean_orphaned_media(data_dir, *, older_than=21600, now=None):
-    # MG41_RUNTIME_SHIP: retain public API; protect current-process staging.
-    # BEHANC_CONSOLIDATED_1: the coordinated two-observation sweep owns deletion.
+    # Public API kept for the maintenance sweep; deletion happens once, at boot.
     return {'deleted': 0, 'bytes_freed': 0}

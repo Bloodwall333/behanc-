@@ -22,7 +22,7 @@ MAX_MENU=90
 MEMBER=(
     'help','start','id','quiz','quizeasy','quizmed','quizhard','quiztopics',
     'chess','msg','cw','qw','who','actv','im','w','d','gc','v','ship','cf','coin','ttt',
-    'music','download','s','dork','trs','f','brain','news','facts',
+    'music','download','s','trs','f','brain','news','facts',
     'party','bet','duel','betbalance','bethistory','betrank','betverify','betgames',
     'truth','dare','wyr','nhie','icebreaker','betcancel','gift','profile','ranking','rank',
 )

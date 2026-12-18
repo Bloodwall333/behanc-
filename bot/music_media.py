@@ -143,7 +143,7 @@ class MusicMedia:
         try:
             raw = await command(['--ignore-config', '--no-playlist', '--no-warnings',
                                  '--dump-single-json', '--skip-download', '--socket-timeout', '15',
-                                 '--', source], timeout=50)
+                                 '--', source], timeout=15)
         except asyncio.TimeoutError as exc:
             raise MusicError('Music search timed out.') from exc
         try:
@@ -183,8 +183,9 @@ class MusicMedia:
                                '--retries', '2', '--fragment-retries', '2',
                                '--max-filesize', f'{self.max_bytes // (1024*1024)}M',
                                '-f', 'bestaudio/best', '--no-mtime',
+                               '--concurrent-fragments', '4',
                                '-o', 'voice.%(ext)s', '--', safe_meta_url(track.url)],
-                              timeout=180, cwd=folder)
+                              timeout=90, cwd=folder)
             except asyncio.TimeoutError as exc:
                 raise MusicError('Native audio download timed out.') from exc
             candidates = [item for item in folder.glob('voice.*')
@@ -260,9 +261,6 @@ _install_music_recovery_v577(globals())
 from .media_upgrade_v578 import install_music as _v578_install_music
 _v578_install_music(globals())
 
-# v6.17: install after legacy reliability/name-search wrappers.
-from .music_fast_v617 import install as _install_music_fast_v617
-_install_music_fast_v617(MusicMedia)
 
 
 def _be57_artwork_sync(raw, folder):
