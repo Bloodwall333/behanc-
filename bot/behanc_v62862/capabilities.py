@@ -15,7 +15,7 @@ ADMIN = frozenset({'ban','unban','mute','unmute','kick','adm','unadm','tag','gra
     'rules','note','rights','access','audit','reports','errors','report','automation','delc',
     'types','antidelete','glock','gunlock','modules','ginfo','admins'})
 OWNER = frozenset({'p','source','incidents','incident','beconfig','logs','log','pulse','cache','filecheck','storage','cleanup',
-    'mtproto','mtprotoadd','mtprotoassign','tcover','dcover','flogo','screencover','visualcover','shipcover','wcover','xpcover','giftorders'})
+    'mtproto','mtprotoadd','mtprotoassign','tcover','dcover','flogo','screencover','shipcover','wcover','xpcover','giftorders'})
 RIGHTS = {
     'ban':'can_restrict_members', 'unban':'can_restrict_members',
     'mute':'can_restrict_members', 'unmute':'can_restrict_members', 'kick':'can_restrict_members',

@@ -91,7 +91,6 @@ CATALOG: tuple[tuple[str, tuple[Entry, ...]], ...] = (
         Entry('ship','/ship @user1 @user2','Random compatibility image for known group members.'),
         Entry('ranking','/ranking','Top ten XP leaderboard.'),
         Entry('wcover', '/wcover HTTPS_IMAGE_URL | remove | status', 'Owner-only ranking header cover.', True),
-        Entry('visualcover', '/visualcover xp|level|ranking|philosophy|admin URL|remove|status', 'Owner-only visual background cover manager.', True),
         Entry('xpcover', '/xpcover HTTPS_IMAGE_URL | remove | status', 'Owner-only Telegraph cover for XP pages.', True),
         Entry('shitpost', '/shitpost 15m | off', 'Schedule short cinematic video edits.', True),
         Entry('memes', '/memes 15m | off', 'Alias for /shitpost.', True),

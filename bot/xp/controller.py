@@ -21,7 +21,6 @@ from .xp_scheduler import XPScheduler
 from .cache_manager import TTLCache
 from .telegraph_manager import XPGraphPublisher,publish_telegraph_profile,ranking_nodes
 from .xp_cover_manager import verify_cover
-from .card_assets_v6140 import get_cover, set_cover  # /visualcover (admin panel cover)
 
 LOG=logging.getLogger('media_guard.xp')
 
@@ -55,12 +54,12 @@ class XPController:
         from .w_blackglass_route_v62726 import install_priority_w_v62726  # MG_W_PRIORITY_ROUTE_V62726
         install_priority_w_v62726(self, app)
         for name,func in [('im',self.im),('w',self.ranking),
-                          ('visualcover',self.visualcover),('wcover',self.wcover),
+                          ('wcover',self.wcover),
                           ('xpcover',self.xpcover),('xpsettings',self.settings)]:
             app.add_handler(CommandHandler(name,func))
         from functools import partial
-        from .podium_commands_v624 import top3, icover
-        for name, function in [('d', top3), ('icover', icover)]:
+        from .podium_commands_v624 import top3
+        for name, function in [('d', top3)]:
             app.add_handler(CommandHandler(name, partial(function, self)))
         app.add_handler(CommandHandler('xplevelbg', self.xplevelbg))  # MG_XP_LEVELUP_COMPAT_6279
         app.add_handler(MessageHandler(filters.ChatType.GROUPS & ~filters.COMMAND,self.track),group=4)
@@ -74,9 +73,6 @@ class XPController:
         for name, description in [('d', 'Top 3 active chat members')]:
             if not any(row[0] == name for row in handlers.COMMON):
                 handlers.COMMON.append((name, description))
-        for name, description in [('icover','Set global or member level banner')]:
-            if not any(row[0] == name for row in handlers.OWNER_ONLY):
-                handlers.OWNER_ONLY.append((name, description))
         if not any(row[0]=='xpsettings' for row in handlers.ADMIN):
             handlers.ADMIN.append(('xpsettings','Configure group experience'))
 
@@ -252,30 +248,6 @@ class XPController:
         """/w fallback registration: same image as the priority /w route."""
         from ..rankings_glass_v62844.integration import top10
         return await top10(self,update,context)
-
-    async def visualcover(self,update,context):
-        """Administrator-controlled, validated direct-image URL. /visualcover kind URL|remove."""
-        try:
-            self.group_only(update)
-            await self.is_admin(update)
-            if update.effective_user.id != W_COVER_ADMIN_ID:
-                raise PermissionError('only the owner may change visual covers')
-            cid=update.effective_chat.id
-            if not context.args or context.args[0].lower() not in {'xp','level','ranking','philosophy','admin'}:
-                raise ValueError('Use /visualcover xp|level|ranking|philosophy|admin URL|remove|status')
-            kind=context.args[0].lower()
-            if len(context.args)==1 or context.args[1].lower()=='status':
-                stored=await asyncio.to_thread(get_cover,self.service.config.data_dir,cid,kind)
-                return await self.tell(update,f'{kind} cover: '+('available' if stored else 'default'))
-            if len(context.args)!=2:
-                raise ValueError('Use /visualcover KIND URL|remove')
-            active=await set_cover(self.service,cid,kind,context.args[1])
-            await self.tell(update,kind+' cover '+('saved' if active else 'removed'))
-        except (ValueError,PermissionError) as exc:
-            await self.tell(update,html.escape(str(exc)))
-        except Exception as exc:
-            LOG.warning('VISUAL COVER | failure=%s',type(exc).__name__)
-            await self.tell(update,'Cover unavailable. Use a direct public HTTPS image URL.')
 
     async def wcover(self,update,context):
         """Persistent /w header image; only the exact authorized user can change it."""

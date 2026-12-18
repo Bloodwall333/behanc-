@@ -34,11 +34,11 @@ ADMIN=(
     'panel','groups','delc','types','antidelete','reports','errors','report','perf',
     'games','news','videonews','headlines','cyber','science','history','brain','f',
     'shitpost','memes','facts','debate','automation','betcover','download',
-    'screencover','wcover','visualcover','xpcover','shipcover','dcover','tcover',
+    'screencover','wcover','xpcover','shipcover','dcover','tcover',
     'giftorders',
 )
-OWNER=('p','beconfig','dcover','flogo','screencover','visualcover','shipcover','wcover','xpcover')
-OWNER_ONLY=frozenset({'p','beconfig','dcover','flogo','screencover','visualcover','shipcover','wcover','xpcover','tcover','giftorders'})
+OWNER=('p','beconfig','dcover','flogo','screencover','shipcover','wcover','xpcover')
+OWNER_ONLY=frozenset({'p','beconfig','dcover','flogo','screencover','shipcover','wcover','xpcover','tcover','giftorders'})
 SENSITIVE=frozenset(ADMIN) | frozenset(OWNER) | {'mtproto','mtprotoadd','mtprotoassign','admin','ban','unban','kick'}
 EXCLUDE=frozenset({'bot','memes','profile','rank','ranking'})  # deprecated/hidden aliases
 DESCRIPTIONS={

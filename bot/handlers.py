@@ -234,7 +234,7 @@ Group administration commands require actual Telegram group administrator status
 
 # Native command descriptions use English, except Arabic moderation output.
 ADMIN.append(('tcover', 'Set the command directory Telegraph cover'))
-OWNER_ONLY = [('screencover', 'Configure the /screen photo and Telegraph report'), ('tcover', 'Set the command directory Telegraph cover'), ('shipcover', 'Set the ship-result bot icon'), ('visualcover', 'Set XP, level, ranking, philosophy or admin cover'), ('wcover', 'Set the ranking header cover'), ('xpcover', 'Set the XP Telegraph cover'), ('dcover', 'Set the global logo on generated bot images'), ('fcover', 'Definir o banner superior da filosofia'), ('fportrait', 'Definir o retrato da filosofia')]
+OWNER_ONLY = [('screencover', 'Configure the /screen photo and Telegraph report'), ('tcover', 'Set the command directory Telegraph cover'), ('shipcover', 'Set the ship-result bot icon'), ('wcover', 'Set the ranking header cover'), ('xpcover', 'Set the XP Telegraph cover'), ('dcover', 'Set the global logo on generated bot images'), ('fcover', 'Definir o banner superior da filosofia'), ('fportrait', 'Definir o retrato da filosofia')]
 
 
 def protected(function):
@@ -393,8 +393,7 @@ class Handlers:
             rows.append([Button('Screen Controls',callback_data=f'sc:show:{cid}')])
             text += '\nUse /play, /screen and /call for media and voice.'
         elif section=='appearance':
-            text += ('\nSet an HTTPS visual cover in the group with\n'
-                     '/visualcover xp|level|ranking|philosophy|admin URL')
+            text += ('\nbackgrounds · /wcover /dcover /xplevelbg /shipcover /acover /fcover')
         elif section=='system':
             text += '\nUse /callhealth and /errors for service diagnostics.'
         for row in (('general','content','media'),('appearance','system')):
