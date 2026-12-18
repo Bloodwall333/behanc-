@@ -80,7 +80,7 @@ async def _send(update, context, data, name):
 
 async def _reply(update, text):
     try:
-        await update.effective_message.reply_text(text)
+        await update.effective_message.reply_text(text, allow_sending_without_reply=True)
     except Exception:
         pass
 

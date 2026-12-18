@@ -10,6 +10,11 @@ RENDER_COMMANDS = frozenset({'w', 'd', 'im', 'gc', 'actv', 'msg', 'cw', 'qw', 's
                              'reps', 'integrity', 'philosophy', 'sphilosophy', 'top', 'stats', 'rank',
                              'streak', 'recap', 'status', 'rewind', 'compare', 'hours'})
 _seen: dict[int, None] = {}  # recent update ids, insertion-ordered
+HOLDERS: dict[tuple, object] = {}  # (chat_id, command message_id) -> placeholder, for progress edits
+
+
+def _key(message):
+    return getattr(message, 'chat_id', None), getattr(message, 'message_id', None)
 
 
 def wrap(callback):
@@ -26,10 +31,12 @@ def wrap(callback):
         try:
             try:
                 holder = await asyncio.wait_for(message.reply_text('Loading…', disable_notification=True), 4)
+                HOLDERS[_key(message)] = holder
             except Exception as exc:
                 LOG.debug('loading placeholder skipped: %s', type(exc).__name__)
             return await callback(update, context)
         finally:
+            HOLDERS.pop(_key(message), None)
             if holder is not None:
                 try:
                     await holder.delete()

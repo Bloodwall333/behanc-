@@ -10,8 +10,8 @@ Four scenes joined by transitions: kinetic title -> (iris zoom-through) -> dashb
 (chart, hero, race) -> (light-streak wipe) -> total roll-up -> (zoom) -> BEHANC · REWIND
 outro. Silent; sent as a looping animation.
 
-Landscape 16:9. Speed knobs (env): BEHANC_MOTION_FPS (default 24) and BEHANC_MOTION_WIDTH
-(default 1280 -> 1280x720; 1920 -> 1080p, 960 on slow devices).
+Landscape 16:9. Speed knobs (env): BEHANC_MOTION_FPS (default 20) and BEHANC_MOTION_WIDTH
+(default 960 -> 960x540, light enough for the ARM tablet; 1280 -> 720p).
 """
 
 from __future__ import annotations
@@ -900,19 +900,21 @@ def ffmpeg_bin() -> str:
 
 
 def render_replay(title: str, data: Mapping, group_photo, photos: Sequence, out_path: str,
-                  width: int | None = None, fps: int | None = None) -> str:
+                  width: int | None = None, fps: int | None = None, progress=None) -> str:
     """Render the silent MP4 to ``out_path`` (blocking; call it in a thread)."""
-    width = width or _env_int("BEHANC_MOTION_WIDTH", 1280, 640, 1920)
-    fps = fps or _env_int("BEHANC_MOTION_FPS", 24, 12, 30)
+    width = width or _env_int("BEHANC_MOTION_WIDTH", 960, 640, 1920)
+    fps = fps or _env_int("BEHANC_MOTION_FPS", 20, 12, 30)
     scene = Replay(title, data, group_photo, photos, width=width, fps=fps)
     cmd = [ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
            "-s", f"{scene.W}x{scene.H}", "-r", str(fps), "-i", "-", "-an",
-           "-c:v", "libx264", "-preset", "veryfast", "-tune", "animation", "-crf", "25", "-maxrate", "3M",
+           "-c:v", "libx264", "-preset", "ultrafast", "-tune", "animation", "-crf", "26", "-threads", "0", "-maxrate", "3M",
            "-bufsize", "6M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_path]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         for f in range(scene.frames):
             proc.stdin.write(scene.frame(f).tobytes())
+            if progress is not None and f % 10 == 0:
+                progress(f / scene.frames)
         proc.stdin.close()
         err = proc.stderr.read()
         if proc.wait(timeout=60) != 0:

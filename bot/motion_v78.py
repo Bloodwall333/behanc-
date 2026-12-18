@@ -107,6 +107,36 @@ async def compare_side(db, chat_id, uid, name, username, now=None):
 # --------------------------------------------------------------- handlers
 
 
+async def _edit(holder, text):
+    try:
+        await holder.edit_text(text)
+    except Exception:
+        pass
+
+
+def _reason(exc):
+    text = str(exc).strip() or type(exc).__name__
+    return text.splitlines()[0][:160]
+
+
+async def _send_video(msg, path):
+    """Try animation, then video, then document; log each Telegram refusal with its text."""
+    opts = dict(read_timeout=90, write_timeout=90, connect_timeout=15, pool_timeout=15,
+                allow_sending_without_reply=True)
+    last = None
+    for method, extra in (('reply_animation', {}), ('reply_video', {'supports_streaming': True}),
+                          ('reply_document', {})):
+        try:
+            with open(path, 'rb') as fh:
+                return await getattr(msg, method)(fh, filename='rewind.mp4', **extra, **opts)
+        except Exception as exc:
+            if type(exc).__name__ not in ('BadRequest', 'NetworkError', 'TimedOut'):
+                raise
+            LOG.warning('/rewind %s refused | %s: %s', method, type(exc).__name__, str(exc)[:200])
+            last = exc
+    raise last
+
+
 def install(app, service):
     from .ui import duel, motion
     sem = asyncio.Semaphore(2)
@@ -145,18 +175,31 @@ def install(app, service):
             fd, path = tempfile.mkstemp(prefix='behanc-replay-', suffix='.mp4')
             os.close(fd)
             started = time.monotonic()
+            msg = update.effective_message
+            from .ui.loading import HOLDERS, _key
+            holder = HOLDERS.get(_key(msg))
+            loop = asyncio.get_running_loop()
+            shown = {'t': 0.0}
+
+            def progress(p):
+                now = time.monotonic()
+                if holder is None or now - shown['t'] < 3:
+                    return
+                shown['t'] = now
+                asyncio.run_coroutine_threadsafe(_edit(holder, f'Rendering… {int(p * 100)}%'), loop)
+
             async with sem:
-                await asyncio.to_thread(motion.render_replay, chat.title or 'group', data, photos[0], photos[1:], path)
+                await asyncio.to_thread(motion.render_replay, chat.title or 'group', data, photos[0], photos[1:], path,
+                                        None, None, progress)
             LOG.info('/rewind rendered | group=%s | seconds=%.1f | bytes=%d', chat.id, time.monotonic() - started,
                      os.path.getsize(path))
-            with open(path, 'rb') as fh:
-                await update.effective_message.reply_animation(fh, filename='rewind.mp4',
-                                                            read_timeout=60, write_timeout=60, connect_timeout=15,
-                                                            pool_timeout=15)
+            if holder is not None:
+                await _edit(holder, 'Uploading…')
+            await _send_video(msg, path)
             last_video[chat.id] = time.monotonic()
         except Exception as exc:
-            LOG.warning('/rewind failed | cause=%s', type(exc).__name__)
-            await _reply(update, 'rewind is not available right now')
+            LOG.warning('/rewind failed | cause=%s | %s', type(exc).__name__, str(exc)[:300])
+            await _reply(update, f'Rewind failed: {_reason(exc)}')
         finally:
             video_busy.discard(chat.id)
             if path:
