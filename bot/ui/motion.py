@@ -6,9 +6,12 @@ copy of the settled canvas plus the moving parts (bars, the self-drawing line an
 glow, the racing rows, counters, light sweeps). Raw RGB frames are streamed into one
 ffmpeg process via stdin.
 
+Four scenes joined by transitions: kinetic title -> (iris zoom-through) -> dashboard
+(chart, hero, race) -> (light-streak wipe) -> total roll-up -> (zoom) -> BEHANC · REWIND
+outro. Silent; sent as a looping animation.
+
 Landscape 16:9. Speed knobs (env): BEHANC_MOTION_FPS (default 24) and BEHANC_MOTION_WIDTH
-(default 1280 -> 1280x720; 1920 -> 1080p, 960 on slow devices). The soundtrack is
-synthesised by motion_audio (needs numpy; without it the clip is silent).
+(default 1280 -> 1280x720; 1920 -> 1080p, 960 on slow devices).
 """
 
 from __future__ import annotations
@@ -25,10 +28,13 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from . import kit as k
 from .renders import clean, num
 
-DURATION = 8.0
-TITLE = (0.0, 1.35)        # kinetic title card
-INTRO = (1.05, 1.9)        # panels rise in
-SWEEP = (1.8, 5.5)         # the day cursor runs across the 14 days
+DURATION = 9.6
+TITLE = (0.0, 1.75)        # kinetic title card (iris opens 1.3 -> 1.75)
+INTRO = (1.4, 2.25)        # panels rise in
+SWEEP = (2.05, 5.5)        # the day cursor runs across the 14 days
+WIPE = (6.75, 7.2)         # dashboard -> total
+TOTAL = (6.75, 8.5)        # total roll-up scene
+OUTRO = (8.25, 9.6)        # brand outro (zoom-through from the total at 8.25 -> 8.55)
 PUSH = 0.04                # slow camera push over the whole clip
 HOT = (255, 120, 146)
 BAR_DIM = ((0.0, (120, 38, 56)), (1.0, (64, 20, 30)))
@@ -63,6 +69,13 @@ def ease_back(t: float) -> float:
     t = clamp(t)
     c1 = 1.5
     return 1 + (c1 + 1) * (t - 1) ** 3 + c1 * (t - 1) ** 2
+
+
+def ease_elastic(t: float) -> float:
+    t = clamp(t)
+    if t in (0.0, 1.0):
+        return t
+    return 2 ** (-10 * t) * math.sin((t * 10 - 0.75) * (2 * math.pi / 3)) + 1
 
 
 def phase(t: float, span: tuple[float, float]) -> float:
@@ -178,9 +191,21 @@ class Replay:
         self.busiest = busiest
         self._build(group_photo)
         self._build_title()
+        self._build_end()
         self._plan_rows()
         rnd = __import__("random").Random(812)
         self.embers = [(rnd.random(), rnd.random(), 0.4 + rnd.random(), rnd.choice((6, 8, 10, 14))) for _ in range(26)]
+        self.embers.sort(key=lambda e: e[3])  # far (small, slow) first: parallax
+        step = self.u(64)
+        self.grid_step = step
+        gm = Image.new("L", (self.W + step, self.H + step), 0)
+        gd = ImageDraw.Draw(gm)
+        for gx in range(0, gm.width, step):
+            gd.line((gx, 0, gx, gm.height), fill=255, width=1)
+        for gy in range(0, gm.height, step):
+            gd.line((0, gy, gm.width, gy), fill=255, width=1)
+        vig = _orb_mask(max(self.W, self.H)).resize((self.W + step, self.H + step), Image.BILINEAR)
+        self.grid = ImageChops.multiply(gm, vig).point(k._alpha_lut(0.16))
 
     def u(self, v: float) -> int:
         return int(round(v * self.S))
@@ -317,6 +342,14 @@ class Replay:
         word = "REWIND"
         widths = [big.getlength(ch) for ch in word]
         x = (self.W - sum(widths) - u(4) * (len(word) - 1)) / 2
+        self.word_box = (int(x) - u(10), int(self.H * 0.6) - u(150), int(x + sum(widths)) + u(30), int(self.H * 0.6) + u(10))
+        wm = Image.new("L", (self.word_box[2] - self.word_box[0], self.word_box[3] - self.word_box[1]), 0)
+        wd = ImageDraw.Draw(wm)
+        xx = x
+        for ch, w in zip(word, widths):
+            wd.text((xx - self.word_box[0], int(self.H * 0.6) - self.word_box[1]), ch, font=big, fill=255, anchor="ls")
+            xx += w + u(4)
+        self.word_mask = wm
         for ch, w in zip(word, widths):
             pad = u(36)
             im = Image.new("RGBA", (int(w) + 2 * pad, u(230)), (0, 0, 0, 0))
@@ -333,13 +366,14 @@ class Replay:
         self.title_sub = sub
 
     def _title(self, img, t) -> None:
-        if t >= TITLE[1]:
-            return
         u = self.u
-        out = ease_in_out((t - 0.95) / 0.4)       # the whole title flies up and away
-        base_y = int(self.H * 0.52 - out * u(220))
+        out = 0.0
+        base_y = int(self.H * 0.6)
+        ka = ease_out(t / 0.5)
+        k.label(img, (self.W // 2, base_y - u(190) + int((1 - ka) * u(14))), "behanc  ·  presents", size=u(16),
+                fill=k.mix(k.BG, (232, 170, 184), ka), anchor="ms")
         for i, (im, x) in enumerate(self.letters):
-            p = ease_back((t - 0.05 - i * 0.055) / 0.45)
+            p = ease_back((t - 0.05 - i * 0.06) / 0.5)
             if p <= 0:
                 continue
             a = clamp(p) * (1 - out)
@@ -359,6 +393,7 @@ class Replay:
         if sp > 0.01:
             lay = alpha_layer(self.title_sub, sp)
             img.paste(lay, (0, base_y + u(52) + int((1 - sp) * u(20))), lay)
+        light_sweep(img, self.word_box, self.word_mask, phase(t, (0.75, 1.3)), 0.55)
 
     def _embers(self, img, t) -> None:
         u = self.u
@@ -413,29 +448,179 @@ class Replay:
                     lift[j] = math.sin(math.pi * p)
             z = sorted(range(n), key=lambda j: (lift[j] > 0, -pos[j]))
             self.row_pos.append((list(pos), vals, order[0] if n else None, lift, z))
-
-    def cue_times(self) -> dict:
-        """Moments the soundtrack hits: day ticks, total impact, sweeps, swaps."""
-        def inv(v):
-            lo, hi = 0.0, 1.0
-            for _ in range(30):
-                mid = (lo + hi) / 2
-                lo, hi = (mid, hi) if ease_in_out(mid) < v else (lo, mid)
-            return SWEEP[0] + lo * (SWEEP[1] - SWEEP[0])
-        swaps = []
-        prev = None
-        for f, row in enumerate(self.row_pos):
-            if prev is not None and row[2] != prev and f / self.fps > SWEEP[0] + 0.2:
-                swaps.append(f / self.fps)
-            prev = row[2]
-        return dict(letters=[0.05 + i * 0.055 for i in range(6)], title_out=0.95,
-                    panels=[INTRO[0] + j * 0.12 for j in range(4)],
-                    ticks=[inv((i + 0.5) / 14) for i in range(14)], impact=SWEEP[1] + 0.15,
-                    shimmer=[SWEEP[1] + 0.2, SWEEP[1] + 0.9], swaps=swaps[:4], duration=DURATION)
+        self.lead_changes = [SWEEP[0] + 0.25]
+        for f in range(1, len(self.row_pos)):
+            if self.row_pos[f][2] != self.row_pos[f - 1][2] and f / self.fps > SWEEP[0] + 0.3:
+                self.lead_changes.append(f / self.fps)
 
     # .............................................................. frame
     def frame(self, f: int) -> Image.Image:
+        """Pick the scene (or blend two across a transition) for frame ``f``."""
         t = f / self.fps
+        if t < 1.3:
+            img = self._title_scene(t)
+        elif t < TITLE[1]:
+            img = _iris(self._title_scene(t, zoom=1 + 1.4 * ease_in_out((t - 1.3) / 0.45) ** 2),
+                        self._dash(t, f), ease_in_out((t - 1.3) / 0.45), self.u)
+        elif t < WIPE[0]:
+            img = self._dash(t, f)
+        elif t < WIPE[1]:
+            p = ease_in_out(phase(t, WIPE))
+            img = _wipe(self._dash(t, f, blur=p), self._total_scene(t), p, self.u)
+        elif t < OUTRO[0]:
+            img = self._total_scene(t)
+        elif t < OUTRO[0] + 0.3:
+            p = ease_in_out((t - OUTRO[0]) / 0.3)
+            img = Image.blend(self._total_scene(t, zoom=1 + 0.5 * p * p), self._outro_scene(t), p)
+        else:
+            img = self._outro_scene(t)
+        if t < 0.25:  # fade up from black
+            img = Image.blend(Image.new("RGB", img.size, (0, 0, 0)), img, ease_out(t / 0.25))
+        elif t > DURATION - 0.35:  # and back down, so the loop is seamless
+            img = Image.blend(img, Image.new("RGB", img.size, (0, 0, 0)), ease_in_out((t - DURATION + 0.35) / 0.35))
+        return img
+
+    # ........................................................... scenes
+    def _atmos(self, img, t, drift: float = 1.0) -> None:
+        """Scrolling grid + light leak + parallax embers (the scene backdrop)."""
+        st = self.grid_step
+        o = int(t * self.u(26) * drift) % st
+        img.paste((120, 40, 58), (-o, -o), self.grid)
+        self._orb(img, t)
+        self._embers(img, t)
+
+    def _title_scene(self, t, zoom: float = 1.0) -> Image.Image:
+        img = self.bg.copy()
+        self._atmos(img, t)
+        self._title(img, t)
+        return _zoom(img, zoom)
+
+    def _build_end(self) -> None:
+        """Sprites for the total scene and the outro."""
+        u, W, H = self.u, self.W, self.H
+        self.big = k.font("bold", u(176))
+        chips = []
+        top = max(self.members, key=lambda m: m["cum"][-1]) if self.members else None
+        for lab, val in (("active members", num(self.active)),
+                         ("busiest day", self.full[self.busiest] if self.busiest is not None else "-"),
+                         ("top voice", top["name"] if top else "-")):
+            vf = k.fit_size(val, "semibold", u(26), u(16), u(250))
+            cw = max(u(200), int(k.text_width(val, vf)) + u(60))
+            ch = u(86)
+            g = u(14)
+            im = Image.new("RGB", (cw + 2 * g, ch + 2 * g), k.BG)
+            k.pill(im, (g, g, g + cw, g + ch), radius=u(28), fill=k.SURFACE_REST, stroke=k.STROKE_REST, stroke_w=1.5)
+            k.label(im, (g + cw // 2, g + u(32)), lab, size=u(13), fill=(206, 198, 201), anchor="ms")
+            k.draw_text(im, (g + cw // 2, g + u(68)), k.fit(val, vf, u(250)), vf, k.TEXT, anchor="ms")
+            m = Image.new("L", im.size, 0)
+            m.paste(k.round_mask(cw, ch, u(28)), (g, g))
+            im = im.convert("RGBA")
+            im.putalpha(m)
+            chips.append(im)
+        self.chips = chips
+        gap = u(26)
+        tot = sum(c.width for c in chips) + gap * (len(chips) - 1)
+        xs, x = [], (W - tot) // 2
+        for c in chips:
+            xs.append(x)
+            x += c.width + gap
+        self.chip_x = xs
+        # outro word
+        ofont = k.font("bold", u(96))
+        self.brand = []
+        for word in ("BEHANC", " · ", "REWIND"):
+            wm = Image.new("L", (int(ofont.getlength(word)) + u(40), u(140)), 0)
+            ImageDraw.Draw(wm).text((u(20), u(110)), word, font=ofont, fill=255, anchor="ls")
+            self.brand.append(wm)
+        bw = sum(m.width for m in self.brand) - u(40) * 2
+        self.brand_w = bw
+        bm = Image.new("L", (bw + u(40), u(140)), 0)
+        x = 0
+        for m in self.brand:
+            bm.paste(m, (x, 0), m)
+            x += m.width - u(40)
+        self.brand_mask = bm
+        self.brand_halo = bm.filter(ImageFilter.GaussianBlur(u(18))).point(k._alpha_lut(0.7))
+
+    def _total_scene(self, t, zoom: float = 1.0) -> Image.Image:
+        u, W, H = self.u, self.W, self.H
+        img = self.bg.copy()
+        self._atmos(img, t, 2.0)
+        t0 = TOTAL[0] + 0.1
+        ka = ease_out((t - t0) / 0.4)
+        k.label(img, (W // 2, int(H * 0.25) + int((1 - ka) * u(16))), f"messages  ·  {self.range_label or 'last 14 days'}",
+                size=u(18), fill=k.mix(k.BG, (232, 170, 184), ka), anchor="ms")
+        # roll-up with vertical motion blur proportional to speed
+        rp = (t - t0 - 0.1) / 0.8
+        v = ease_out(rp)
+        speed = 3 * (1 - clamp(rp)) ** 2 if 0 < rp < 1 else 0.0
+        txt = num(int(round(self.total * v)))
+        tw = int(self.big.getlength(txt)) + u(80)
+        th = u(220)
+        m = Image.new("L", (tw, th), 0)
+        ImageDraw.Draw(m).text((tw // 2, u(180)), txt, font=self.big, fill=255, anchor="ms")
+        if speed > 0.05:
+            sh = max(4, int(th / (1 + speed * 6)))
+            m = m.resize((tw, sh), Image.BILINEAR).resize((tw, th), Image.BILINEAR)
+        land = math.exp(-((t - t0 - 0.9) / 0.18) ** 2)
+        scale = 1 + 0.06 * land
+        if scale > 1.002:
+            m = m.resize((int(tw * scale), int(th * scale)), Image.BILINEAR)
+        x, y = (W - m.width) // 2, int(H * 0.53) - int(m.height * 0.82)
+        if rp > 0:
+            img.paste(k.ACCENT, (x, y), m.filter(ImageFilter.GaussianBlur(u(20))).point(k._alpha_lut(round(0.5 + 0.4 * land, 2))))
+            img.paste(k.TEXT, (x, y), m)
+        # shockwave ring when the count lands
+        rr = (t - t0 - 0.9) / 0.5
+        if 0 < rr < 1:
+            r = int(u(240) + ease_out(rr) * u(260))
+            ring = Image.new("L", (W, H), 0)
+            ImageDraw.Draw(ring).ellipse((W // 2 - r, int(H * 0.45) - r * 0.55, W // 2 + r, int(H * 0.45) + r * 0.55),
+                                         outline=255, width=max(2, u(4)))
+            img.paste(HOT, (0, 0), ring.point(k._alpha_lut(round(0.5 * (1 - rr) ** 2, 2))))
+        ly = int(H * 0.53) + u(22)
+        lp = ease_out((t - t0 - 0.3) / 0.8)
+        if lp > 0:
+            lw = int(u(520) * lp)
+            img.paste(HOT, ((W - lw) // 2, ly), hpill_mask(max(u(6), lw), u(5)))
+        for i, (c, cx) in enumerate(zip(self.chips, self.chip_x)):
+            p = ease_back((t - t0 - 0.85 - i * 0.1) / 0.45)
+            if p <= 0:
+                continue
+            sc = max(0.3, p)
+            im = c if abs(sc - 1) < 0.01 else c.resize((max(1, int(c.width * sc)), max(1, int(c.height * sc))), Image.BILINEAR)
+            im = alpha_layer(im, clamp(p))
+            img.paste(im, (cx + (c.width - im.width) // 2, int(H * 0.64) + (c.height - im.height) // 2), im)
+        return _zoom(img, zoom)
+
+    def _outro_scene(self, t) -> Image.Image:
+        u, W, H = self.u, self.W, self.H
+        img = self.bg.copy()
+        self._atmos(img, t, 3.0)
+        t0 = OUTRO[0] + 0.15
+        cy = int(H * 0.5)
+        x = (W - self.brand_w) // 2 - u(20)
+        p_all = ease_out((t - t0) / 0.6)
+        img.paste(k.ACCENT, (x, cy - u(110)), k.scale_mask(self.brand_halo, round(0.8 * p_all, 2)))
+        for i, m in enumerate(self.brand):
+            p = ease_back((t - t0 - i * 0.12) / 0.5)
+            if p > 0:
+                spread = (1 - p) * u(160) * (i - 1)
+                img.paste(k.TEXT if i != 1 else HOT, (x + int(spread), cy - u(110) + int((1 - clamp(p)) * u(30))),
+                          k.scale_mask(m, round(clamp(p), 2)))
+            x += m.width - u(40)
+        lp = ease_out((t - t0 - 0.3) / 0.6)
+        if lp > 0:
+            lw = int(self.brand_w * lp)
+            img.paste(HOT, ((W - lw) // 2, cy + u(26)), hpill_mask(max(u(6), lw), u(5)))
+            k.label(img, (W // 2, cy + u(76)), "your group, in motion", size=u(18),
+                    fill=k.mix(k.BG, (206, 198, 201), lp), anchor="ms")
+        bx = (W - self.brand_w) // 2 - u(20)
+        light_sweep(img, (bx, cy - u(110), bx + self.brand_mask.width, cy + u(30)), self.brand_mask,
+                    phase(t, (t0 + 0.45, t0 + 1.05)), 0.7)
+        return img
+
+    def _dash(self, t: float, f: int, blur: float = 0.0) -> Image.Image:
         u, W = self.u, self.W
         intro = phase(t, INTRO)
         if intro >= 1:
@@ -454,7 +639,7 @@ class Replay:
         self._hero(img, t, c)
         self._race(img, t, f)
         self._embers(img, t)
-        self._title(img, t)
+        self._badge(img, t, f)
         # camera push: a slow eased zoom, plus a kick when the count lands
         kick = 0.012 * math.exp(-((t - SWEEP[1] - 0.15) / 0.3) ** 2)
         z = 1 + PUSH * ease_in_out(t / DURATION) + kick
@@ -462,9 +647,31 @@ class Replay:
             cw, ch = self.W / z, self.H / z
             x0, y0 = (self.W - cw) / 2, (self.H - ch) * 0.45
             img = img.resize((self.W, self.H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
-        if t < 0.25:  # fade up from black
-            img = Image.blend(Image.new("RGB", img.size, (0, 0, 0)), img, ease_out(t / 0.25))
+        if blur > 0.02:  # glitch-free blur out into the wipe
+            img = img.filter(ImageFilter.BoxBlur(max(1, int(self.u(14) * blur))))
         return img
+
+    def _badge(self, img, t, f) -> None:
+        """Rank-1 badge pop + shockwave whenever the lead changes hands."""
+        if not self.members or t < SWEEP[0]:
+            return
+        last = None
+        for ct in self.lead_changes:
+            if ct <= t:
+                last = ct
+        if last is None:
+            return
+        p = (t - last) / 0.55
+        if p >= 1:
+            return
+        u = self.u
+        cx, cy = self.rail_x, self.row_y0 + self.row_h // 2
+        r = int(u(10) + ease_out(p) * u(40))
+        ring = Image.new("L", (2 * r + 8, 2 * r + 8), 0)
+        ImageDraw.Draw(ring).ellipse((4, 4, 4 + 2 * r, 4 + 2 * r), outline=255, width=max(2, u(3)))
+        img.paste(HOT, (cx - r - 4, cy - r - 4), ring.point(k._alpha_lut(round(0.8 * (1 - p), 2))))
+        d = int(u(16) * (1 + 0.9 * math.sin(math.pi * clamp(p * 1.4))))
+        k.dot(img, (cx, cy), d, k.ACCENT, ring=(255, 236, 240), ring_w=max(1.5, u(2)))
 
     def _orb(self, img, t) -> None:
         """A slow light leak drifting across the card: the 'camera' feels alive."""
@@ -481,10 +688,10 @@ class Replay:
         ph = py1 - py0
         tops = []
         for i, v in enumerate(self.days):
-            g = ease_back((c - i + 0.4) / 1.4) if t >= SWEEP[0] else 0.0
+            g = ease_elastic((c - i + 0.4) / 1.6) if t >= SWEEP[0] else 0.0
             bx = int(px0 + self.slot * i + (self.slot - self.bar_w) / 2)
             full = max(self.bar_w, int(ph * v / self.day_max)) if v else 0
-            h = int(full * g)
+            h = min(int(full * g), ph + u(16))
             top = py1 - full
             tops.append((bx + self.bar_w / 2, top - u(20)))
             lab_a = clamp((c - i) / 0.6)
@@ -607,7 +814,7 @@ class Replay:
                         self.vfont, k.TEXT if is_lead else k.TEXT_2, anchor="rs")
             if is_lead:
                 light_sweep(img, (x, y, x + self.row_w, y + self.row_h), k.round_mask(self.row_w, self.row_h, None),
-                            phase(t, (SWEEP[1] + 0.9, SWEEP[1] + 1.9)), 0.22)
+                            phase(t, (SWEEP[1] + 0.35, SWEEP[1] + 1.15)), 0.3)
 
 
 @lru_cache(maxsize=2)
@@ -642,6 +849,49 @@ def _bar_glow_q(w: int, h: int, blur: int) -> Image.Image:
     return m.filter(ImageFilter.GaussianBlur(blur)).point(k._alpha_lut(0.7))
 
 
+def _zoom(img: Image.Image, z: float) -> Image.Image:
+    if z <= 1.001:
+        return img
+    w, h = img.size
+    cw, ch = w / z, h / z
+    return img.resize((w, h), Image.BILINEAR, box=((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2))
+
+
+def _iris(a: Image.Image, b: Image.Image, p: float, u) -> Image.Image:
+    """Soft circle opening from the centre reveals ``b``; a hot rim rides the edge."""
+    w, h = a.size
+    q = 4
+    r = p * math.hypot(w, h) / 2 / q
+    m = Image.new("L", (w // q, h // q), 0)
+    cx, cy = w / 2 / q, h / 2 / q
+    ImageDraw.Draw(m).ellipse((cx - r, cy - r, cx + r, cy + r), fill=255)
+    rim = Image.new("L", m.size, 0)
+    ImageDraw.Draw(rim).ellipse((cx - r, cy - r, cx + r, cy + r), outline=255, width=3)
+    m = m.filter(ImageFilter.GaussianBlur(3)).resize((w, h), Image.BILINEAR)
+    rim = rim.filter(ImageFilter.GaussianBlur(2)).resize((w, h), Image.BILINEAR)
+    out = Image.composite(b, a, m)
+    out.paste(HOT, (0, 0), rim.point(k._alpha_lut(round(0.9 * (1 - p), 2))))
+    return out
+
+
+def _wipe(a: Image.Image, b: Image.Image, p: float, u) -> Image.Image:
+    """Diagonal wipe left -> right with a light streak on the leading edge."""
+    w, h = a.size
+    q = 4
+    sw, sh = w // q, h // q
+    slant = sh * 0.45
+    x = -slant - 20 + p * (sw + 2 * slant + 40)
+    m = Image.new("L", (sw, sh), 0)
+    ImageDraw.Draw(m).polygon([(0, 0), (x + slant, 0), (x - slant, sh), (0, sh)], fill=255)
+    streak = Image.new("L", (sw, sh), 0)
+    ImageDraw.Draw(streak).line([(x + slant, 0), (x - slant, sh)], fill=255, width=4)
+    m = m.filter(ImageFilter.GaussianBlur(2)).resize((w, h), Image.BILINEAR)
+    streak = streak.filter(ImageFilter.GaussianBlur(4)).resize((w, h), Image.BILINEAR)
+    out = Image.composite(b, a, m)
+    out.paste((255, 214, 222), (0, 0), streak)
+    return out
+
+
 # ---------------------------------------------------------------------- encode
 
 
@@ -650,26 +900,15 @@ def ffmpeg_bin() -> str:
 
 
 def render_replay(title: str, data: Mapping, group_photo, photos: Sequence, out_path: str,
-                  width: int | None = None, fps: int | None = None, audio: bool = True) -> str:
-    """Render the MP4 (with soundtrack) to ``out_path`` (blocking; call it in a thread)."""
+                  width: int | None = None, fps: int | None = None) -> str:
+    """Render the silent MP4 to ``out_path`` (blocking; call it in a thread)."""
     width = width or _env_int("BEHANC_MOTION_WIDTH", 1280, 640, 1920)
     fps = fps or _env_int("BEHANC_MOTION_FPS", 24, 12, 30)
     scene = Replay(title, data, group_photo, photos, width=width, fps=fps)
-    wav = None
-    if audio:
-        try:
-            from . import motion_audio
-            wav = motion_audio.write_wav(scene.cue_times(), out_path + ".wav")
-        except Exception:  # noqa: BLE001 - a silent clip beats no clip
-            wav = None
     cmd = [ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
-           "-s", f"{scene.W}x{scene.H}", "-r", str(fps), "-i", "-"]
-    if wav:
-        cmd += ["-i", wav, "-c:a", "aac", "-b:a", "128k", "-shortest"]
-    else:
-        cmd += ["-an"]
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-tune", "animation", "-crf", "24", "-maxrate", "4M",
-            "-bufsize", "8M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_path]
+           "-s", f"{scene.W}x{scene.H}", "-r", str(fps), "-i", "-", "-an",
+           "-c:v", "libx264", "-preset", "veryfast", "-tune", "animation", "-crf", "25", "-maxrate", "3M",
+           "-bufsize", "6M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_path]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         for f in range(scene.frames):
@@ -682,10 +921,4 @@ def render_replay(title: str, data: Mapping, group_photo, photos: Sequence, out_
         proc.kill()
         proc.wait()
         raise
-    finally:
-        if wav:
-            try:
-                os.unlink(wav)
-            except OSError:
-                pass
     return out_path
