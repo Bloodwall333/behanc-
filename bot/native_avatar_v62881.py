@@ -219,7 +219,23 @@ def _local(service, uid):
     return None
 
 
+_PHOTOS = {}  # user_id -> (expires_at, bytes or None)
+
+
 async def user_photo_from_service(service, user_id):
+    # Avatar downloads cost ~2 s each on the tablet: keep them 30 min (misses 10 min).
+    import time
+    hit = _PHOTOS.get(user_id)
+    if hit and hit[0] > time.monotonic():
+        return hit[1]
+    raw = await _user_photo_uncached(service, user_id)
+    if len(_PHOTOS) >= 256:
+        _PHOTOS.pop(next(iter(_PHOTOS)))
+    _PHOTOS[user_id] = (time.monotonic() + (1800 if raw else 600), raw)
+    return raw
+
+
+async def _user_photo_uncached(service, user_id):
     override = await asyncio.to_thread(_local, service, user_id)
     if override:
         return override

@@ -15,6 +15,7 @@ from collections import deque
 from contextlib import ExitStack
 from pathlib import Path
 
+from .music_telegraph_v6140 import MusicTelegraph
 from .music_media import MusicError, MusicMedia, Track, duration_label, filename_text
 from .music_reliability_v577 import MusicProviderError
 from html import escape as escaped
@@ -26,11 +27,6 @@ LOG = logging.getLogger('media_guard.music')
 
 from .mg115_audio_health import DecoderHealth  # MG115_AUDIO_WATCH
 
-class _NoAnnounce:
-    async def announce(self, *args, **kwargs):
-        return None
-
-
 class Music:
     def __init__(self, service, media=None):
         self._mg115_audio = DecoderHealth()
@@ -40,8 +36,7 @@ class Music:
             max_mb=self._env_int('MUSIC_MAX_MB', 45, 5, 48))
         self.queue = deque()
         self._announcements = set()
-        # Retired now-playing page; legacy patches still hook .announce, nothing calls it.
-        self._telegraph = _NoAnnounce()
+        self._telegraph = MusicTelegraph(service)
         self.current: Track | None = None
         self.state = 'idle'
         self.last_error = ''
@@ -516,7 +511,9 @@ class Music:
                 return
             self.state = 'playing'
             self._mg70_audio_guard.reset()  # MG70_MUSIC_COMPAT
-            # No now-playing page or card: the music render was retired in 8.0.
+            task=asyncio.create_task(self._telegraph.announce(track),name='music_telegraph_announcement')
+            self._announcements.add(task)
+            task.add_done_callback(self._announcements.discard)
         except asyncio.CancelledError:
             raise
         except Exception as exc:

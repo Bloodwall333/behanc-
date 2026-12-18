@@ -41,7 +41,7 @@ _STOP = object()
 def _label(level: int) -> tuple[str, str]:
     """(word, colour) for a level. Only warnings and errors get colour."""
     if level >= logging.ERROR:
-        return "erro", RED
+        return "error", RED
     if level >= logging.WARNING:
         return "warn", YELLOW
     return "info", ""
@@ -55,22 +55,22 @@ _SECRET = re.compile(r"\b\d{6,12}:[A-Za-z0-9_-]{30,}\b")
 
 # Known startup / runtime lines, rewritten as short sentences.
 MILESTONES = (
-    (re.compile(r"^STARTUP \| database"), "Abrindo banco de dados"),
-    (re.compile(r"^Telegram API initialization succeeded"), "Bot API conectada"),
-    (re.compile(r"^STARTUP \| services"), "Serviços carregados"),
-    (re.compile(r"^STARTUP \| news"), "Notícias e automações prontas"),
-    (re.compile(r"^STARTUP \| Telegram application"), "Aplicação iniciada"),
-    (re.compile(r"^CORE77 \| POLLING OK"), "Polling ativo"),
-    (re.compile(r"^CORE77 \| Telegram HTTP 429"), "Telegram pediu espera · aguardando"),
-    (re.compile(r"^CORE77 \| falha de rede"), "Rede instável · tentando de novo"),
-    (re.compile(r"^VOICE STARTUP \| scheduled"), "Chamada de voz agendada"),
-    (re.compile(r"^Behanc started \| @(\w+)"), r"Behanc online · @\1"),
-    (re.compile(r"^Bot encerrado"), "Behanc desligado · tudo fechado"),
-    (re.compile(r"^MG50 AUDIO \| music_started"), "Música tocando na call"),
-    (re.compile(r"^SCREEN TIMING \| stream initiated after ([0-9.]+)s"), r"Tela transmitindo · iniciou em \1 s"),
-    (re.compile(r"^Call engine stopped \| exit=(\S+) \| reason=([^|]+)"), r"Motor de voz parou · \2"),
-    (re.compile(r"^Recreating idle/video call engine"), "Motor de voz reciclado"),
-    (re.compile(r"^Removed (\d+) stale media"), r"Limpeza · \1 pastas de mídia antigas removidas"),
+    (re.compile(r"^STARTUP \| database"), "database open"),
+    (re.compile(r"^Telegram API initialization succeeded"), "bot api connected"),
+    (re.compile(r"^STARTUP \| services"), "services loaded"),
+    (re.compile(r"^STARTUP \| news"), "feeds ready"),
+    (re.compile(r"^STARTUP \| Telegram application"), "application started"),
+    (re.compile(r"^CORE77 \| POLLING OK"), "polling"),
+    (re.compile(r"^CORE77 \| Telegram HTTP 429"), "telegram asked to wait"),
+    (re.compile(r"^CORE77 \| falha de rede"), "network unstable · retrying"),
+    (re.compile(r"^VOICE STARTUP \| scheduled"), "voice scheduled"),
+    (re.compile(r"^Behanc started \| @(\w+)"), r"online · @\1"),
+    (re.compile(r"^Bot encerrado"), "stopped"),
+    (re.compile(r"^MG50 AUDIO \| music_started"), "music playing"),
+    (re.compile(r"^SCREEN TIMING \| stream initiated after ([0-9.]+)s"), r"screen live · \1 s"),
+    (re.compile(r"^Call engine stopped \| exit=(\S+) \| reason=([^|]+)"), r"voice engine stopped · \2"),
+    (re.compile(r"^Recreating idle/video call engine"), "voice engine recycled"),
+    (re.compile(r"^Removed (\d+) stale media"), r"cleanup · \1 folders"),
 )
 
 
@@ -179,7 +179,7 @@ class Console:
                 return
             out = ""
             if self._repeat:
-                out = self.format(stamp, f"(repetiu ×{self._repeat + 1})", logging.INFO)
+                out = self.format(stamp, f"(repeated ×{self._repeat + 1})", logging.INFO)
                 self._repeat = 0
             self.lines.append((stamp, text, level, 1))
             if level >= logging.ERROR:
@@ -188,7 +188,7 @@ class Console:
 
     def banner(self, version: str) -> None:
         title = f"behanc {version}"
-        where = f"log completo em {os.path.join(str(self.log_dir), 'bot.log')}" if self.log_dir else ""
+        where = (f"log {os.path.join(str(self.log_dir), 'bot.log')}" if self.log_dir else "") + f"\nenv {os.environ.get('BEHANC_ENV_FILE', '?')}"
         if self.color:
             text = f"{BOLD}{title}{RESET}\n" + (f"{DIM}{where}{RESET}\n" if where else "") + "\n"
         else:
@@ -278,7 +278,7 @@ class Console:
         if self.thread is not None:
             if self._repeat:
                 with self.lock:
-                    self._queue.put(self.format(time.strftime("%H:%M:%S"), f"(repetiu ×{self._repeat + 1})", logging.INFO))
+                    self._queue.put(self.format(time.strftime("%H:%M:%S"), f"(repeated ×{self._repeat + 1})", logging.INFO))
                     self._repeat = 0
             self._queue.put(_STOP)
             self.thread.join(timeout=2)

@@ -132,7 +132,7 @@ async def command(controller,update,context,kind):
                 rows=prepare_xp(records,xp_engine)
             else:rows=await gc_rows(controller,chat.id)
             if not rows:return await notice(context.bot,chat,msg,'No recorded ranking members in this group yet.')
-            rows,avatars=await enrich(controller,rows,context.bot,chat.id,budget=6 if kind=='w' else 5)
+            rows,avatars=await enrich(controller,rows,context.bot,chat.id,budget=3)
             loop=asyncio.get_running_loop()
             if kind=='w':
                 backdrop=None

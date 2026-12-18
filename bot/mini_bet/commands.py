@@ -173,12 +173,17 @@ class MiniBetCommands:
     async def https_sync_loop(self):
         # No BotFather URL updates needed. Chess discovers and probes the live tunnel.
         await asyncio.sleep(5)
+        delay=20
         while True:
-            try:await self._sync_https_once()
+            try:
+                await self._sync_https_once()
+                delay=20
             except asyncio.CancelledError:raise
             except Exception as exc:
-                LOG.warning('Mini Bet Chess HTTPS unavailable, retrying: %s',type(exc).__name__)
-            await asyncio.sleep(20)
+                # No tunnel on this device: back off to 10 min instead of hammering every 20 s.
+                if delay==20:LOG.warning('Mini Bet Chess HTTPS unavailable, backing off: %s',type(exc).__name__)
+                delay=min(600,delay*3)
+            await asyncio.sleep(delay)
 
     async def remember(self,update,context):
         user,chat=update.effective_user,update.effective_chat

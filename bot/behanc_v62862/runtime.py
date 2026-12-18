@@ -361,12 +361,6 @@ class Runtime:
         # The existing publisher already owns all scopes. Augment its allowlists
         # before it runs, rather than creating another competing menu loop.
         LOG.info('behanc ready | registered_commands=%d state=%s', len(registered(self.app)), self.state_ready)
-        # BEHANC_STYLE80_62880 | Passive registry and observations; no Telegram requests.
-        try:
-            from bot.behanc_style_v62880.autonomy import attach as _behanc_style_attach80
-            await _behanc_style_attach80(self)
-        except Exception as _style80_exc:
-            LOG.warning('BEHANC style80 passive audit skipped: %s', type(_style80_exc).__name__)
         await self.maintenance63.start()
         await self.upgrade64.start()
 
