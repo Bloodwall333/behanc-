@@ -43,6 +43,17 @@ class Translator:
         self.retry_at = 0
 
     async def to_pt(self, text, source='auto', allow_unchanged=False):
+        """Best-effort translation. Never blocks or fails delivery: on any
+        error or a slow service, the original text is returned unchanged."""
+        try:
+            return await asyncio.wait_for(self._to_pt_strict(text, source, allow_unchanged), 4)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            self.retry_at = max(self.retry_at, time.time() + 120)
+            return clean(text)
+
+    async def _to_pt_strict(self, text, source='auto', allow_unchanged=False):
         text = clean(text)
         if not text: return ''
         src = source.lower().split('-')[0]

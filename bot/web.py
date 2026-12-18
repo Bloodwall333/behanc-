@@ -142,7 +142,8 @@ class Web:
                     if effective_url in visited:
                         raise SourceUnavailable('The publisher returned a redirect loop.')
                     visited.add(effective_url)
-                    if response.is_redirect:
+                    # httpx 0.28 is_redirect is True for every 3xx, including 304 Not Modified.
+                    if response.is_redirect and response.status_code != 304 and response.headers.get('location'):
                         if redirect_count >= 10:
                             raise SourceUnavailable('The publisher exceeded the limit of 10 HTTPS redirects.')
                         location = response.headers.get('location', '')
