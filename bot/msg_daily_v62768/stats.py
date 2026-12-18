@@ -50,10 +50,10 @@ async def read_snapshot(counter, chat_id:int, at:datetime) -> DailySnapshot:
     first_seen=int(a[0]) if a is not None else (int(first) if first is not None else None)
     if not ever_tracked:
         count=None
-        note='Atualizado hoje · Sem histórico verificado'
+        note='updated today · no verified history'
     else:
         count=max(0,int(total))
         # Even an older activation time does not prove uninterrupted observation.
         # This is a precise total of OBSERVED messages, never a full chat claim.
-        note='Atualizado hoje · Mensagens observadas'
+        note='updated today · observed messages only'
     return DailySnapshot(chat_id,count,day,local,first_seen,note)

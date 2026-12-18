@@ -29,7 +29,7 @@ from telegram.ext import CommandHandler, ApplicationHandlerStop, filters
 from telegram.error import BadRequest, TelegramError
 from PIL import Image,ImageOps,ImageFile
 
-from .render import draw_scene
+from ..actv_glass_v62843.renderer import draw_scene
 
 LOG=logging.getLogger('media_guard.activity_v6265')
 MAX_PHOTO=2_000_000

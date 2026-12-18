@@ -51,7 +51,7 @@ def _mg_drop_pending():
 
 
 def setup_logging(cfg):
-    """Full detail goes to logs/bot.log; the terminal gets the Behanc console."""
+    """Full detail goes to logs/bot.log; the terminal gets a short scrolling log (bot/console.py)."""
     cfg.log_dir.mkdir(parents=True, exist_ok=True)
     file_handler = RotatingFileHandler(cfg.log_dir / "bot.log", maxBytes=2_000_000, backupCount=4, encoding="utf-8")
     from .errors import RedactingFormatter

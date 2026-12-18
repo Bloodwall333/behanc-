@@ -4,8 +4,20 @@ import asyncio, html, logging, re, io, os
 from functools import partial
 from pathlib import Path
 from telegram.ext import CommandHandler
-from .render import render_w, render_d, _score
-from ..glass_visual_v62777.ship import render_ship
+import hashlib
+
+
+def _score(a,b):
+    """Stable 0..100 compatibility for a pair of user ids (order independent)."""
+    a,b=sorted((int(a),int(b)))
+    salt=f'mediaguard-ship-v1:{a}:{b}'.encode()
+    return int.from_bytes(hashlib.sha256(salt).digest()[:4],'big')%101
+
+
+def render_ship(left,right,avatar_left=None,avatar_right=None,percent=None,cover=None):
+    """/ship image (bot.ui.renders.ship); ``cover`` from /shipcover shows dimmed behind it."""
+    from ..ui.renders import ship
+    return ship(left,right,avatar_left,avatar_right,percent,backdrop=cover)
 
 LOG=logging.getLogger('media_guard.ultraviolet')
 _NAME=re.compile(r'^@[a-zA-Z0-9_]{5,32}$')
@@ -13,9 +25,7 @@ _NAME=re.compile(r'^@[a-zA-Z0-9_]{5,32}$')
 
 def configure(service,app):
     """Preserve existing handlers and their commands; swap only named output implementations."""
-    from ..xp import controller as xpcontroller
     from ..ship_command_v6140 import ShipCommand
-    xpcontroller.generate_w_card=render_w
     ShipCommand.command=ship_command
     try:
         from ..xp import podium_commands_v624 as podium
@@ -23,9 +33,8 @@ def configure(service,app):
     except ImportError:
         app.add_handler(CommandHandler('d',partial(top3,service.xp)))
     app.add_handler(CommandHandler('dcover',partial(dcover,service.xp)))
-    app.add_handler(CommandHandler('dsymbol',partial(dsymbol,service.xp)))
     from .. import handlers
-    for row in [('dcover','Change the top-three group header'),('dsymbol','Change the top-three emblem')]:
+    for row in [('dcover','Change the top-three background')]:
         if not any(item[0]==row[0] for item in handlers.OWNER_ONLY):handlers.OWNER_ONLY.append(row)
 
 
@@ -80,70 +89,6 @@ async def dcover(controller,update,context):
     except Exception as exc:
         LOG.warning('/dcover upload failure: %s',type(exc).__name__)
         await msg.reply_text('Cover temporarily unavailable.',do_quote=False)
-
-def d_symbol_path(data_dir,chat_id):
-    return Path(data_dir)/'xp'/'d_symbols'/(str(int(chat_id))+'.png')
-
-
-def read_symbol(data_dir,chat_id):
-    path=d_symbol_path(data_dir,chat_id)
-    try:
-        if path.is_file() and not path.is_symlink() and 0<path.stat().st_size<=1_500_000:
-            return path.read_bytes()
-    except OSError:
-        pass
-    return None
-
-
-def encode_symbol(raw):
-    """Normalize untrusted image data, preserve alpha for the top emblem."""
-    from PIL import Image, ImageOps, ImageFile
-    from PIL.Image import DecompressionBombError
-    with Image.open(io.BytesIO(raw)) as original:
-        if original.width*original.height>8_000_000:
-            raise ValueError('image dimensions exceed safe limit')
-        if original.width<32 or original.height<32:
-            raise ValueError('image too small')
-        image=ImageOps.exif_transpose(original).convert('RGBA')
-        image.thumbnail((320,320),Image.Resampling.LANCZOS)
-        output=io.BytesIO()
-        image.save(output,'PNG',optimize=True)
-        if output.tell()>1_500_000:
-            raise ValueError('symbol exceeds safe limit')
-        return output.getvalue()
-
-
-async def dsymbol(controller,update,context):
-    msg=update.effective_message;chat=update.effective_chat
-    if not msg or not chat or chat.type not in ('group','supergroup'):return
-    if not allowed(controller,update):
-        await msg.reply_text('Only the authorized administrator may change the symbol.',do_quote=False)
-        return
-    args=list(context.args or [])
-    path=d_symbol_path(controller.service.config.data_dir,chat.id)
-    if path.is_symlink() or path.parent.is_symlink():
-        return await msg.reply_text('Symbol storage unavailable.',do_quote=False)
-    if not args or args[0].lower()=='status':
-        stored=await asyncio.to_thread(read_symbol,controller.service.config.data_dir,chat.id)
-        return await msg.reply_text('d symbol: configured' if stored else 'd symbol: not configured',do_quote=False)
-    if len(args)!=1:
-        return await msg.reply_text('Use /dsymbol HTTPS_IMAGE_URL | remove | status',do_quote=False)
-    if args[0].lower() in ('remove','clear','off'):
-        await asyncio.to_thread(path.unlink,missing_ok=True)
-        return await msg.reply_text('d symbol removed',do_quote=False)
-    try:
-        from ..xp.w_cover import _write_atomic
-        from ..xp.xp_cover_manager import verify_cover
-        url=await verify_cover(controller.service,args[0])
-        raw,_,status=await controller.service.web.bytes(url,limit=3_000_000)
-        if status!=200 or len(raw)>3_000_000 or len(raw)<100:
-            raise ValueError('image unavailable')
-        symbol=await asyncio.to_thread(encode_symbol,raw)
-        await asyncio.to_thread(_write_atomic,path,symbol)
-        await msg.reply_text('d symbol updated',do_quote=False)
-    except Exception as exc:
-        LOG.warning('/dsymbol validation failed: %s',type(exc).__name__)
-        await msg.reply_text('Use a direct public HTTPS JPG, PNG or WEBP image.',do_quote=False)
 
 async def top3(controller,update,context):
         # RANK44_REFERENCE_GLASS: existing routing, immutable reference plate.
@@ -200,7 +145,7 @@ async def ship_command(self,update,context):
             from ..ship_cover_v6142 import load_ship_cover
             icon=await asyncio.to_thread(load_ship_cover,self.s.config.data_dir,chat.id)
             percent=_score(found[0]['user_id'],found[1]['user_id'])
-            data=await asyncio.to_thread(render_ship,*names,*portraits,percent,icon,'ville')
+            data=await asyncio.to_thread(render_ship,*names,*portraits,percent,icon)
             from ..xp.photo_delivery_v6132 import deliver_photo
             await deliver_photo(message=msg,bot=self.s.bot,chat_id=chat.id,
                       data=data,filename='ship_result.jpg',logger=LOG,label='ship')

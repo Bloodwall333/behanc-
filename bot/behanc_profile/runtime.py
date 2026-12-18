@@ -175,7 +175,7 @@ class Runtime:
             if not name and hasattr(user,'full_name'):name=str(user.full_name)
             async with self.busy:
                 photo=await asyncio.wait_for(asyncio.to_thread(render,Profile(name,uname,bio,av)),timeout=20)
-            file=BytesIO(photo);file.name='BEHANC_profile.png'
+            file=BytesIO(photo);file.name='profile.jpg'
             # Avoid a private tg://user?id button: Telegram may forbid it
             # under the subject's privacy settings. The card remains public.
             keyboard=_profile_keyboard(uname)

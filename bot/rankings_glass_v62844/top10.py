@@ -1,14 +1,20 @@
-"""/w: exact vertical reference, received XP values and level boundaries."""
-import logging,time
-from PIL import Image,ImageDraw
-from .common import LOCK,clean
-from .layers import base,label,photo,encode,GOLD,SILVER,BRONZE
+"""/w top 10 XP ranking: adapter onto bot.ui.renders (see docs/DESIGN.md)."""
+import logging
+import time
 
-SIZE=(1229,1536)
-CENTERS=(430,529,627,725,823,921,1018,1117,1215,1313)
-LOG=logging.getLogger('media_guard.rank44.w')
+LOG = logging.getLogger('media_guard.rank44.w')
 
-def render(rows, avatars, *, output='JPEG', return_layout=False):
-    # BEHANC_W_PHOTO_GLASS_62846: delegation only. XP/controller/integration unchanged.
-    from .w_photo_v62846 import render as _render_photo
-    return _render_photo(rows, avatars, output=output, return_layout=return_layout)
+
+def render(rows, avatars, *, output='JPEG', return_layout=False, backdrop=None):
+    if len(rows) > 10:
+        raise ValueError('Ranking /w limited to top 10')
+    from ..ui.renders import xp_top10
+    started = time.perf_counter()
+    raw = xp_top10(rows, avatars or {}, backdrop=backdrop)
+    LOG.info('W RENDER | members=%d elapsed_ms=%.1f size=%d', len(rows), (time.perf_counter() - started) * 1000, len(raw))
+    if return_layout:
+        layout = [{'rank': i + 1, 'user_id': int(r['user_id']), 'level': int(r.get('level') or 0),
+                   'xp': int(r.get('xp') or 0), 'xp_next': r.get('xp_next'), 'fill_ratio': r.get('fill_ratio')}
+                  for i, r in enumerate(rows)]
+        return raw, layout
+    return raw

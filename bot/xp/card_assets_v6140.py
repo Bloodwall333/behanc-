@@ -3,7 +3,6 @@ from __future__ import annotations
 import io
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
-from .visual_common import gradient
 from .w_cover import _write_atomic
 from ..link_media import safe_link
 from urllib.parse import urlsplit
@@ -64,30 +63,3 @@ async def set_cover(service,chat_id,kind,url):
     await asyncio.to_thread(_write_atomic,p,encoded)
     await asyncio.to_thread(_write_atomic,p.with_suffix('.url'),safe.encode('utf-8'))
     return True
-
-def tinted_backdrop(raw,size,*,blur=16,darkness=162):
-    base=gradient(size,top=(6,15,31),bottom=(12,34,67))
-    if raw:
-        try:
-            with Image.open(io.BytesIO(raw)) as im:
-                if im.width*im.height>18_000_000: return base
-                # Blur at reduced size: less CPU and memory under ARM64/PRoot.
-                reduced=(max(1,size[0]//4),max(1,size[1]//4))
-                layer=ImageOps.fit(ImageOps.exif_transpose(im).convert('RGB'), reduced,Image.Resampling.LANCZOS)
-                layer=layer.filter(ImageFilter.GaussianBlur(blur//4)).resize(size,Image.Resampling.BILINEAR)
-            return Image.blend(layer,base,darkness/255)
-        except (OSError,ValueError):
-            pass
-    return base
-
-def circular_portrait(canvas,raw,box,*,name=''):
-    from .visual_common import portrait
-    x0,y0,x1,y1=map(int,box)
-    side=min(x1-x0,y1-y0)
-    portrait(canvas,raw,(x0,y0,x0+side,y0+side),radius=side//2)
-    if not raw and name:
-        from .visual_common import font,fit
-        d=ImageDraw.Draw(canvas)
-        initials=''.join(part[0].upper() for part in str(name).split()[:2] if part) or '?'
-        label,face=fit(d,initials,side-20,max(24,side//3),16,True)
-        d.text((x0+side//2,y0+side//2),label,anchor='mm',font=face,fill=(237,247,255))

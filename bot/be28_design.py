@@ -1,26 +1,8 @@
-"""BEHANC iOS-black design primitives. Bot API text supports HTML, not CSS/glass."""
+"""Hub panel text helpers + the cached hub banner (drawn by bot.ui.renders)."""
 from __future__ import annotations
 from functools import lru_cache
 from html import escape
-import io
 import re
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
-
-FONT_PATHS = (
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-    '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf',
-    '/system/fonts/Roboto-Regular.ttf',
-)
-
-
-def font(size: int):
-    for path in FONT_PATHS:
-        try:
-            return ImageFont.truetype(path, size)
-        except OSError:
-            continue
-    return ImageFont.load_default()
-
 
 def safe_text(s: str, maximum: int = 3200) -> str:
     """Strip control chars and bound Telegram-visible model output safely."""
@@ -73,21 +55,6 @@ def panel_html(section: str='overview') -> str:
 
 @lru_cache(maxsize=1)
 def hub_image() -> bytes:
-    """Lightweight cached black/gunmetal JPEG for the new BEHANC hub only."""
-    w, h = 1120, 500
-    img=Image.new('RGB',(w,h),(7,8,11))
-    glow=Image.new('RGBA',(w,h),(0,0,0,0))
-    gd=ImageDraw.Draw(glow)
-    gd.ellipse((180,-240,960,510),fill=(115,126,147,42))
-    gd.ellipse((690,30,1240,490),fill=(100,112,128,24))
-    glow=glow.filter(ImageFilter.GaussianBlur(85))
-    img=Image.alpha_composite(img.convert('RGBA'),glow)
-    panel=Image.new('RGBA',(w,h),(0,0,0,0)); p=ImageDraw.Draw(panel)
-    p.rounded_rectangle((52,48,1067,453),radius=42,fill=(18,20,25,198),outline=(128,134,149,88),width=2)
-    p.line((100,124,1020,124),fill=(184,191,203,45),width=2)
-    p.text((102,151),'BEHANC',font=font(88),fill=(250,251,255,255))
-    p.text((105,283),'COGNITIVE  /  MEDIA  /  COMMUNITY',font=font(29),fill=(179,188,202,255))
-    p.text((105,351),'DESIGNED FOR TELEGRAM',font=font(21),fill=(118,129,147,255))
-    out=Image.alpha_composite(img,panel).convert('RGB')
-    b=io.BytesIO(); out.save(b,format='JPEG',quality=87,optimize=True)
-    return b.getvalue()
+    """Cached hub banner for the bot-mention menu (bot.ui.renders.hub)."""
+    from .ui.renders import hub
+    return hub()

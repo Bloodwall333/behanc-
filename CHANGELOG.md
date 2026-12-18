@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.0
+
+- Novo design em todas as imagens: fundo vinho, pílulas de vidro, trilho com destaque brilhante, fonte Inter embutida (assets/fonts). Kit único em bot/ui (kit.py, cards.py); rankings, top 3, membro, subida de nível, perfil, ship, citação, filosofia, quiz, atividade, chamadas, mensagens do dia, integridade, hub e boas-vindas refeitos.
+- Removidos: foto nua padrão do /philosophy, foto real embutida no /w, cópia da tela de perfil do Telegram no /profile, marca "ville", renders mortos.
+- Página de música no Telegraph removida: a música só toca.
+- Console: olho ASCII removido; log simples linha por linha (cerca de 12x menos CPU).
+
 ## 7.7
 
 - /play não para mais a música atual: o pedido entra na fila (só playlists automáticas em andamento são encerradas). Antes, todo /play com nome deixava a call muda durante busca, download e entrada.

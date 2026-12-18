@@ -19,13 +19,17 @@ from .music_media import MusicError, MusicMedia, Track, duration_label, filename
 from .music_reliability_v577 import MusicProviderError
 from html import escape as escaped
 from .workload import media_slot
-from .music_telegraph_v6140 import MusicTelegraph
 from .audio_watch_v62748 import PCMFlowWatch
 
 LOG = logging.getLogger('media_guard.music')
 
 
 from .mg115_audio_health import DecoderHealth  # MG115_AUDIO_WATCH
+
+class _NoAnnounce:
+    async def announce(self, *args, **kwargs):
+        return None
+
 
 class Music:
     def __init__(self, service, media=None):
@@ -35,8 +39,9 @@ class Music:
             max_duration=self._env_int('MUSIC_MAX_DURATION_SECONDS', 1200, 60, 7200),
             max_mb=self._env_int('MUSIC_MAX_MB', 45, 5, 48))
         self.queue = deque()
-        self._telegraph = MusicTelegraph(service)
         self._announcements = set()
+        # Retired now-playing page; legacy patches still hook .announce, nothing calls it.
+        self._telegraph = _NoAnnounce()
         self.current: Track | None = None
         self.state = 'idle'
         self.last_error = ''
@@ -511,9 +516,7 @@ class Music:
                 return
             self.state = 'playing'
             self._mg70_audio_guard.reset()  # MG70_MUSIC_COMPAT
-            task=asyncio.create_task(self._telegraph.announce(track),name='music_telegraph_announcement')
-            self._announcements.add(task)
-            task.add_done_callback(self._announcements.discard)
+            # No now-playing page or card: the music render was retired in 8.0.
         except asyncio.CancelledError:
             raise
         except Exception as exc:

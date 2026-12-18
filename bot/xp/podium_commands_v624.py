@@ -11,7 +11,6 @@ import re
 import time
 from functools import partial
 from .w_cover import W_COVER_ADMIN_ID
-from .top3_v624 import render_top3
 from .cover_v624 import load_cover, has_cover, change_cover
 from .photo_delivery_v6132 import deliver_photo
 
@@ -56,27 +55,6 @@ async def top3(controller,update,context):
         # RANK44_REFERENCE_GLASS: existing routing, immutable reference plate.
         from ..rankings_glass_v62844.integration import top3
         return await top3(controller,update,context)
-
-
-async def mcover(controller, update, context):
-    """Owner changes the optional transparent emblem above Top 3."""
-    try:
-        controller.group_only(update)
-        if not is_owner(update):
-            raise PermissionError('Only the configured owner can change covers')
-        args=context.args or []
-        if not args or args[0].casefold() in ('status','show'):
-            saved=await asyncio.to_thread(has_cover,controller.service.config.data_dir,kind='logo')
-            return await controller.tell(update,'Top 3 logo: configured' if saved else 'Top 3 logo: not configured')
-        if len(args)!=1:
-            raise ValueError('Use /mcover URL|remove|status')
-        updated=await change_cover(controller.service,kind='logo',url=args[0])
-        await controller.tell(update,'Top 3 logo updated' if updated else 'Top 3 logo removed')
-    except (PermissionError,ValueError) as exc:
-        await controller.tell(update,html.escape(str(exc)))
-    except Exception as exc:
-        LOG.warning('mcover failed: %s',type(exc).__name__)
-        await controller.tell(update,'Unable to validate the logo image.')
 
 
 async def icover(controller, update, context):

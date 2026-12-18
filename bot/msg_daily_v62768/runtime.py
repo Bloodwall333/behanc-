@@ -48,7 +48,7 @@ class DailyMessages:
             async with self._slots:
                 photo=await asyncio.to_thread(render_card,chat.title or 'Group',data,avatar)
             bio=io.BytesIO(photo)
-            bio.name='behanc_daily_messages.jpg'
+            bio.name='messages_today.jpg'
             # One independent photo, no reply, caption, keyboard or progress message.
             await context.bot.send_photo(chat_id=cid,photo=bio,
                                          read_timeout=55,write_timeout=75,connect_timeout=12)

@@ -68,11 +68,17 @@ async def activity(controller,update,context):
             # Read on the same store/day as the message writer, after photo I/O.
             count=await daily(controller.s,chat.id,uid)
             loop=asyncio.get_running_loop()
+            from ..activity_v6265.runtime import cover_file  # /acover: the group's activity logo
+            def logo():
+                path=cover_file(controller.s.config.data_dir,chat.id)
+                try:return path.read_bytes() if path.is_file() and path.stat().st_size<=2_000_000 else None
+                except OSError:return None
+            group_logo=await asyncio.to_thread(logo)
             def render():return draw_scene(group_name=chat.title or '',total_today=count,target_name=name,
-                username=username,avatar=user_photo,group_avatar=group_photo,goal=goal_for(chat.id))
+                username=username,avatar=user_photo,group_avatar=group_photo,goal=goal_for(chat.id),logo=group_logo)
             result=await loop.run_in_executor(EXECUTOR,render)
         with io.BytesIO(result) as picture:
-            picture.name='activity_liquid_glass.jpg'
+            picture.name='activity.jpg'
             options={'chat_id':chat.id,'photo':picture,'filename':picture.name,
                 'write_timeout':50,'read_timeout':35,'connect_timeout':10,'pool_timeout':10}
             if getattr(msg,'message_thread_id',None) is not None:options['message_thread_id']=msg.message_thread_id

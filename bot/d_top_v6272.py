@@ -14,17 +14,11 @@ from zoneinfo import ZoneInfo
 from telegram.ext import ApplicationHandlerStop, CommandHandler
 from telegram.error import TelegramError
 
-from .d_top_render_v6272 import render_top3
-
-# D44_DAILY_RENDER_FIX
-_render_d_legacy = render_top3
-def render_top3(rows, photos=(), *, date_text, icon='', title='Top 3 Chatters'):
-    try:
-        from .rankings_glass_v62844.top3 import render
-    except ImportError:
-        return _render_d_legacy(rows, photos, date_text=date_text, icon=icon, title=title)
+def render_top3(rows, photos=(), *, date_text, icon='', title='Top 3 Chatters', backdrop=None):
+    """/d image (bot.ui.renders.podium). ``icon``/``title`` kept for old callers."""
+    from .rankings_glass_v62844.top3 import render
     avatars = photos if isinstance(photos, dict) else {int(r['user_id']): p for r, p in zip(rows, photos or ())}
-    return render(rows, avatars, date_text)
+    return render(rows, avatars, date_text, backdrop=backdrop)
 
 
 LOG=logging.getLogger('media_guard.d_top_v6272')
@@ -95,8 +89,10 @@ class DTop:
             icon=(str(args[0])[:4] if len(args)==1 and 1<=len(str(args[0]))<=4 and
                   not any(ch in str(args[0]) for ch in '<>{}\\/') else '')
             date_text=f'{when:%B} {when.day}, {when.year}'
+            from .ultraviolet.runtime import read_banner  # /dcover, shown dimmed behind the podium
+            banner=await asyncio.to_thread(read_banner,self.s.config.data_dir,chat.id)
             async with self.slots:
-                raw=await asyncio.to_thread(render_top3,top,photos,date_text=date_text,icon=icon)
+                raw=await asyncio.to_thread(render_top3,top,photos,date_text=date_text,icon=icon,backdrop=banner)
             pic=io.BytesIO(raw)
             pic.name='daily_top3.jpg'
             await bot.send_photo(photo=pic,connect_timeout=10,read_timeout=35,write_timeout=45,**options)
