@@ -401,28 +401,29 @@ class Runtime:
                 self.r.index.capture('rep.worker',exc)
 
     def install_transport(self):
-        cls, original = type(self.r.bot), type(self.r.bot)._do_post
-        @functools.wraps(original)
-        async def post(bot, endpoint, data, *args, **kwargs):
-            if bot is self.r.bot and endpoint=='setMyCommands':
-                data=filtered_command_data(data)
-            try:
-                result = await original(bot,endpoint,data,*args,**kwargs)
-            except BaseException:
-                if bot is self.r.bot and endpoint == 'getUpdates':
-                    self.rep.poll_failed = True
-                    self.rep.broken_days.add(day_at())
-                    if self.rep.last_poll:
-                        self.rep.broken_days.add(day_at(self.rep.last_poll))
-                raise
-            if bot is self.r.bot and endpoint == 'getUpdates':
+        from .. import transport
+        hook = transport.get(self.r.bot)
+
+        def before(endpoint, data):
+            return filtered_command_data(data) if endpoint == 'setMyCommands' else data
+
+        def failed(endpoint, data, exc):
+            if endpoint == 'getUpdates':
+                self.rep.poll_failed = True
+                self.rep.broken_days.add(day_at())
+                if self.rep.last_poll:
+                    self.rep.broken_days.add(day_at(self.rep.last_poll))
+
+        def after(endpoint, data, result):
+            if endpoint == 'getUpdates':
                 if self.rep.last_poll and time.time()-self.rep.last_poll >= 100:
                     self.rep.broken_days.update((day_at(self.rep.last_poll),day_at()))
                 self.rep.last_poll = time.time()
                 self.rep.poll_failed = False
-            return result
-        cls._do_post = post
-        self.transport = (cls,original,post)
+        hook.on_before(before, 20)
+        hook.on_failed(failed, 20)
+        hook.on_after(after, 20)
+        self.transport = hook
 
     async def start(self):
         try:
@@ -459,9 +460,8 @@ class Runtime:
         await self.search.close()
         await self.music.close()
         if self.transport:
-            cls,before,after = self.transport
-            if cls._do_post is after:
-                cls._do_post = before
+            self.transport.remove()
+            self.transport = None
         await self.db.call('close')
 
 

@@ -189,7 +189,7 @@ class PerfCore:
                 continue
 
     def _wrap_transport(self):
-        if not _on('MG_PERF63_API_TIMINGS'):
+        if not _on('MG_PERF63_API_TIMINGS', '0'):  # mg82 already times every API call
             return
         try:
             from telegram.request import HTTPXRequest

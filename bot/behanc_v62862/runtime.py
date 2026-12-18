@@ -272,39 +272,28 @@ class Runtime:
         self._wrapped.append((handler, original, protected))
 
     def install_transport(self):
-        cls = type(self.bot)
-        original = cls._do_post
-        required = {'endpoint','data'}
-        if not required.issubset(inspect.signature(original).parameters):
-            raise RuntimeError('unsupported telegram transport interface')
+        from .. import transport
+        hook = transport.get(self.bot)
+        hook.on_before(self._outgoing, 30)
+        hook.on_failed(lambda endpoint, data, exc: self.index.capture('api.' + endpoint, exc, data.get('chat_id')), 30)
+        self._transport = hook
 
-        @functools.wraps(original)
-        async def post(bot, endpoint, data, *args, **kwargs):
-            if bot is not self.bot:
-                return await original(bot, endpoint, data, *args, **kwargs)
-            # Reads, polling, identifiers, credentials, files and audio streams
-            # take the existing route; only visible request fields are restyled.
-            revised = format_request(endpoint, data, registered(self.app), self.index.capture)
-            for key in ('text','caption','question','explanation'):
-                value = revised.get(key)
-                if isinstance(value, str) and self.index.sensitive(value):
-                    ref = self.index.capture('outgoing_secret', value, revised.get('chat_id'))
-                    revised[key] = 'This output is unavailable.\nreference ' + ref
-                    revised.pop('entities' if key == 'text' else 'caption_entities', None)
-                    revised['parse_mode'] = None
-            cid = revised.get('chat_id')
-            numeric_cid = int(cid) if isinstance(cid, (int, str)) and re.fullmatch(r'-?\d+', str(cid)) else 0
-            if endpoint in _GROUP_SENDS and numeric_cid < 0 and not self.allowed(numeric_cid):
-                raise PermissionError('group is not authorized for behanc output')
-            try:
-                return await original(bot, endpoint, revised, *args, **kwargs)
-            except asyncio.CancelledError:
-                raise
-            except Exception as exc:
-                self.index.capture('api.' + endpoint, exc, cid)
-                raise
-        setattr(cls, '_do_post', post)
-        self._transport = (cls, original, post)
+    def _outgoing(self, endpoint, data):
+        # Reads, polling, identifiers, credentials, files and audio streams
+        # take the existing route; only visible request fields are restyled.
+        revised = format_request(endpoint, data, registered(self.app), self.index.capture)
+        for key in ('text','caption','question','explanation'):
+            value = revised.get(key)
+            if isinstance(value, str) and self.index.sensitive(value):
+                ref = self.index.capture('outgoing_secret', value, revised.get('chat_id'))
+                revised[key] = 'This output is unavailable.\nreference ' + ref
+                revised.pop('entities' if key == 'text' else 'caption_entities', None)
+                revised['parse_mode'] = None
+        cid = revised.get('chat_id')
+        numeric_cid = int(cid) if isinstance(cid, (int, str)) and re.fullmatch(r'-?\d+', str(cid)) else 0
+        if endpoint in _GROUP_SENDS and numeric_cid < 0 and not self.allowed(numeric_cid):
+            raise PermissionError('group is not authorized for behanc output')
+        return revised
 
     def compatibility(self):
         automation = getattr(self.s, 'automation', None)
@@ -394,9 +383,8 @@ class Runtime:
         else:
             self.index.closed = True
         if self._transport:
-            cls, original, wrapped = self._transport
-            if cls._do_post is wrapped:
-                setattr(cls, '_do_post', original)
+            self._transport.remove()
+            self._transport = None
         if self._legacy_record:
             obj, original, wrapped = self._legacy_record
             if obj.record is wrapped:

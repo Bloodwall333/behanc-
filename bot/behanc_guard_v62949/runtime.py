@@ -126,60 +126,55 @@ class Security:
             return False
 
     def install_transport(self):
-        cls=type(self.bot)
-        original=cls._do_post
-        if not {'endpoint','data'}.issubset(inspect.signature(original).parameters):
-            raise RuntimeError('transport_shape_unknown')
+        from .. import transport
+        hook=transport.get(self.bot)
+        hook.on_before(self._outgoing,10)
+        self.transport=hook
+
+    async def _outgoing(self,endpoint,data):
         security=self
-        @functools.wraps(original)
-        async def post(bot,endpoint,data,*args,**kwargs):
-            if bot is not security.bot:
-                return await original(bot,endpoint,data,*args,**kwargs)
-            if endpoint not in BAN_TRANSPORT and endpoint not in TRANSPORT_REPLY:
-                return await original(bot,endpoint,data,*args,**kwargs)
-            if not isinstance(data,dict):
-                if endpoint in BAN_TRANSPORT:raise PermissionError('ban_request_shape_unknown')
-                return await original(bot,endpoint,data,*args,**kwargs)
-            info=CURRENT.get()
-            chat=_as_int(data.get('chat_id'))
-            if endpoint in BAN_TRANSPORT:
-                actor=info[1] if info and info[0]==chat else None
-                name=info[2] if info and info[0]==chat else None
-                target=_as_int(data.get('user_id'))
-                if not await security._authorized_ban(chat,actor,name,target):
-                    security.blocked_ban+=1
-                    LOG.warning('BAN_DENIED chat=%s actor=%s endpoint=%s',chat,actor,endpoint)
-                    raise PermissionError('BEHANC: ban permission denied; mute does not imply ban')
-                return await original(bot,endpoint,data,*args,**kwargs)
-            # Only generation replies are redirected. Never touch other replies,
-            # menus, cover previews, or moderation output.
-            current=_get_reply_id(data)
-            thread=data.get('message_thread_id')
-            key=None
-            if chat is not None and current is not None and security.ledger.command(chat,current) in GENERATORS:
-                key=current
-            elif info and info[0]==chat and info[2] in GENERATORS and current is None:
-                key=info[3]
-            if key is None:
-                return await original(bot,endpoint,data,*args,**kwargs)
-            target=security.ledger.reply_target(chat,key,thread)
-            updated=dict(data)
-            if target is not None and target != current:
-                _set_reply(updated,target)
-            elif target is None and current==key:
-                updated.pop('reply_parameters',None)
-                updated.pop('reply_to_message_id',None)
-            return await original(bot,endpoint,updated,*args,**kwargs)
-        cls._do_post=post
-        self.transport=(cls,original,post)
+        if endpoint not in BAN_TRANSPORT and endpoint not in TRANSPORT_REPLY:
+            return data
+        if not isinstance(data,dict):
+            if endpoint in BAN_TRANSPORT:raise PermissionError('ban_request_shape_unknown')
+            return data
+        info=CURRENT.get()
+        chat=_as_int(data.get('chat_id'))
+        if endpoint in BAN_TRANSPORT:
+            actor=info[1] if info and info[0]==chat else None
+            name=info[2] if info and info[0]==chat else None
+            target=_as_int(data.get('user_id'))
+            if not await security._authorized_ban(chat,actor,name,target):
+                security.blocked_ban+=1
+                LOG.warning('BAN_DENIED chat=%s actor=%s endpoint=%s',chat,actor,endpoint)
+                raise PermissionError('BEHANC: ban permission denied; mute does not imply ban')
+            return data
+        # Only generation replies are redirected. Never touch other replies,
+        # menus, cover previews, or moderation output.
+        current=_get_reply_id(data)
+        thread=data.get('message_thread_id')
+        key=None
+        if chat is not None and current is not None and security.ledger.command(chat,current) in GENERATORS:
+            key=current
+        elif info and info[0]==chat and info[2] in GENERATORS and current is None:
+            key=info[3]
+        if key is None:
+            return data
+        target=security.ledger.reply_target(chat,key,thread)
+        updated=dict(data)
+        if target is not None and target != current:
+            _set_reply(updated,target)
+        elif target is None and current==key:
+            updated.pop('reply_parameters',None)
+            updated.pop('reply_to_message_id',None)
+        return updated
 
     def remove(self):
         if self.ingress_handler:
             self.app.remove_handler(self.ingress_handler,group=-10_000_000)
             self.ingress_handler=None
         if self.transport:
-            cls,original,wrapped=self.transport
-            if cls._do_post is wrapped:cls._do_post=original
+            self.transport.remove()
             self.transport=None
 
 
