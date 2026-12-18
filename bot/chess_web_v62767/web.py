@@ -91,10 +91,29 @@ class WebChess:
             if configured:
                 # For a named tunnel, the external URL is configured by the operator.
                 # No random quick tunnel is launched alongside it.
-                if self.proc is not None:await self._stop_tunnel()
+                token=os.environ.get('BEHANC_CHESS_TUNNEL_TOKEN','').strip()
+                budget=7
+                if token:
+                    # Named tunnel run from this device; the public URL (e.g. a Workers VPC
+                    # proxy on workers.dev) reaches it. Restart it whenever it has exited.
+                    if self.proc is None or self.proc.returncode is not None:
+                        binary=self._cloudflared()
+                        if not binary:raise RuntimeError('cloudflared is unavailable')
+                        from ..portable_env import ROOT
+                        (ROOT/'logs').mkdir(exist_ok=True)
+                        log=open(ROOT/'logs'/'cloudflared.log','ab')
+                        proto=os.environ.get('BEHANC_CHESS_TUNNEL_PROTOCOL','http2').strip() or 'http2'
+                        self.proc=await asyncio.create_subprocess_exec(
+                            binary,'tunnel','--no-autoupdate','--edge-ip-version',
+                            os.environ.get('BEHANC_CHESS_TUNNEL_IP','4').strip() or '4',
+                            '--protocol',proto,'run','--token',token,
+                            env=tunnel_env(),stdout=log,stderr=log,stdin=asyncio.subprocess.DEVNULL)
+                        log.close()
+                        budget=45
+                elif self.proc is not None:await self._stop_tunnel()
                 if self.url==configured and time.monotonic()-self._last_verified<12:
                     return configured
-                if not await self._ready(configured,7):
+                if not await self._ready(configured,budget):
                     self.url=None
                     raise RuntimeError('configured chess HTTPS origin is unreachable or points to another service')
                 self.url=configured
