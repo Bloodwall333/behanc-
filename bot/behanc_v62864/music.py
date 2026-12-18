@@ -67,15 +67,16 @@ def validated_jpeg(raw):
 
 
 def neutral_cover():
-    from PIL import Image, ImageDraw
-    im = Image.new('RGB', (960, 600), '#101010')
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((45,45,915,555), radius=30, outline='#686868', width=2)
-    d.text((85,260), 'BEHANC', fill='white', stroke_width=1)
-    d.text((85,295), 'Cover unavailable', fill='#b5b5b5')
-    out = io.BytesIO()
-    im.save(out, 'JPEG', quality=88)
-    return out.getvalue()
+    """Telegraph cover when a track has none: the kit's record on the wine canvas."""
+    from ..ui import kit as k
+    from ..ui.cards import _vinyl
+    img = k.canvas(600, 960)
+    size = 420
+    img.paste(_vinyl(size), (90, 90), k.round_mask(size, size, 40))
+    k.kicker(img, (580, 262), "no cover")
+    k.draw_text(img, (576, 346), "behanc", k.font("bold", 84), k.TEXT, tracking=-2.5)
+    k.draw_text(img, (580, 396), "music", k.font("medium", 30), k.TEXT_2)
+    return k.encode(img)
 
 
 class Music:

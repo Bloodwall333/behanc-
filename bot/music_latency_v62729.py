@@ -28,7 +28,7 @@ def _setting(name: str, default: int, low: int, high: int) -> int:
 
 def _render_artwork(raw: bytes | None, folder: Path):
     """Only PIL and blocking file I/O run here, never the Telegram event loop."""
-    from PIL import Image, ImageDraw, ImageOps
+    from PIL import Image, ImageOps
     canvas = None
     if raw:
         try:
@@ -41,11 +41,8 @@ def _render_artwork(raw: bytes | None, folder: Path):
         except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
             LOG.debug('Artwork decoded with fallback: %s', type(exc).__name__)
     if canvas is None:
-        canvas = Image.new('RGB', (900, 900), (18, 21, 29))
-        draw = ImageDraw.Draw(canvas)
-        draw.rounded_rectangle((110, 110, 790, 790), radius=72, outline=(96, 116, 153), width=5)
-        draw.text((165, 360), 'MEDIA GUARD', fill=(235, 239, 246))
-        draw.text((165, 415), 'AUDIO SESSION', fill=(149, 174, 218))
+        from .ui.cards import _vinyl  # the kit's record placeholder
+        canvas = _vinyl(900).copy()
     folder.mkdir(parents=True, exist_ok=True)
     large = folder / 'cover.jpg'
     canvas.save(large, 'JPEG', quality=88, optimize=True)
