@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Runs the chess tunnel for 25 s exactly like the bot does and prints everything.
+# Usage (inside Ubuntu, in the bot folder):  bash bin/chess-tunnel-test
+cd "$(dirname "$0")/.." || exit 1
+PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
+"$PY" - <<'PY'
+import os, platform, subprocess, sys, time, socket
+sys.path.insert(0, '.')
+from bot.chess_web_v62767.web import find_cloudflared, tunnel_cmd, tunnel_env
+print('machine:', platform.machine())
+b = find_cloudflared()
+print('binary:', b)
+if not b:
+    sys.exit('cloudflared not found or not runnable for this CPU (see .tools/cloudflared)')
+print('version:', subprocess.run([b, '--version'], capture_output=True, text=True).stdout.strip())
+print('resolv.conf:', open('/etc/resolv.conf').read().split() if os.path.exists('/etc/resolv.conf') else 'MISSING')
+env = tunnel_env(); print('SSL_CERT_FILE:', env.get('SSL_CERT_FILE'))
+for host in ('region1.v2.argotunnel.com', 'api.trycloudflare.com'):
+    try: print('dns', host, socket.gethostbyname(host))
+    except Exception as e: print('dns', host, 'FAILED', e)
+cmd = tunnel_cmd(b, os.environ.get('BEHANC_CHESS_TUNNEL_PROTOCOL', 'http2'), 18467)
+print('cmd:', ' '.join(cmd)); print('----- cloudflared output (25 s) -----', flush=True)
+p = subprocess.Popen(cmd, env=env, stderr=subprocess.STDOUT)
+try: p.wait(25)
+except subprocess.TimeoutExpired: p.terminate(); p.wait(5)
+print('----- exit code:', p.returncode, '(None/-15 = was still running = good) -----')
+PY

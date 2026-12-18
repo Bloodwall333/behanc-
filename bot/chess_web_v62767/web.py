@@ -111,8 +111,10 @@ class WebChess:
             self.registered=False
             # http2: QUIC (UDP 7844) is blocked on many mobile networks.
             proto=os.environ.get('BEHANC_CHESS_TUNNEL_PROTOCOL','http2').strip() or 'http2'
+            try:os.chmod(binary,0o755)
+            except OSError:pass
             self.proc=await asyncio.create_subprocess_exec(
-                binary,'tunnel','--no-autoupdate','--protocol',proto,'--url',f'http://127.0.0.1:{self.port}',
+                *tunnel_cmd(binary,proto,self.port),env=tunnel_env(),
                 stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.PIPE,
                 stdin=asyncio.subprocess.DEVNULL,limit=131072)
             try:
@@ -133,27 +135,25 @@ class WebChess:
                 raise
 
     def _cloudflared(self):
-        from ..portable_env import ROOT, native_binary_usable
-        forced=os.environ.get('BEHANC_CLOUDFLARED','').strip()
-        if forced and native_binary_usable(forced):return forced
-        local_tool=Path(os.environ.get('MG_ROOT',str(ROOT)))/'.tools/cloudflared'
-        if native_binary_usable(local_tool):return str(local_tool)
-        result=shutil.which('cloudflared')
-        if result and native_binary_usable(result):return result
-        for path in ('/usr/local/bin/cloudflared','/data/data/com.termux/files/usr/bin/cloudflared'):
-            p=Path(path)
-            if native_binary_usable(p):return str(p)
-        return None
+        return find_cloudflared()
 
     async def _wait_url(self):
+        tail=[]
         while self.proc is not None and self.proc.returncode is None:
             raw=await self.proc.stderr.readline()
             if not raw:break
             line=raw.decode('utf-8','replace')
+            tail=(tail+[line.strip()])[-8:]
             if 'Registered tunnel connection' in line:self.registered=True
             match=TEMP_HOST.search(line)
             if match:return match.group(0)
-        raise RuntimeError('cloudflared exited before announcing an HTTPS address.')
+        code=None
+        if self.proc is not None:
+            try:code=await asyncio.wait_for(self.proc.wait(),3)
+            except Exception:pass
+        LOG.warning('cloudflared exited (code=%s) | last output:\n  %s',code,'\n  '.join(tail) or '(nothing)')
+        hint=tail[-1][-160:] if tail else 'no output'
+        raise RuntimeError(f'cloudflared exited before announcing an HTTPS address (code={code}): {hint}')
 
     async def _download_cloudflared(self):
         """Last-resort fetch when install.sh could not download the binary."""
@@ -327,3 +327,51 @@ class WebChess:
         except Exception:
             LOG.exception('chess mini app request failed')
             return web.json_response({'error':'Temporary server error'},status=503)
+
+
+CA_PATHS=('/etc/ssl/certs/ca-certificates.crt','/etc/pki/tls/certs/ca-bundle.crt',
+          '/data/data/com.termux/files/usr/etc/tls/cert.pem','/etc/ssl/cert.pem')
+
+
+def ensure_resolv_conf(path='/etc/resolv.conf'):
+    """proot Ubuntu often ships no usable resolv.conf; cloudflared (Go) then cannot resolve the edge."""
+    try:
+        text=open(path).read() if os.path.exists(path) else ''
+        if 'nameserver' in text:return False
+        with open(path,'w') as fh:fh.write('nameserver 1.1.1.1\nnameserver 8.8.8.8\n')
+        LOG.warning('Wrote %s (it had no nameserver) so cloudflared can resolve',path)
+        return True
+    except OSError:
+        return False
+
+
+def tunnel_env():
+    """proot/Android: point cloudflared (Go) at a real CA bundle; Go finds none on its own there."""
+    ensure_resolv_conf()
+    env=dict(os.environ)
+    if not env.get('SSL_CERT_FILE'):
+        for path in CA_PATHS:
+            if os.path.isfile(path):env['SSL_CERT_FILE']=path;break
+    return env
+
+
+def tunnel_cmd(binary,proto,port):
+    ipv=os.environ.get('BEHANC_CHESS_TUNNEL_IP','4').strip() or '4'
+    return [binary,'tunnel','--no-autoupdate','--edge-ip-version',ipv,'--protocol',proto,
+            '--url',f'http://127.0.0.1:{port}']
+
+
+def find_cloudflared():
+    from ..portable_env import ROOT, native_binary_usable
+    forced=os.environ.get('BEHANC_CLOUDFLARED','').strip()
+    if forced and native_binary_usable(forced):return forced
+    local_tool=Path(os.environ.get('MG_ROOT',str(ROOT)))/'.tools/cloudflared'
+    if local_tool.exists():
+        try:local_tool.chmod(0o755)
+        except OSError:pass
+    if native_binary_usable(local_tool):return str(local_tool)
+    result=shutil.which('cloudflared')
+    if result and native_binary_usable(result):return result
+    for path in ('/usr/local/bin/cloudflared','/data/data/com.termux/files/usr/bin/cloudflared'):
+        if native_binary_usable(Path(path)):return path
+    return None
