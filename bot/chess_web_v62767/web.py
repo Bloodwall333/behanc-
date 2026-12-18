@@ -219,6 +219,7 @@ class WebChess:
         app=web.Application(client_max_size=8192)
         app.router.add_get('/',self.index)
         app.router.add_get('/banner.png',self.banner)
+        app.router.add_get('/fonts/{name}',self.font)
         app.router.add_get('/sfx/{name}',self.sound)
         app.router.add_get('/app.js',self.script)
         app.router.add_get('/health',self.health)
@@ -249,6 +250,13 @@ class WebChess:
         return web.FileResponse(BASE/'static/app.js',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
     async def banner(self,request):
         return web.FileResponse(BASE/'static/banner.png',headers={'Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'})
+    async def font(self,request):
+        name=request.match_info.get('name','')
+        if name not in ('Inter-Regular.otf','Inter-Medium.otf','Inter-SemiBold.otf','Inter-Bold.otf'):
+            raise web.HTTPNotFound()
+        return web.FileResponse(BASE.parent.parent/'assets/fonts'/name,
+            headers={'Cache-Control':'public, max-age=604800, immutable','Content-Type':'font/otf',
+                     'X-Content-Type-Options':'nosniff'})
     async def sound(self,request):
         name=request.match_info.get('name','')
         if name not in ('move_v62820.wav','capture_v62820.wav'):

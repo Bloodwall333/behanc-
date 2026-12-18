@@ -2,7 +2,8 @@
 (()=>{'use strict';
 const T=window.Telegram?.WebApp,params=new URLSearchParams(location.search),room=params.get('room');
 const $=id=>document.getElementById(id),files='abcdefgh';
-const symbols={P:'♟',N:'♞',B:'♝',R:'♜',Q:'♛',K:'♚',p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
+const symbols=Object.fromEntries(Object.entries({P:'♟',N:'♞',B:'♝',R:'♜',Q:'♛',K:'♚'}).flatMap(([k,v])=>[[k,v+'\uFE0E'],[k.toLowerCase(),v+'\uFE0E']]));let animated='';
+function initials(n){return String(n||'?').replace(/^@/,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?'}
 let game=null,sel=null,flipped=false,busy=false,loading=false;
 const delay=t=>new Promise(ok=>setTimeout(ok,t));
 function sentence(v){if(typeof v!=='string')return v;if(game&&[game.white_name,game.black_name].some(n=>n&&v.startsWith(n)))return v;return v.replace(/^(\s*)([a-zà-öø-ÿ])/,(_,w,c)=>w+c.toUpperCase());}
@@ -74,17 +75,24 @@ function render(){
     sq.setAttribute('aria-label',name+(piece?' '+piece:''));
     if(piece){const node=document.createElement('span');node.className='piece '+(piece===piece.toUpperCase()?'white':'black');node.textContent=symbols[piece];sq.append(node)}
     if(c===7||r===7){const axis=document.createElement('span');axis.className='coord';axis.textContent=c===7?String(ranks[r]):cols[c];sq.append(axis)}
-    sq.onclick=()=>selectSquare(name,piece);board.append(sq);
+    sq.dataset.sq=name;sq.onclick=()=>selectSquare(name,piece);board.append(sq);
   }
   const finished=!!game.result;
   $('status').textContent=sentence(finished?'match finished':game.mode==='select'?'choose a mode':game.mode==='pvp'&&!game.black_id?'waiting for opponent':game.turn==='white'?'white to move':'black to move');
-  $('players').textContent='White · '+game.white_name+'  vs  Black · '+game.black_name;
-  $('turn').textContent=finished?game.result:(game.mode==='pvp'?'PvP':sentence(game.mode));
+  $('players').textContent=finished?'':(game.mode==='engine'?'vs engine':game.mode==='pvp'?'pvp':'');
+  $('nWhite').textContent=game.white_name;$('nBlack').textContent=game.black_name;
+  $('avWhite').textContent=initials(game.white_name);$('avBlack').textContent=initials(game.black_name);
+  $('pWhite').classList.toggle('on',!finished&&game.turn==='white'&&game.mode!=='select');
+  $('pBlack').classList.toggle('on',!finished&&game.turn==='black'&&game.mode!=='select');
+  $('pBlack').style.order=flipped?3:1;$('pWhite').style.order=flipped?1:3;
+  if(last&&last!==animated){animated=last;const from=board.querySelector(`[data-sq="${last.slice(0,2)}"]`),to=board.querySelector(`[data-sq="${last.slice(2,4)}"]`),p=to?.querySelector('.piece');
+    if(from&&p){const a=from.getBoundingClientRect(),b=to.getBoundingClientRect();p.style.transition='none';p.style.transform=`translate(${a.left-b.left}px,${a.top-b.top}px)`;p.getBoundingClientRect();p.style.transition='';p.style.transform=''}}
+  $('turn').textContent=finished?game.result:(game.mode==='select'?'Live':game.turn==='white'?'White to move':'Black to move');
   $('undo').disabled=!game.moves?.length||finished;$('resign').disabled=game.mode==='select'||finished;
-  $('count').textContent=game.moves.length+' half-moves';
+  $('count').textContent=Math.ceil(game.moves.length/2)+' moves';
   const history=$('moves');history.replaceChildren();
   if(!game.moves.length){const n=document.createElement('div');n.className='empty';n.textContent='Awaiting the first move.';history.append(n)}
-  game.moves.forEach((m,i)=>{const span=document.createElement('span');span.textContent=(i%2===0?`${Math.floor(i/2)+1}. `:'… ')+m.san;history.append(span)});
+  game.moves.forEach((m,i)=>{const span=document.createElement('span');span.textContent=(i%2===0?`${Math.floor(i/2)+1}.  `:'')+m.san;history.append(span)});
   if(finished){
     $('hint').textContent=sentence(game.result_message||'The match has finished.');
     modal('match finished',game.result_message||'the match has finished.',[['Close',hide,true]]);
