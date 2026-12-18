@@ -106,7 +106,7 @@ async def run_outbox(scheduler):
                     rows=[]
                 for row in rows:
                     pending.add(asyncio.create_task(send(row),name='be424-xp-delivery'))
-            try:await asyncio.wait_for(wake.wait(),timeout=3)
+            try:await asyncio.wait_for(wake.wait(),timeout=5)
             except TimeoutError:pass
     finally:
         for task in pending:task.cancel()

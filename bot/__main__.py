@@ -398,7 +398,7 @@ async def run(cfg):
                 # MG41_RUNTIME_SHIP: cache cycle 30 min; data retention keeps 1 h cadence.
                 from .runtime_maintenance_v62841 import Maintenance, INTERVAL
                 worker = Maintenance(service, app)
-                next_retention = 0.0
+                next_retention = next_xp_prune = 0.0
                 try:
                     while True:
                         try:
@@ -406,6 +406,12 @@ async def run(cfg):
                             if time.monotonic() >= next_retention:
                                 await db.maintenance(cfg.retention_days)
                                 next_retention = time.monotonic() + 3600
+                            if time.monotonic() >= next_xp_prune:
+                                # Daily: xp_events older than 90 days, deleted in small indexed batches.
+                                next_xp_prune = time.monotonic() + 86400
+                                pruned = await service.xp.db.prune_events(90)
+                                if pruned:
+                                    logging.info('XP | pruned %d events older than 90 days', pruned)
                         except asyncio.CancelledError:
                             raise
                         except Exception as exc:

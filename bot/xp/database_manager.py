@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS xp_events (
  received_at INTEGER NOT NULL, accepted INTEGER NOT NULL,
  PRIMARY KEY(chat_id,user_id,message_id));
 CREATE INDEX IF NOT EXISTS xp_events_by_user ON xp_events(chat_id,user_id,received_at);
+CREATE INDEX IF NOT EXISTS xp_events_by_age ON xp_events(received_at);
 CREATE TABLE IF NOT EXISTS xp_levels (
  chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL, level INTEGER NOT NULL,
  reached_at INTEGER NOT NULL, PRIMARY KEY(chat_id,user_id,level));
@@ -84,6 +85,22 @@ class XPDatabase:
         await self.db.execute('PRAGMA user_version=2')
         await self.db.execute("INSERT OR IGNORE INTO xp_meta VALUES ('formula_version','1')")
         await self.db.commit()
+
+    async def prune_events(self, days=90, batch=1000, now=None):
+        """Delete xp_events older than `days` in small indexed batches; the lock is released between batches."""
+        cutoff = int((now if now is not None else time.time()) - days*86400)
+        removed = 0
+        while self.db is not None:
+            async with self.lock:
+                cursor = await self.db.execute(
+                    'DELETE FROM xp_events WHERE rowid IN '
+                    '(SELECT rowid FROM xp_events WHERE received_at<? LIMIT ?)', (cutoff, batch))
+                await self.db.commit()
+            removed += max(0, cursor.rowcount)
+            if cursor.rowcount < batch:
+                break
+            await asyncio.sleep(0.05)
+        return removed
 
     async def close(self):
         if self.db:
