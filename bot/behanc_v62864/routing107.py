@@ -38,6 +38,8 @@ def question(text):
 
 def route_inline(value):
     value = str(value or '').strip()
+    if 'http://' in value or 'https://' in value:
+        return 'other'  # a link: the inline downloader (dw_v62752) answers it
     if TRANSLATE.match(value):
         return 'trs'
     if DIRECT.match(value) or OPAQUE.match(value):

@@ -455,7 +455,7 @@ async def run(cfg):
                 from .core_bootstrap_v62877 import start_polling as _behanc77_start_polling
                 from .ui.loading import install as _loading_install
                 logging.info('UI | loading placeholder on %d render handlers', _loading_install(app))
-                await _behanc77_start_polling(app.updater, allowed_updates=["inline_query", "message", "edited_message", "callback_query", "my_chat_member", "pre_checkout_query", "poll_answer", "chat_member", "chat_join_request"],
+                await _behanc77_start_polling(app.updater, allowed_updates=["inline_query", "chosen_inline_result", "message", "edited_message", "callback_query", "my_chat_member", "pre_checkout_query", "poll_answer", "chat_member", "chat_join_request"],
                                                 drop_pending_updates=_mg_drop_pending(), bootstrap_retries=3, error_callback=polling_error)
                 # BEHANC_CORE_RECOVERY75_POLLING_READY
                 logging.info('BEHANC CORE 6.28.75 | polling_running=%s | app_running=%s',
