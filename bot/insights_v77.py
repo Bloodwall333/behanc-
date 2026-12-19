@@ -197,8 +197,13 @@ def _rss_mb():
 def status_data(service):
     ops = getattr(service, 'ops53', None)
     pulse = ops.pulse() if ops else {}
-    lags = [round(v * 1000, 1) for v in list(getattr(ops, 'lags', []) or [])][-90:]
-    p50, p95 = pulse.get('lag_p50_ms'), pulse.get('lag_p95_ms')
+    # True percentiles of 100 ms loop-lag samples (bot/loop_metrics), not maxima of 30 s windows.
+    from .loop_metrics import metrics
+    loop = metrics.loop_percentiles()
+    lags = [round(v * 1000, 1) for v in list(metrics.samples)][-90:]
+    p50, p95 = loop['p50_ms'], loop['p95_ms']
+    if p50 is None:
+        p50, p95 = pulse.get('lag_p50_ms'), pulse.get('lag_p95_ms')
     voice = getattr(service, 'voice', None)
     v_on = bool(getattr(voice, 'connected', False))
     v_state = str(getattr(voice, 'state', '') or '').replace('_', ' ')

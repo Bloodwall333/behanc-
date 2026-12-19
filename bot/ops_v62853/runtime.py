@@ -109,10 +109,13 @@ class MasterOps:
         vals=sorted(self.lags)
         def pct(p):return vals[min(len(vals)-1,int((len(vals)-1)*p))] if vals else None
         r=self.reporter
+        from bot.loop_metrics import metrics
+        loop=metrics.loop_percentiles()
         # Linux resource high-water is KiB, not the current RSS.
         return {'uptime_seconds':int(time.monotonic()-self.started),
-                'lag_p50_ms':round(pct(.5)*1000,1) if vals else None,
-                'lag_p95_ms':round(pct(.95)*1000,1) if vals else None,
+                'lag_p50_ms':loop['p50_ms'] if loop['n'] else (round(pct(.5)*1000,1) if vals else None),
+                'lag_p95_ms':loop['p95_ms'] if loop['n'] else (round(pct(.95)*1000,1) if vals else None),
+                'lag_p99_ms':loop['p99_ms'],
                 'lag_peak_ms':round(vals[-1]*1000,1) if vals else None,
                 'tasks':len(asyncio.all_tasks()),'disk_free_bytes':self.disk_free_bytes,
                 'open_fds':self.fds,'peak_rss_mib':round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,1),

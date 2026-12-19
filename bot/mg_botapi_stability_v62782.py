@@ -92,6 +92,9 @@ class TransportTelemetry:
         self.slow_seconds = _bounded_float('MG82_SLOW_SECONDS', 8.0, 2.0, 120.0)
 
     def record(self, method, elapsed, exc=None):
+        if method != 'getUpdates':
+            from .loop_metrics import metrics
+            metrics.record('botapi', elapsed, exc is not None)
         try:
             elapsed = max(0, min(120000, int(elapsed * 1000)))
             failure = _failure(exc) if exc is not None else None
@@ -114,10 +117,7 @@ class TransportTelemetry:
                     LOGGER.warning('MG82 API | method=%s duration_ms=%d outcome=%s category=%s duplicate_risk=%s',
                                    method, elapsed, 'error' if failure else 'slow',
                                    failure or 'none', int(uncertainty))
-            now = time.monotonic()
-            if now > self.next_write and (failure or is_slow or sum(x['count'] for x in self.records.values()) % 120 == 0):
-                self.next_write = now + 25
-                self._snapshot()
+            # No snapshot file: it was an fsync on the event loop. /status reads loop_metrics.
         except Exception:
             # Telemetry can never change a request's return/exception.
             LOGGER.debug('MG82 telemetry snapshot failed', exc_info=False)

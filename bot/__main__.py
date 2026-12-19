@@ -42,7 +42,7 @@ from .call_ownership import CallOwnership
 from .party import Party
 from .temp_cleanup import clean_orphaned_media
 from .mini_bet.commands import MiniBetCommands as ArenaCommands
-from .runtime_health import RuntimeHealth
+from .loop_metrics import metrics as _metrics
 from .task_supervisor import TaskSupervisor
 
 def _mg_drop_pending():
@@ -122,7 +122,7 @@ async def run(cfg):
     service.games = Games(service)
     service.written_quiz = WrittenQuiz(service)
     service.arena = ArenaCommands(service)
-    service.runtime_health = RuntimeHealth()
+    service.runtime_health = _metrics  # the one loop/handler/connector sampler (bot/loop_metrics.py)
     service.task_supervisor = TaskSupervisor()
     service.web = Web()
     from .wikimedia_guard_v6273 import install as _install_wikimedia_guard_6273  # MG6273_WIKIMEDIA_GUARD
@@ -328,10 +328,8 @@ async def run(cfg):
             logging.error('Shutdown %s: %s', name, type(exc).__name__)
     await ops53.start()  # BEHANC_MASTER_STABILITY_62853
     logging.info('STARTUP | database')
-    from .lag_guard_v62857 import install as install_lag57  # BEHANC_LAG_RECEIVE_62857
-    # One shared 1 s event-loop beat (RuntimeHealth); lag57, health89 and LoopWatch listen to it.
-    tasks.append(asyncio.create_task(service.runtime_health.run(), name="runtime_health"))
-    lag57 = install_lag57(app, service)
+    # One sampler: 100 ms loop-lag drift, per-handler and per-connector latency, stall stacks.
+    tasks.append(asyncio.create_task(_metrics.run(), name="loop_metrics"))
     await db.open()
     # MG_WELCOME96_OWNER_GRANTS
     await service.welcome96.refresh_permissions(force=True)
@@ -364,7 +362,10 @@ async def run(cfg):
         # MG_PERFORMANCE_CORE_V62763: global, low-overhead telemetry
         from .perf_core_v62763 import PerfCore
         perf_core = PerfCore(cfg.log_dir)
-        perf_core.install(app, service)
+        perf_core.install(app, service)  # service connectors only; records go to loop_metrics
+        logging.info('METRICS | timing %d handlers', _metrics.instrument(app))
+        from .loop_metrics import install_connectors as _install_connectors
+        _install_connectors()
         # MG_BEHANC_PERFORMANCE_ACCELERATION_V62764
         from .perf_acceleration_v62764 import install as install_perf_accel_v62764
         install_perf_accel_v62764(service, perf_core)
@@ -442,8 +443,6 @@ async def run(cfg):
                 await app.start()
                 await ops53.ready()  # BEHANC_MASTER_STABILITY_62853
                 await sentinel51.start()  # BEHANC_SENTINEL_62851
-                # MG_PERFORMANCE_CORE_V62763: monitored background sampler
-                tasks.append(asyncio.create_task(perf_core.run(), name='mg_performance_core'))
                 await service.xp.start()
                 logging.info('STARTUP | Telegram polling')
                 # BEHANC_CORE77_SAFE_POLLING
@@ -536,7 +535,6 @@ async def run(cfg):
         await service.gc.close()
         await service.xp.close()
         await service.arena.close()  # MG_MINI_BET_62816_CLOSE
-        await lag57.close()  # BEHANC_LAG_RECEIVE_62857
         await _behanc62.close()
         await db.close()
         logging.info("Bot encerrado; conexões fechadas e temporários liberados.")

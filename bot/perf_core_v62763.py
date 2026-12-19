@@ -90,7 +90,12 @@ class PerfCore:
                 return max(self.slow_s, limit)
         return self.slow_s
 
-    def record(self, layer, key, elapsed, failed=False):
+    def record(self, layer, key, elapsed=0.0, failed=False):
+        # One sampler: every timing goes to bot/loop_metrics (per-connector series).
+        from .loop_metrics import metrics
+        metrics.record(_safe_label(layer), elapsed, failed)
+
+    def _legacy_record(self, layer, key, elapsed, failed=False):
         if not self.enabled:
             return
         try:
@@ -227,11 +232,7 @@ class PerfCore:
         # Does not change priority groups, ordering, filters or block semantics.
         # ConversationHandlers themselves are excluded; their child handlers are
         # left intact rather than risk changing state transitions.
-        for group_handlers in tuple(app.handlers.values()):
-            for handler in tuple(group_handlers):
-                if type(handler).__name__ == 'ConversationHandler':
-                    continue
-                self.instrumented_handlers += self._wrap_callback(handler)
+        # Handler timing lives in loop_metrics.instrument(); only service connectors are wrapped here.
         self._wrap_services(getattr(service, 'db', None), 'sqlite',
                             ('query', 'execute', 'executemany', 'group', 'due', 'enqueue',
                              'finish', 'retry', 'maintenance', 'is_exempt'))

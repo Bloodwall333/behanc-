@@ -194,8 +194,7 @@ class LoopWatch:
         self.ident=threading.get_ident()
         self.last=time.monotonic()
         self.stop=threading.Event()
-        self.thread=threading.Thread(target=self._watch,name='mg41-loop-watch',daemon=True)
-        self.thread.start()
+        self.thread=None   # stall stacks come from bot/loop_metrics' watchdog thread
 
     def beat(self):self.last=time.monotonic()
 
@@ -216,7 +215,6 @@ class LoopWatch:
 
     async def close(self):
         self.stop.set()
-        await asyncio.to_thread(self.thread.join,1)
 
 
 class Maintenance:

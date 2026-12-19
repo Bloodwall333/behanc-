@@ -11,6 +11,7 @@ import io
 import logging
 from pathlib import Path
 import time
+from .loop_metrics import metrics as _metrics
 
 LOG = logging.getLogger('media_guard.avatar81')
 MAX_SIZE = 2_000_000
@@ -179,6 +180,11 @@ def _complete(key, task):
 
 
 async def photo_bytes(bot, uid, *, is_group=False):
+    async with _metrics.timed('avatar'):
+        return await _photo_bytes(bot, uid, is_group=is_group)
+
+
+async def _photo_bytes(bot, uid, *, is_group=False):
     try:
         uid = int(uid)
     except (TypeError, ValueError, OverflowError):

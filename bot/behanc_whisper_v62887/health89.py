@@ -122,13 +122,10 @@ def install(app,service):
     mon=Monitor(app,service)
     # This handler observes command arrivals BEFORE group admission and does
     # not return ApplicationHandlerStop. Logging is sampled to avoid flood.
-    app.add_handler(TypeHandler(Update,mon.observe),group=-1_000_010)
-    shared=getattr(getattr(service,'runtime_health',None),'add_listener',None)
-    if shared is not None:
-        shared(mon.beat)   # shared 1 s loop beat; no private 2 s task
-    else:
-        mon.task=asyncio.get_running_loop().create_task(mon.pulse(),name='behanc89_loop_pulse')
-    threading.Thread(target=mon.thread,name='behanc89_health',daemon=True).start()
+    # Stall and polling checks live in bot/loop_metrics (one sampler, one watchdog thread);
+    # the update/command counter runs inside the ingress pass (bot/ingress.py).
+    service.ingress_observers=getattr(service,'ingress_observers',[])
+    service.ingress_observers.append(mon.observe)
     service.behanc_health89=mon
     LOG.info('CORE89 | observer installed | no restart or Telegram messages')
     return mon

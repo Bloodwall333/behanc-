@@ -95,6 +95,12 @@ def filename_text(value: str) -> str:
 
 async def command(args: list[str], *, timeout: int, cwd: Path | None = None) -> bytes:
     """Execute yt-dlp with an enforced deadline and no shell expansion."""
+    from .loop_metrics import metrics
+    async with metrics.timed('ytdlp'):
+        return await _command(args, timeout=timeout, cwd=cwd)
+
+
+async def _command(args: list[str], *, timeout: int, cwd: Path | None = None) -> bytes:
     try:
         proc = await asyncio.create_subprocess_exec(sys.executable, '-m', 'bot.download_worker', *args,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
