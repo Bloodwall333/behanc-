@@ -117,7 +117,10 @@ def _covers(path, cluster):
 
 @lru_cache(maxsize=256)
 def _fallback_font(name: str, size: int):
-    return ImageFont.truetype(str(FONTS / name), size)
+    try:
+        return ImageFont.truetype(str(FONTS / name), size)
+    except OSError:  # missing/corrupt font file must not crash a render
+        return ImageFont.load_default()
 
 
 def _emoji(cluster):

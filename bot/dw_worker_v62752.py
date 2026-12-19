@@ -163,8 +163,9 @@ def run():
         # A ausência de marca d'água depende dos arquivos públicos da origem.
         # Primeiro um MP4 com áudio; se a origem só apresentar
         # trilhas separadas, permitir montagem via FFmpeg.
-        opts['format'] = 'best[ext=mp4]/best/bv*+ba/bv*'
-        opts['format_sort'] = ['res', 'fps', 'vcodec:h264', 'acodec:aac']
+        # <=720p mp4 needs no re-encode; uncapped 'res' sort pulled 1080p/4K and was the main slowdown.
+        opts['format'] = 'bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/b[height<=720]/b'
+        opts['format_sort'] = ['res:720', 'vcodec:h264', 'acodec:aac']
         opts['noplaylist'] = True
         opts['playlistend'] = 1
         opts['concurrent_fragment_downloads'] = 1 if fallback else 3

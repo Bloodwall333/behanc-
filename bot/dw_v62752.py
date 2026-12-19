@@ -76,10 +76,10 @@ def _progress_text(done: int, total: int | None, speed: float | None, eta: float
         pct = max(0.0, min(100.0, done * 100.0 / total))
         cells = round(pct / 10)
         bar = '[' + '#' * cells + '-' * (10 - cells) + ']'
-        headline = f'DW | Download\n{bar} {pct:.1f}%'
+        headline = f'download\n{bar} {pct:.1f}%'
         count = f'{done / MiB:.1f}/{total / MiB:.1f} MiB'
     else:
-        headline = 'DW | Download\nRecebendo arquivo'
+        headline = 'download\nreceiving file'
         count = f'{done / MiB:.1f} MiB'
     rate = f' | {speed / MiB:.2f} MiB/s' if speed and speed > 0 else ''
     remain = f' | {int(eta)}s restantes' if isinstance(eta, (int, float)) and eta >= 0 else ''
@@ -197,10 +197,10 @@ async def _download(url: str, folder: Path, *, max_bytes: int, status) -> tuple[
                     last_activity = time.monotonic()
                     if kind == 'processing':
                         with contextlib.suppress(TelegramError):
-                            await status.edit_text('DW | Download concluído\nPreparando envio...')
+                            await status.edit_text('downloaded\npreparing upload…')
                     elif kind == 'retry':
                         with contextlib.suppress(TelegramError):
-                            await status.edit_text('DW | ' + str(event.get('message') or 'Nova tentativa de extração...')[:110])
+                            await status.edit_text(str(event.get('message') or 'retrying extraction…')[:110])
         rc = await asyncio.wait_for(process.wait(), timeout=15)
         if rc or record is None:
             LOG.warning('DW extractor failed | rc=%s | class=%s | detail=%s',
@@ -234,8 +234,8 @@ class _UploadNotice:
             return
         self.last = now
         with contextlib.suppress(TelegramError):
-            await self.msg.edit_text('DW | Enviando ao grupo\n' +
-                _progress_text(bytes_done, bytes_total, speed, eta).replace('DW | Download\n', ''))
+            await self.msg.edit_text('uploading\n' +
+                _progress_text(bytes_done, bytes_total, speed, eta).replace('download\n', ''))
 
 
 async def _send_video(bot, chat_id: int, path: Path, status, *, thread_id=None):
@@ -245,7 +245,7 @@ async def _send_video(bot, chat_id: int, path: Path, status, *, thread_id=None):
         options['message_thread_id'] = thread_id
     size = path.stat().st_size
     if size <= BOT_SINGLE_UPLOAD_LIMIT:
-        await status.edit_text('DW | Enviando vídeo...')
+        await status.edit_text('uploading video…')
         with path.open('rb') as stream:
             if path.suffix.lower() == '.mp4':
                 return await bot.send_video(video=stream, supports_streaming=True,
@@ -260,6 +260,9 @@ async def _send_video(bot, chat_id: int, path: Path, status, *, thread_id=None):
         return await sender.send(chat_id=chat_id, item=item, caption='',
                                  notice=_UploadNotice(status), index=1, total=1,
                                  thread_id=thread_id)
+
+
+_FILE_IDS: dict[str, str] = {}
 
 
 def _cleanup_old_recent(now: float):
@@ -283,7 +286,7 @@ def register(app, service):
             try:
                 await service.require_admin(user.id, chat.id)
             except (PermissionError, ValueError):
-                await msg.get_bot().send_message(chat.id, 'DW | Comando restrito aos administradores.')
+                await msg.get_bot().send_message(chat.id, 'admins only.')
                 return
         if len(context.args) != 1:
             await msg.get_bot().send_message(chat.id, 'Uso: /dw https://site.com/video')
@@ -291,24 +294,30 @@ def register(app, service):
         try:
             url = safe_link(context.args[0])
         except ValueError:
-            await msg.get_bot().send_message(chat.id, 'DW | Informe uma URL HTTPS pública válida.')
+            await msg.get_bot().send_message(chat.id, 'send a valid public https link.')
             return
         now = time.monotonic()
         _cleanup_old_recent(now)
         key = (chat.id, user.id)
         if now-_RECENT.get(key, -1e6) < 30:
-            await msg.get_bot().send_message(chat.id, 'DW | Aguarde antes de solicitar outro download.')
+            await msg.get_bot().send_message(chat.id, 'wait a bit before the next one.')
             return
         if _SLOT.locked():
-            await msg.get_bot().send_message(chat.id, 'DW | Outro download está em andamento.')
+            await msg.get_bot().send_message(chat.id, 'another download is running.')
             return
         _RECENT[key] = now
-        notice = await msg.get_bot().send_message(chat.id, 'DW | Analisando a origem...')
+        notice = await msg.get_bot().send_message(chat.id, 'checking the link…')
         thread_id = getattr(msg, 'message_thread_id', None)
 
         async def job():
             async with _SLOT:
                 try:
+                    cached = _FILE_IDS.get(url)
+                    if cached:
+                        with contextlib.suppress(TelegramError):
+                            await context.bot.send_video(chat.id, cached, message_thread_id=thread_id)
+                            await notice.delete()
+                            return
                     root = service.config.data_dir
                     root.mkdir(parents=True, exist_ok=True)
                     available = shutil.disk_usage(root).free
@@ -319,7 +328,13 @@ def register(app, service):
                         path, duration = await _download(url, Path(tmp), max_bytes=budget, status=notice)
                         if duration is not None and duration > _MAX_SECONDS:
                             raise DownloadFailure('Vídeo excede 20 minutos.')
-                        await _send_video(context.bot, chat.id, path, notice, thread_id=thread_id)
+                        sent = await _send_video(context.bot, chat.id, path, notice, thread_id=thread_id)
+                    video = getattr(sent, 'video', None)
+                    if video is not None:
+                        # shortcut: in-memory, lost on restart; persist if repeats matter across restarts
+                        _FILE_IDS[url] = video.file_id
+                        if len(_FILE_IDS) > 500:
+                            _FILE_IDS.pop(next(iter(_FILE_IDS)))
                     # Apagar mensagens somente após confirmação da API de envio.
                     with contextlib.suppress(TelegramError):
                         await notice.delete()
@@ -333,6 +348,6 @@ def register(app, service):
                     message = (str(exc) if isinstance(exc, DownloadFailure) else
                                'Falha no download ou envio. Verifique o link e as permissões do bot.')
                     with contextlib.suppress(TelegramError):
-                        await notice.edit_text('DW | ' + message[:260])
+                        await notice.edit_text(message[:260])
         context.application.create_task(job(), name=f'mg52_dw_{chat.id}_{msg.message_id}')
     app.add_handler(CommandHandler('dw', dw))

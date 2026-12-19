@@ -169,7 +169,7 @@ class News:
             return False
         original_key, priority = article.key, article.score() >= 65
         title = await self.s.translator.to_pt(article.title, article.language)
-        summary = await self.s.translator.to_pt(article.summary, article.language) if article.summary else 'Resumo não disponibilizado pela fonte.'
+        summary = await self.s.translator.to_pt(article.summary, article.language) if article.summary else 'no summary from the source.'
         translated = Article(title, article.link, article.source, article.published, summary, 'pt', article.video_urls, original_key)
         # Downloads happen outside the group lock so media deletion remains responsive.
         async with self.s.videos.prepare(translated) as clip:
@@ -182,9 +182,9 @@ class News:
                 label = 'NOTÍCIAS | DESTAQUE' if priority else 'NOTÍCIAS | ATUALIZAÇÃO'
                 stamp = datetime.fromtimestamp(article.published, timezone.utc).strftime('%d/%m/%Y, %H:%M UTC')
                 if clip.illustrative:
-                    video_label = 'Vídeo ilustrativo: imagens não necessariamente relacionadas ao acontecimento.'
+                    video_label = 'illustrative video, may not show the event.'
                 elif getattr(clip, 'related', False):
-                    video_label = 'Vídeo relacionado ao tema, de outra publicação. Pode não mostrar o acontecimento.'
+                    video_label = 'related video from another outlet, may not show the event.'
                 else:
                     video_label = 'Trecho do vídeo disponibilizado pela fonte da notícia.'
                 caption = f'<b>{escaped(title[:250])}</b>\n\n{video_label}'

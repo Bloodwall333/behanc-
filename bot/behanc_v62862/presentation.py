@@ -87,7 +87,7 @@ def sentence_start(value):
             # A leading URL, mention, code snippet or entity is intentional data.
             return value
         if token.isalpha():
-            return value[:match.start()] + token.upper() + value[match.end():]
+            return value[:match.start()] + token + value[match.end():]
     return value
 
 
@@ -238,8 +238,10 @@ def clean(value, commands=(), *, preserve=False, semantic=False, initial=True):
         part = _DECOR.sub('', part)
         part = re.sub(r'[—–]+', ', ', part)
         part = re.sub(r'\s+/\s+', ', ', part)
-        part = re.sub(r'[│┃|·•]+', ', ', part)
-        part = re.sub(r'(?m)^\s*[•▪▸►◆◇★☆✓✗]+\s*', '', part)
+        # Line-leading list markers go first, otherwise they become a stray ", ".
+        part = re.sub(r'(?m)^[ \t]*(?:[•·▪▸►◆◇★☆✓✗‣◦∙]+|[-*](?=\s))[ \t]*', '', part)
+        part = re.sub(r'[ \t]*[│┃|·•∙◦]+[ \t]*$', '', part, flags=re.M)
+        part = re.sub(r'[ \t]*[│┃|·•∙◦]+[ \t]*', ', ', part)
         part = re.sub(r'(?m)^\s*[-=]{3,}\s*$', '', part)
         part = re.sub(r'[ \t]{2,}', ' ', part)
         part = re.sub(r'\s+,', ',', part)
