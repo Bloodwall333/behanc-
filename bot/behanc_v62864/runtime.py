@@ -371,7 +371,7 @@ class Runtime:
                     # a bad avatar must never cost the quote: retry once with the initial
                     data = await asyncio.to_thread(render_quote, text, author, handle, None)
             await self.r.bot.send_photo(chat.id, io.BytesIO(data),
-                                        message_thread_id=getattr(update.effective_message, 'message_thread_id', None))
+                                        message_thread_id=update.effective_message.message_thread_id if getattr(update.effective_message, 'is_topic_message', False) else None)
         else:
             await self.music_command(update, name, args)
         raise ApplicationHandlerStop
