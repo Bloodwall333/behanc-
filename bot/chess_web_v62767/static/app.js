@@ -33,6 +33,37 @@ function setOnline(ok){
 }
 let toastT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2200)}
 
+/* ---------- sound: move/capture samples, the rest layered on top; mute saved locally ---------- */
+let muted=false;try{muted=localStorage.getItem('bh_chess_mute')==='1'}catch{}
+let ac=null,soundPly=-1;const buf={};
+function unlockAudio(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  if(!ac)ac=new AC();if(ac.state!=='running')ac.resume().catch(()=>{});
+  for(const n of ['move','capture'])if(!(n in buf)){buf[n]=null;fetch('/sfx/'+n+'_v62820.wav',{cache:'force-cache'})
+    .then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ac.decodeAudioData(b)).then(b=>buf[n]=b).catch(()=>{delete buf[n]})}
+  }catch{}}
+function sample(n,at=0,vol=.5){const b=buf[n];if(!b)return tone(n==='capture'?220:330,at,.07,.12);
+  const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=vol;s.connect(g);g.connect(ac.destination);s.start(ac.currentTime+at)}
+function tone(f,at,len,vol,type='sine'){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;
+  o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.012);
+  g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len+.02)}
+function play(kind){if(muted||!ac||ac.state!=='running')return;try{
+  if(kind==='move')sample('move');
+  else if(kind==='capture')sample('capture',0,.6);
+  else if(kind==='castle'){sample('move');sample('move',.1,.4)}
+  else if(kind==='check'){sample('move');tone(988,.05,.16,.09,'triangle');tone(1319,.11,.2,.07,'triangle')}
+  else if(kind==='promote'){sample('move');[523,659,784,1047].forEach((f,i)=>tone(f,.06+i*.06,.22,.07,'triangle'))}
+  else if(kind==='end'){[392,494,587].forEach((f,i)=>tone(f,i*.02,1.1,.06,'sine'));tone(784,.18,.9,.04,'triangle')}
+  }catch{}}
+function sanKind(san){san=String(san||'');if(/\+/.test(san))return 'check';if(/O-O/.test(san))return 'castle';
+  if(/=/.test(san))return 'promote';if(/x/.test(san))return 'capture';return 'move'}
+function uciKind(uci){const p=decode(game.fen),pc=p[uci.slice(0,2)]||'',to=uci.slice(2,4);
+  if(uci[4])return 'promote';if(pc.toLowerCase()==='k'&&Math.abs(FILES.indexOf(uci[0])-FILES.indexOf(to[0]))===2)return 'castle';
+  if(p[to]||pc.toLowerCase()==='p'&&uci[0]!==to[0])return 'capture';return 'move'}
+function muteUi(){$('mute').classList.toggle('off',muted);$('muteL').textContent=muted?'Muted':'Sound'}
+function setMute(m){muted=m;try{localStorage.setItem('bh_chess_mute',m?'1':'0')}catch{}
+  muteUi();if(!m){unlockAudio();play('move')}}
+document.addEventListener('pointerdown',unlockAudio,{passive:true});
+
 /* ---------- board model ---------- */
 function decode(fen){const out={},rows=fen.split(' ')[0].split('/');
   rows.forEach((row,r)=>{let c=0;for(const ch of row){if(/\d/.test(ch))c+=+ch;else{out[FILES[c]+(8-r)]=ch;c++}}});return out}
@@ -46,7 +77,7 @@ function sqAt(x,y){const b=$('wrap').getBoundingClientRect(),s=b.width/8;let c=M
 
 /* ---------- layout: biggest square board the viewport allows ---------- */
 function layout(){const st=document.querySelector('.stage').getBoundingClientRect();
-  const bs=Math.floor(Math.min(innerWidth,st.height-112)/8)*8;document.documentElement.style.setProperty('--bs',Math.max(200,bs)+'px')}
+  const bs=Math.floor(Math.min(innerWidth,st.height-112));document.documentElement.style.setProperty('--bs',Math.max(200,bs)+'px')}
 addEventListener('resize',layout);T?.onEvent?.('viewportChanged',layout);
 
 /* ---------- rendering ---------- */
@@ -94,7 +125,7 @@ function bar(pos,side){
   const S=pos==='top'?'Top':'Bot',cap=captured(decode(game.fen));
   $('n'+S).textContent=game[side+'_name']||'—';
   const r=game[side+'_rating'],eng=side==='black'&&game.mode==='engine';
-  $('r'+S).textContent=eng?'':r?`(${r})`:'';
+  $('r'+S).textContent=eng?'engine':r?String(r):'';
   setAvatar($('av'+S),side);
   capRow($('c'+S),side==='white'?cap.byWhite:cap.byBlack,side==='white'?'b':'w',side==='white'?cap.diff:-cap.diff);
   const on=!game.result&&game.mode!=='select'&&game.turn===side&&!(game.mode==='pvp'&&!game.black_id);
@@ -190,6 +221,7 @@ function optimistic(uci){const p=decode(game.fen),from=uci.slice(0,2),to=uci.sli
   return p}
 async function submit(uci){
   if(busy)return;const mid=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  play(uciKind(uci));soundPly=game.moves.length+1;
   const ghost=optimistic(uci),dragged=$('pieces').querySelector('.pc.still');
   game={...game,legal:{},last_move:{uci}};paintSquares();placePieces(ghost,dragged?null:uci);T?.HapticFeedback?.selectionChanged?.();
   pending={uci,mid,version:game.version};await act('move',{uci,mid,version:pending.version},true);pending=null}
@@ -202,10 +234,15 @@ async function act(method,extra={},keepSheet=false){
 function apply(next){if(!next||!next.fen)return;const prev=game;game=next;
   const anim=prev&&next.moves.length>prev.moves.length&&next.last_move?next.last_move.uci:null;
   render(anim);
+  const n=next.moves.length;
+  if(prev&&n>prev.moves.length){const san=next.moves[n-1]?.san;
+    if(n!==soundPly)play(sanKind(san));else if(/[+#]/.test(san||''))play('check');soundPly=n}
+  if(prev&&next.result&&!prev.result)setTimeout(()=>play('end'),n>(prev.moves.length)?260:0);
   if(prev&&next.moves.length>prev.moves.length&&mySide()&&next.turn===mySide())T?.HapticFeedback?.impactOccurred?.('light')}
 async function refresh(force){if(busy&&!force)return;try{apply(await api('state',{},2))}catch(e){if(e.status===401||e.status===403)fatal()}}
 function fatal(){show('fatal','Open chess from Telegram','Your session could not be verified. Reopen the game from the bot button.',[])}
 
+$('mute').onclick=()=>setMute(!muted);muteUi();
 $('flip').onclick=()=>{flipped=!flipped;sel=null;render()};
 $('undo').onclick=()=>{const pvp=game.mode==='pvp';show('confirm',pvp?'Request a takeback?':'Take back?',pvp?'Your opponent must approve.':'Undo your last move and the engine reply.',
   [[pvp?'Request takeback':'Take back',()=>act('undo',{version:game.version}),true],['Cancel',hide]])};

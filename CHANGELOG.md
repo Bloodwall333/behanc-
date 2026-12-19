@@ -3,6 +3,7 @@
 ## 8.0 (branch behanc-8)
 
 - /help volta a ser uma página do Telegraph (índice por categoria, montado da tabela única bot/ui/commands.py). No chat: uma linha curta, prévia com visualização instantânea e botão "open". A página só é republicada quando a tabela ou a capa mudam; a lista solta só aparece se o Telegraph falhar.
+- Xadrez: sons de volta (mover, capturar, xeque, roque, promoção e fim de jogo), cada lance com o som certo; botão Sound/Muted salvo no aparelho. Tabuleiro de ponta a ponta, deslize das peças mais suave, nota (rating) em pílula ao lado do nome, pontos de lance legal mais visíveis.
 
 ## 8.0
 
