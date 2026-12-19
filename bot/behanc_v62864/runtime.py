@@ -10,6 +10,7 @@ import io
 import json
 import re
 import time
+_RENDER = None  # shared render gate: two Pillow cards at a time
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationHandlerStop, CallbackQueryHandler, CommandHandler, TypeHandler
 from ..behanc_v62862.commands import DESCRIPTIONS, PublicError
@@ -359,14 +360,18 @@ class Runtime:
                 except Exception:
                     avatar = None
             handle = getattr(speaker, 'username', None)
-            try:
-                data = await asyncio.to_thread(render_quote, text, author, handle, avatar)
-            except ValueError as exc:
-                raise PublicError(str(exc)) from None
-            except Exception:
-                # a bad avatar must never cost the quote: retry once with the initial
-                data = await asyncio.to_thread(render_quote, text, author, handle, None)
-            await self.r.bot.send_photo(chat.id, io.BytesIO(data))
+            global _RENDER
+            _RENDER = _RENDER or asyncio.Semaphore(2)
+            async with _RENDER:
+                try:
+                    data = await asyncio.to_thread(render_quote, text, author, handle, avatar)
+                except ValueError as exc:
+                    raise PublicError(str(exc)) from None
+                except Exception:
+                    # a bad avatar must never cost the quote: retry once with the initial
+                    data = await asyncio.to_thread(render_quote, text, author, handle, None)
+            await self.r.bot.send_photo(chat.id, io.BytesIO(data),
+                                        message_thread_id=getattr(update.effective_message, 'message_thread_id', None))
         else:
             await self.music_command(update, name, args)
         raise ApplicationHandlerStop
