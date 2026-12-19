@@ -28,21 +28,22 @@ def wrap(callback):
         _seen[uid] = None
         if len(_seen) > 512:
             _seen.pop(next(iter(_seen)))
-        holder = None
+        async def show():
+            # Sent alongside the render, not before it: the placeholder never adds latency.
+            holder = await asyncio.wait_for(message.reply_text('Loading…', disable_notification=True), 4)
+            HOLDERS[_key(message)] = holder
+            return holder
+        task = asyncio.create_task(show())
         try:
-            try:
-                holder = await asyncio.wait_for(message.reply_text('Loading…', disable_notification=True), 4)
-                HOLDERS[_key(message)] = holder
-            except Exception as exc:
-                LOG.debug('loading placeholder skipped: %s', type(exc).__name__)
             return await callback(update, context)
         finally:
             HOLDERS.pop(_key(message), None)
-            if holder is not None:
-                try:
-                    await holder.delete()
-                except Exception:
-                    pass
+            try:
+                holder = await task
+                HOLDERS.pop(_key(message), None)
+                await holder.delete()
+            except Exception as exc:
+                LOG.debug('loading placeholder skipped: %s', type(exc).__name__)
     return run
 
 

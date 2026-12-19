@@ -300,6 +300,14 @@ class TRS:
             await inline.answer([], cache_time=0, is_personal=True)
             return
         target, source = parsed
+        # Typing sends one query per keystroke: translate only the last one a user sent.
+        latest = self.__dict__.setdefault('_latest', {})
+        uid = getattr(inline.from_user, 'id', 0)
+        latest[uid] = inline.id
+        await asyncio.sleep(0.6)
+        if latest.get(uid) != inline.id:
+            return
+        latest.pop(uid, None)
         try:
             result = await self.engine.translate(source, target)
         except TranslationUnavailable:

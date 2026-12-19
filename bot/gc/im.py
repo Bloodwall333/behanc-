@@ -83,6 +83,13 @@ class IMController:
             # Cards behind the member are the actual neighbors: rank-1 on
             # top, rank+1 at the bottom. NEVER the group's global top two.
             neighbors=stats.get('neighbors',(None,None))
+            from ..native_avatar_v62881 import real_name
+            async def named(entry):
+                entry=dict(entry)
+                entry['name'],entry['username']=await real_name(context.bot,chat.id,int(entry['user_id']),entry.get('name'),entry.get('username'))
+                return entry
+            name,username=await real_name(context.bot,chat.id,uid,name,username)
+            neighbors=tuple([await named(e) if e is not None else None for e in neighbors])
             photo_jobs=[self.gc._photo(uid,is_group=False)]
             for entry in neighbors:
                 if entry is not None:

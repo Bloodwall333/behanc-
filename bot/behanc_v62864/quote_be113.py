@@ -133,7 +133,8 @@ def render_quote(text, author, username=None, avatar: bytes | None = None):
     label_w = max(d.textlength(name, font=nf), d.textlength(user, font=uf) if user else 0)
     row_w = AVATAR + 16 + label_w
     x = int((SIZE[0] - row_w) // 2)
-    image.paste(_avatar(avatar, author), (x, y), _avatar(avatar, author))
+    av = _avatar(avatar, author)
+    image.paste(av, (x, y), av)
     tx = x + AVATAR + 16
     if user:
         d.text((tx, y + 6), name, font=nf, fill='white', anchor='lt')

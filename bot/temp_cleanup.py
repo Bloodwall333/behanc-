@@ -97,3 +97,57 @@ def purge(data_dir, log_dir=None, tmp_dir=None) -> dict:
 def clean_orphaned_media(data_dir, *, older_than=21600, now=None):
     # Public API kept for the maintenance sweep; deletion happens once, at boot.
     return {'deleted': 0, 'bytes_freed': 0}
+
+
+def _stale(path: Path, cutoff: float) -> bool:
+    """True when the entry and everything inside it is older than cutoff (nothing in use)."""
+    try:
+        if path.is_symlink() or path.lstat().st_mtime > cutoff:
+            return False
+        if path.is_dir():
+            return all(p.lstat().st_mtime <= cutoff for p in path.rglob('*'))
+        return True
+    except OSError:
+        return False
+
+
+def sweep(data_dir, log_dir=None, tmp_dir=None, *, busy=False, max_age=3600, now=None) -> dict:
+    """While running: the boot purge's own targets, but only what is older than max_age.
+
+    busy (music/screen/conversion running) skips the media staging folders entirely.
+    """
+    import time
+    now = time.time() if now is None else now
+    cutoff = now - max_age
+    data = Path(data_dir)
+    targets = []
+    if data.is_dir():
+        if not busy:
+            targets += [p for p in data.iterdir() if p.name.startswith(_DATA_PREFIXES)
+                        and p.is_dir() and p.name not in _KEEP]
+        for name in ('str29_tmp', 'auto_transcribe_tmp', 'temporary_video'):
+            folder = data / name
+            if folder.is_dir() and not folder.is_symlink() and not busy:
+                targets += list(folder.iterdir())
+    tmp = Path(tmp_dir or tempfile.gettempdir())
+    if tmp.is_dir():
+        targets += [p for p in tmp.iterdir() if p.name.startswith(_TMP_PREFIXES)]
+    deleted = freed = 0
+    for path in targets:
+        if _stale(path, cutoff):
+            got = _remove(path)
+            deleted += bool(got) or not path.exists()
+            freed += got
+    # Avatar disk cache: drop entries past their 24 h TTL, then cap the count.
+    avatars = data / 'cache' / 'avatars'
+    if avatars.is_dir() and not avatars.is_symlink():
+        files = sorted((p for p in avatars.iterdir() if p.is_file() and not p.is_symlink()),
+                       key=lambda p: p.stat().st_mtime)
+        for i, p in enumerate(files):
+            if p.stat().st_mtime < now - 86400 or i < len(files) - 600:
+                freed += _remove(p)
+                deleted += 1
+    if log_dir is not None:
+        for name in _LOG_TRIM:
+            freed += _trim(Path(log_dir) / name)
+    return {'deleted': deleted, 'bytes_freed': freed}

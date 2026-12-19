@@ -120,7 +120,12 @@ class GCController:
             top=snapshot['top']
             # Never stall the group for a missing image: all requests bounded.
             ids=[('group',cid)]+[('user',m['user_id']) for m in top]
-            shots=await asyncio.gather(*(self._photo(i,is_group=(kind=='group')) for kind,i in ids))
+            from ..native_avatar_v62881 import real_name
+            async def named(m):
+                m=dict(m);m['name'],m['username']=await real_name(context.bot,cid,int(m['user_id']),m.get('name'),m.get('username'))
+                return m
+            shots,top=await asyncio.gather(asyncio.gather(*(self._photo(i,is_group=(kind=='group')) for kind,i in ids)),
+                                           asyncio.gather(*(named(m) for m in top)))
             async with self._render_slots:
                 photo=await asyncio.to_thread(render_gc,
                     chat.title or 'group',snapshot['total'],snapshot['first_at'],

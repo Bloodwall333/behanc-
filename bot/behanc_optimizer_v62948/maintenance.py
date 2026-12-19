@@ -145,6 +145,27 @@ async def _job(context):
 
 
 
+async def _autoclear(context):
+    """Every 30 min: stale temp files, avatar cache cap, log trim, memory release."""
+    service=context.job.data
+    state=getattr(service,'s',service)
+    busy=bool(getattr(getattr(state,'music',None),'current',None) or
+              getattr(getattr(state,'screen',None),'busy',False) or
+              getattr(getattr(service,'behanc_str29',None),'jobs',None))
+    try:
+        from ..temp_cleanup import sweep
+        from ..native_avatar_v62881 import _prune
+        import gc
+        cfg=state.config
+        result=await asyncio.to_thread(sweep,cfg.data_dir,getattr(cfg,'log_dir',None),busy=busy)
+        _prune()
+        collected=await asyncio.to_thread(gc.collect)
+        LOG.info('AUTOCLEAR removed=%d freed_kb=%d gc=%d busy=%s',
+                 result['deleted'],result['bytes_freed']//1024,collected,busy)
+    except Exception as exc:
+        LOG.warning('AUTOCLEAR failed type=%s',type(exc).__name__)
+
+
 def _duplicate_handler_counts(app):
     """Read-only telemetry; no arbitrary removal of live handlers."""
     seen=set(); duplicates=0; total=0
@@ -206,6 +227,9 @@ def install(obj):
         if not jq.get_jobs_by_name('behanc_janitor_62948'):
             jq.run_repeating(_job,interval=3600,first=900,data=obj.r,
                              name='behanc_janitor_62948',job_kwargs={'max_instances':1,'coalesce':True})
+        if not jq.get_jobs_by_name('behanc_autoclear'):
+            jq.run_repeating(_autoclear,interval=1800,first=600,data=obj.r,
+                             name='behanc_autoclear',job_kwargs={'max_instances':1,'coalesce':True})
     else:
         LOG.warning('JANITOR48 no JobQueue; maintenance can run through manual CLI')
     LOG.info('MAINTENANCE48 activated; explicit commands only; /doc and /search retired')

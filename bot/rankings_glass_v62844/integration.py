@@ -51,35 +51,15 @@ async def gc_rows(controller,cid):
             return [dict(row) for row in await cursor.fetchall()]
 
 async def enrich(controller,rows,bot,cid,budget=6):
-    cache=getattr(controller,'_rank44_members',None)
-    if cache is None:cache=controller._rank44_members=OrderedDict()
-    photos={};result=[dict(row) for row in rows];now=time.monotonic();gate=asyncio.Semaphore(3);photo_gate=asyncio.Semaphore(4)
+    from ..native_avatar_v62881 import real_name
+    photos={};result=[dict(row) for row in rows];photo_gate=asyncio.Semaphore(6)
     async def identity(row):
-        uid=int(row['user_id']);key=(uid,row.get('name'),row.get('username'));cached=cache.get(uid)
-        if cached and cached[0]>now and cached[1]==key:
-            row.update(name=cached[2],username=cached[3]);return
-        try:
-            async with gate:member=await asyncio.wait_for(bot.get_chat_member(cid,uid),timeout=2)
-            user=member.user
-            if int(user.id)!=uid:return
-            cache[uid]=(time.monotonic()+120,key,user.full_name,user.username)
-            cache.move_to_end(uid)
-            while len(cache)>128:cache.popitem(last=False)
-            row.update(name=user.full_name,username=user.username)
-        except asyncio.CancelledError:raise
-        except Exception:pass
+        name,username=await real_name(bot,cid,int(row['user_id']),row.get('name'),row.get('username'))
+        row.update(name=name,username=username)
     async def photo(row):
-        # BEHANC_OPTIMIZER_62948: real profile photo, with bounded Bot API backup.
         uid=int(row['user_id'])
         try:
-            async with photo_gate:
-                value=await asyncio.wait_for(controller.avatar(uid),timeout=2.8)
-                if not isinstance(value,(bytes,bytearray)) or not value or len(value)>1_500_000 or not (
-                        value.startswith(bytes.fromhex('ffd8ff')) or value.startswith(bytes.fromhex('89504e470d0a1a0a')) or
-                        (len(value)>12 and value[:4]==b'RIFF' and value[8:12]==b'WEBP')):
-                    from ..behanc_optimizer_v62948.profile_photo import fallback
-                    value=await fallback(bot,uid)
-                photos[uid]=value
+            async with photo_gate:photos[uid]=await asyncio.wait_for(controller.avatar(uid),timeout=4)
         except asyncio.CancelledError:raise
         except Exception:photos[uid]=None
     tasks=[asyncio.create_task(fn(row)) for row in result for fn in (identity,photo)]
@@ -132,7 +112,7 @@ async def command(controller,update,context,kind):
                 rows=prepare_xp(records,xp_engine)
             else:rows=await gc_rows(controller,chat.id)
             if not rows:return await notice(context.bot,chat,msg,'No recorded ranking members in this group yet.')
-            rows,avatars=await enrich(controller,rows,context.bot,chat.id,budget=3)
+            rows,avatars=await enrich(controller,rows,context.bot,chat.id,budget=6)
             loop=asyncio.get_running_loop()
             if kind=='w':
                 backdrop=None

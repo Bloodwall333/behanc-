@@ -152,9 +152,9 @@ def loader(service):
     return found
 
 async def user_photo(service,uid):
-    raw=await asyncio.to_thread(local_override,service.config.data_dir,uid)
-    if raw:return raw
-    return await loader(service).get(uid)
+    # One avatar path for every card: override, then the 24 h memory+disk cache.
+    from .native_avatar_v62881 import user_photo_from_service
+    return await user_photo_from_service(service,uid)
 
 async def ranking_photos(controller,rows,budget=6):
     # One global render deadline, instead of two sequential 3.5s batches.

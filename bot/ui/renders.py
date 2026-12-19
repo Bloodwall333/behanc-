@@ -158,7 +158,7 @@ def xp_top10(rows: Sequence[Mapping], avatars: Mapping, backdrop=None) -> bytes:
         uid = int(r.get("user_id") or 0)
         ratio = r.get("fill_ratio")
         items.append(dict(
-            rank=i + 1, name=clean(r.get("name")) or f"user {uid}", avatar=avatars.get(uid),
+            rank=i + 1, name=clean(r.get("name")) or handle(r.get("username")) or "deleted account", avatar=avatars.get(uid),
             value=f"{k.fmt_count(r.get('xp', 0))} xp",
             sub=f"lv {int(r.get('level') or 0)}" + (" · max" if r.get("maximum") else ""),
             ratio=1.0 if r.get("maximum") else ratio))
@@ -169,7 +169,7 @@ def reps_top10(rows: Sequence[Mapping]) -> bytes:
     """/reps: reputation leaderboard."""
     items = []
     for i, r in enumerate(rows[:10]):
-        name = clean(r.get("name")) or handle(r.get("username")) or f"user {r.get('user')}"
+        name = clean(r.get("name")) or handle(r.get("username")) or "deleted account"
         pts = max(0, int(r.get("points") or 0))
         items.append(dict(rank=i + 1, name=name, avatar=r.get("avatar"), value=f"{pts} rep"))
     return ranking("reputation", "top 10", items)
@@ -222,7 +222,7 @@ def podium(rows: Sequence[Mapping], avatars: Mapping, date_text: str = "", *, un
             _center_text(img, cx, base - 48, f"#{rank}", k.font("bold", 56), k.TEXT_3, 200)
             continue
         uid = int(row.get("user_id") or 0)
-        name = clean(row.get("name")) or f"user {uid}"
+        name = clean(row.get("name")) or handle(row.get("username")) or "deleted account"
         if first:
             k.ring_avatar(img, (cx, acy), d, avatars.get(uid), name)
         else:

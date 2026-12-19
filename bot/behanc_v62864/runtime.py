@@ -342,7 +342,7 @@ class Runtime:
                 raise PublicError('use reppolicy on, off or status')
             await self.say(update, 'Reputation ' + ('enabled' if await self.rep.enabled(chat.id) else 'paused') + '; one point per member per day, ten points to qualify, one hundred valid msgs per full day')
         elif name == 'q':
-            from .quote_be113 import quote_photo
+            from .quote_be113 import render_quote
             reply = update.effective_message.reply_to_message
             text = (getattr(reply, 'text', None) or getattr(reply, 'caption', None) or '').strip()
             if not text:
@@ -358,10 +358,14 @@ class Runtime:
                         is_group=getattr(reply, 'from_user', None) is None), timeout=2.5)
                 except Exception:
                     avatar = None
+            handle = getattr(speaker, 'username', None)
             try:
-                data = await asyncio.to_thread(quote_photo, text, author, (getattr(getattr(reply, "from_user", None), "username", None) or getattr(getattr(reply, "sender_chat", None), "username", None)), avatar)
+                data = await asyncio.to_thread(render_quote, text, author, handle, avatar)
             except ValueError as exc:
                 raise PublicError(str(exc)) from None
+            except Exception:
+                # a bad avatar must never cost the quote: retry once with the initial
+                data = await asyncio.to_thread(render_quote, text, author, handle, None)
             await self.r.bot.send_photo(chat.id, io.BytesIO(data))
         else:
             await self.music_command(update, name, args)
