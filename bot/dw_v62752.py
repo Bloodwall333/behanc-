@@ -17,7 +17,13 @@ import tempfile
 import time
 
 from telegram.error import TelegramError
-from telegram.ext import CommandHandler
+from telegram import (InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultArticle,
+                      InputMediaDocument, InputMediaPhoto, InputMediaVideo, InputTextMessageContent)
+from telegram.error import BadRequest
+from telegram.ext import CallbackQueryHandler, ChosenInlineResultHandler, CommandHandler, InlineQueryHandler
+import re
+import secrets
+from urllib.parse import urlparse
 
 from .link_media import safe_link, MediaResult
 from .network_safety import child_environment
@@ -427,7 +433,7 @@ def register(app, service):
                     with tempfile.TemporaryDirectory(prefix='link_delivery_via_', dir=str(root)) as tmp:
                         path, _ = await _download(url, Path(tmp), max_bytes=budget, status=notice, on_pct=pct)
                         await _send_video(context.bot, chat.id, path, notice, thread_id=thread_id,
-                                          caption='via behanc', reply_to=msg.message_id, on_pct=pct)
+                                          reply_to=msg.message_id, on_pct=pct)
                     with contextlib.suppress(TelegramError):
                         await notice.delete()
                     LOG.info('VIA | delivered | chat=%s | requester=%s', chat.id, user.id)
@@ -450,3 +456,142 @@ def register(app, service):
         context.application.create_task(job(), name=f'via_{chat.id}_{msg.message_id}')
     app.add_handler(CommandHandler('dw', dw))
     app.add_handler(CommandHandler('via', via))
+    _register_inline(app, service)
+
+
+_LINK_RE = re.compile(r'https?://\S+')
+_PENDING: dict[str, tuple[str, float]] = {}
+_INFLIGHT: set[int] = set()
+_FAIL = "couldn't grab that one\n\nlink might be private or dead"
+_PHOTO = ('.jpg', '.jpeg', '.png', '.webp')
+
+
+class _InlinePercent(_Percent):
+    def __init__(self, bot, inline_id, gap: float = 1.5):
+        super().__init__(None, gap)
+        self.bot, self.inline_id = bot, inline_id
+    async def __call__(self, value):
+        value = max(self.shown, min(100, int(value)))
+        now = time.monotonic()
+        if value == self.shown or now - self.last < self.gap:
+            return
+        self.last, self.shown = now, value
+        with contextlib.suppress(TelegramError):
+            await self.bot.edit_message_text(str(value), inline_message_id=self.inline_id,
+                                             reply_markup=_MARKUP)
+
+
+_MARKUP = InlineKeyboardMarkup([[InlineKeyboardButton('via behanc', callback_data='via:noop')]])
+
+
+def _register_inline(app, service):
+    async def on_query(update, context):
+        q = update.inline_query
+        if not q:
+            return
+        m = _LINK_RE.search(q.query or '')
+        url = None
+        if m:
+            with contextlib.suppress(ValueError):
+                url = safe_link(m.group(0))
+        if not url:
+            res = [InlineQueryResultArticle(id='hint', title='paste a link',
+                   input_message_content=InputTextMessageContent('paste a link after the bot name'))]
+        else:
+            now = time.monotonic()
+            for k, (_, t) in list(_PENDING.items()):
+                if now - t > 600:
+                    _PENDING.pop(k, None)
+            rid = secrets.token_urlsafe(12)
+            _PENDING[rid] = (url, now)
+            res = [InlineQueryResultArticle(id=rid, title='download',
+                   description=urlparse(url).hostname or url,
+                   input_message_content=InputTextMessageContent('0'), reply_markup=_MARKUP)]
+        with contextlib.suppress(TelegramError):
+            await q.answer(res, cache_time=0, is_personal=True)
+
+    async def on_chosen(update, context):
+        r = update.chosen_inline_result
+        if not r or not r.inline_message_id:
+            return
+        entry = _PENDING.pop(r.result_id, None)
+        if not entry:
+            return
+        url, uid, iid, bot = entry[0], r.from_user.id, r.inline_message_id, context.bot
+
+        async def fail(text=_FAIL):
+            with contextlib.suppress(TelegramError):
+                await bot.edit_message_text(text, inline_message_id=iid, reply_markup=None)
+        if uid in _INFLIGHT:
+            await fail("one at a time\n\nwait for your last download")
+            return
+        _INFLIGHT.add(uid)
+        pct = _InlinePercent(bot, iid)
+
+        async def job():
+            try:
+                async with _SLOT:
+                    root = service.config.data_dir
+                    root.mkdir(parents=True, exist_ok=True)
+                    available = shutil.disk_usage(root).free
+                    if available < _MIN_FREE + 40*MiB:
+                        raise DownloadFailure('storage')
+                    budget = min(768*MiB, available-_MIN_FREE)
+                    with tempfile.TemporaryDirectory(prefix='link_delivery_inl_', dir=str(root)) as tmp:
+                        path, _ = await _download(url, Path(tmp), max_bytes=budget, status=None, on_pct=pct)
+                        if path.stat().st_size > BOT_SINGLE_UPLOAD_LIMIT:
+                            # shortcut: MTProto path returns no Bot API file_id, so big files stay /via-only.
+                            raise DownloadFailure('size')
+                        await pct(95)
+                        store = int(os.getenv('BEHANC_VIA_STORAGE_CHAT') or service.voice.cfg.chat_id)
+                        suffix = path.suffix.lower()
+                        with path.open('rb') as f:
+                            kw = dict(chat_id=store, disable_notification=True, read_timeout=120, write_timeout=180)
+                            if suffix in _PHOTO:
+                                sent = await bot.send_photo(photo=f, **kw)
+                                media = InputMediaPhoto(sent.photo[-1].file_id)
+                            elif suffix == '.mp4':
+                                sent = await bot.send_video(video=f, supports_streaming=True, **kw)
+                                media = InputMediaVideo(sent.video.file_id, supports_streaming=True)
+                            else:
+                                sent = await bot.send_document(document=f, filename=path.name, **kw)
+                                media = InputMediaDocument(sent.document.file_id)
+                    with contextlib.suppress(TelegramError):
+                        await sent.delete()
+                    await bot.edit_message_media(media=media, inline_message_id=iid, reply_markup=None)
+                    LOG.info('VIA inline | delivered | requester=%s', uid)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                LOG.warning('VIA inline failed | %s: %s', type(exc).__name__, str(exc)[:200])
+                why = str(exc).lower() if isinstance(exc, DownloadFailure) else ''
+                if 'storage' in why:
+                    await fail("couldn't grab that one\n\nnot enough free space right now")
+                elif 'size' in why or 'limit' in why:
+                    await fail("couldn't grab that one\n\nfile is too big for inline, use /via")
+                else:
+                    await fail()
+            finally:
+                _INFLIGHT.discard(uid)
+        context.application.create_task(job(), name=f'via_inline_{uid}')
+
+    async def on_noop(update, context):
+        with contextlib.suppress(TelegramError):
+            await update.callback_query.answer()
+
+    async def check_inline(app_):
+        with contextlib.suppress(Exception):
+            me = await app_.bot.get_me()
+            if not me.supports_inline_queries:
+                LOG.warning('enable inline mode in @BotFather: /setinline, and /setinlinefeedback 100%%')
+
+    app.add_handler(InlineQueryHandler(on_query))
+    app.add_handler(ChosenInlineResultHandler(on_chosen))
+    app.add_handler(CallbackQueryHandler(on_noop, pattern=r'^via:noop$'))
+    prev = app.post_init
+
+    async def post_init(app_):
+        if prev:
+            await prev(app_)
+        await check_inline(app_)
+    app.post_init = post_init
