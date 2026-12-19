@@ -1312,29 +1312,30 @@ class Handlers:
 
     @protected
     async def music_control(self, update, context):
+        dur_label = lambda v: f'{int(v)//60}m {int(v)%60:02d}s' if v else 'full track'
         cid = await self.admin_group(update)
         self.s.music.check_group(cid, voice=True)
         command = update.effective_message.text.split()[0].split('@')[0][1:]
         if command == 'pause':
             await self.s.music.pause()
-            result = 'Music · Paused.'
+            result = 'paused. /resume to keep going'
         elif command == 'resume':
             await self.s.music.resume()
-            result = 'Music · Resumed.'
+            result = 'back on'
         elif command == 'stop':  # MG29_MUSIC_GROUP_FAST_62829
             sent = await self.s.music_yesorno.ask(cid,update.effective_user.id,source='manual')
             if sent:
                 return None
-            return await safe_reply(update.effective_message,'music nothing playing')
+            return await safe_reply(update.effective_message,'nothing playing rn')
         elif command == 'volume':
             if len(context.args) != 1 or not context.args[0].isdigit():
-                raise ValueError('Use /volume 1-200.')
+                raise ValueError('use /volume 1-200, e.g. /volume 80')
             value = int(context.args[0])
             await self.s.music.volume(value)
-            result = f'Volume set to {value}.'
+            result = f'volume set to {value}'
         elif command == 'playtime':
             if not context.args:
-                result = f'Play limit: {self.s.music._limit or "full track"} seconds.'
+                result = f'play limit: {dur_label(self.s.music._limit)}'
             else:
                 value = context.args[0].strip().lower()
                 if value in ('off', '0'):
@@ -1342,9 +1343,9 @@ class Handlers:
                 else:
                     seconds = parse_duration(value)
                     if seconds > 7200:
-                        raise ValueError('Maximum playback limit is 2 hours.')
+                        raise ValueError('max is 2h')
                 await self.s.music.set_limit(seconds)
-                result = f'Play limit set to {seconds or "full track"} seconds.'
+                result = f'play limit set to {dur_label(seconds)}'
         else:
             raise ValueError('Unknown music control command.')
         await safe_reply(update.effective_message, result)

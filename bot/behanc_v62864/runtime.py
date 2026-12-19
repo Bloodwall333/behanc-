@@ -216,11 +216,11 @@ class Runtime:
         if not query or '://' in query or query.startswith('//'):
             return
         if len(query)>240 or '\x00' in query or '\n' in query:
-            raise PublicError('provide an artist and song title, up to 240 characters')
+            raise PublicError('too long. artist + title, up to 240 chars')
         if not self.ready:
             raise PublicError('music selection is temporarily unavailable')
         if not self.r.rate(('search64',update.effective_chat.id,update.effective_user.id),1,4):
-            raise PublicError('please wait a few seconds before starting another search')
+            raise PublicError('easy... wait a few secs before the next search')
         message=await update.effective_message.reply_text('looking for it...',do_quote=False)
         await self.music.control.search_notice(update.effective_chat.id,update.effective_user.id,message)
         try:
@@ -238,7 +238,7 @@ class Runtime:
             await message.edit_text(html.escape(str(exc)))
         except Exception as exc:
             self.r.index.capture('music.search',exc,update.effective_chat.id)
-            await message.edit_text('music search unavailable\n\ncheck queue before trying again')
+            await message.edit_text('search broke on our side\n\nupd: try again in a bit')
         raise ApplicationHandlerStop
 
     async def add_track(self, update, track, message=None):
@@ -341,7 +341,7 @@ class Runtime:
                 await self.db.call('coverage', chat.id, day_at(), False)
             elif args and args != ['status']:
                 raise PublicError('use reppolicy on, off or status')
-            await self.say(update, 'Reputation ' + ('enabled' if await self.rep.enabled(chat.id) else 'paused') + '; one point per member per day, ten points to qualify, one hundred valid msgs per full day')
+            await self.say(update, 'rep is ' + ('on' if await self.rep.enabled(chat.id) else 'paused') + '\n\n1 rep per member per day, 10 to qualify, 100 msgs a day counts as a full day')
         elif name == 'q':
             from .quote_be113 import render_quote
             reply = update.effective_message.reply_to_message
@@ -392,11 +392,11 @@ class Runtime:
                     raise PublicError('you can remove only your own pending tracks')
                 del m.queue[index]
             from ..ui.text import track as _track
-            await self.say(update,f'Removed {_track(track.title,getattr(track,"artist",None))} from the queue')
+            await self.say(update,f'removed {_track(track.title,getattr(track,"artist",None))} from the queue')
             return
         track=m.current
         if not track:
-            raise PublicError('Nothing is playing right now')
+            raise PublicError('nothing playing rn')
         if name=='skip':
             if track.requester!=user.id and not await self.staff(chat.id,user.id):
                 raise PublicError('only the requester or a staff administrator can skip this track')

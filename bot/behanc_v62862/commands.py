@@ -608,26 +608,26 @@ class Commands:
     async def music_overview(self, update, args, *, queue=False):
         self.voice_group(update)
         if args:
-            raise PublicError('use queue or nowplaying without arguments')
+            raise PublicError('just /queue or /nowplaying, nothing after')
         music = getattr(self.r.s, 'music', None)
         if music is None:
             raise PublicError('the music module is unavailable')
+        from ..ui.text import queue_text, now_playing, blocks
         current = getattr(music, 'current', None)
         pending = list(getattr(music, 'queue', ()) or ())
-        fields = []
-        if current:
-            track = html.escape(short(getattr(current, 'title', 'untitled'), 180))
-            artist = getattr(current, 'artist', None)
-            if artist:
-                track += ' by ' + html.escape(short(artist, 120))
-            fields.append(html.escape(str(getattr(music, 'state', 'unknown'))) + ': ' + track + '.')
+        info = lambda t: (short(getattr(t, 'title', '') or 'untitled', 120), short(getattr(t, 'artist', '') or '', 80))
+        if queue:
+            total = sum(int(getattr(t, 'duration', 0) or 0) for t in pending)
+            text = queue_text(info(current) if current else None, [info(t) for t in pending[:15]], total=total or None)
+        elif current:
+            title, artist = info(current)
+            nxt = info(pending[0])[0] if pending else None
+            text = now_playing(title, artist, length=getattr(current, 'duration', 0) or None, up_next=nxt)
+            if str(getattr(music, 'state', '')).lower() == 'paused':
+                text = blocks(text, 'paused rn')
         else:
-            fields.append('no current track.')
-        fields.append(str(len(pending)) + (' track queued.' if len(pending) == 1 else ' tracks queued.'))
-        if queue and pending:
-            tracks = [str(i)+'. '+html.escape(short(getattr(track, 'title', 'untitled'), 100)) for i, track in enumerate(pending[:15],1)]
-            fields.append('up next: ' + '; '.join(tracks) if len(tracks) <= 3 else 'up next\n' + '\n'.join(tracks))
-        await self.r.say(update, card('music queue' if queue else 'current music', *fields))
+            text = blocks('nothing playing rn', 'drop a song name or link w/ /play')
+        await self.r.say(update, text)
 
     async def cmd_queue(self, update, args):
         await self.music_overview(update, args, queue=True)

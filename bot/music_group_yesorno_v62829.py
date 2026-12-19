@@ -58,10 +58,9 @@ class GroupConfirmation:
             self.pending[chat_id]={'nonce':nonce,'actor':requester,
                                    'until':self.clock()+50,'source':source,'message_id':None}
             self.cooldowns[key]=self.clock()+70
-        text=('Music · Encerrar fila?\n\nO solicitante saiu da chamada. '
-              'Deseja interromper a reprodução e limpar a fila?'
+        text=('whoever asked for this left the call...\n\nstop the music and clear the queue?'
               if source=='participant_left' else
-              'Music · Encerrar fila?\n\nDeseja interromper a reprodução e limpar a fila?')
+              'stop the music and clear the queue?')
         try:
             # Not replying to a command: group auto-deletion bots cannot break it.
             msg=await self.s.bot.send_message(chat_id,text,reply_markup=menu(chat_id,nonce),
@@ -141,12 +140,12 @@ class GroupConfirmation:
         if choice=='y':
             try:
                 await self.s.music.stop()
-                text='Music · Reprodução encerrada. Fila limpa.'
+                text='stopped, queue cleared\n\n/play to start again'
             except Exception as exc:
                 LOG.warning('Music stop failed: %s',type(exc).__name__)
-                text='Music · Não foi possível encerrar. Use /stop novamente.'
+                text='couldn\'t stop it\n\nupd: try /stop again'
         else:
-            text='Music · Fila mantida.'
+            text='ok, music keeps going'
         try:
             await query.edit_message_text(text)
         except Exception:

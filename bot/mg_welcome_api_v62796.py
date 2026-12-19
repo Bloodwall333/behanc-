@@ -1404,13 +1404,13 @@ class Welcome96:
                   f'events · message + chat_member + chat_join_request\n'
                   f'pre-render on approval · {self.prerender_enabled}\n'
                   f'prepared videos · up to {self.prerender_ready_ttl // 3600}h in memory\n'
-                  f'Administrador: {permission}\nExcluir mensagens: {bool(deletes)}\n'
+                  f'admin · {permission}\ndelete msgs · {bool(deletes)}\n'
                   f'approve joins (can_invite_users) · {can_invite}\n'
                   f'pre-render possible · {self.enabled and self.prerender_enabled and can_invite}\n'
                   f'join requests since start · {self.join_requests_seen}\n'
                   f'requests eligible · {self.join_requests_eligible}\n'
                   f'request check · {eligibility}\n'
-                  f'Membros atuais: {count}\nFila atual: {self.waiting[chat.id]}\n'
+                  f'members rn · {count}\nwaiting · {self.waiting[chat.id]}\n'
                   'video test · /welcometest')
         except TelegramError as exc:
             text=f'welcome check failed · {type(exc).__name__}'
