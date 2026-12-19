@@ -120,8 +120,7 @@ def count(n: int, word: str, plural: str | None = None) -> str:
 
 
 # --- Reply templates (docs: redesign TEXT_STYLE.md) -------------------------
-# Plain sentences, numbers first, blocks split by one blank line, '— ' bullets,
-# a closing next-step line. Every template returns HTML (Raw).
+# Perks voice: lowercase, casual, short blocks split by one blank line, '— ' bullets. Every template returns HTML (Raw).
 
 def span(seconds: Any) -> str:
     """17h 55m / 5m 12s / 40s."""
@@ -165,7 +164,7 @@ def bullets(lead: Any, items: Iterable[Any]) -> Raw:
 
 
 def track(title: Any, artist: Any = None) -> Raw:
-    t = f'"{esc(title or "Unknown track")}"'
+    t = esc(title or 'unknown track')
     a = str(artist or '').strip()
     return Raw(t + (f' by {esc(a)}' if a and a.lower() not in ('unknown', 'youtube', 'soundcloud') else ''))
 
@@ -173,85 +172,82 @@ def track(title: Any, artist: Any = None) -> Raw:
 def queued(title: Any, artist: Any = None, *, position: int | None = None, eta: Any = None,
            requester: Any = None, length: Any = None) -> Raw:
     if position is not None and int(position) <= 0:
-        head = f'Now playing {track(title, artist)}.'
-        where = None
-    else:
-        head = f'Added {track(title, artist)} to the queue.'
-        where = None
-        if position:
-            where = f'It is number {int(position)}' + (f' and starts in about {span(eta)}.' if eta else '.')
-    meta = line(f'Requested by {requester}' if requester else None, dur(length) if length else None)
-    return blocks(lines(Raw(head), where), meta)
+        return now_playing(title, artist, length=length, requester=requester)
+    head = Raw(f'added {track(title, artist)} to the queue')
+    where = None
+    if position:
+        where = f'ur #{int(position)}' + (f', starts in like {span(eta)}' if eta else '')
+    meta = line(f'asked by {requester}' if requester else None, dur(length) if length else None)
+    return blocks(head, where, meta)
 
 
 def now_playing(title: Any, artist: Any = None, *, length: Any = None, requester: Any = None,
                 up_next: Any = None) -> Raw:
-    head = f'Now playing {track(title, artist)}' + (f', {dur(length)} long.' if length else '.')
-    return blocks(Raw(head), f'Requested by {requester}.' if requester else None,
-                  f'Up next: {up_next}.' if up_next else None)
+    a = str(artist or '').strip()
+    head = line(Raw('now playing ' + esc(title or 'unknown track')),
+                a if a and a.lower() not in ('unknown', 'youtube', 'soundcloud') else None,
+                dur(length) if length else None)
+    return blocks(head, f'asked by {requester}' if requester else None,
+                  f'next up: {up_next}' if up_next else None)
 
 
 def skipped(title: Any, next_title: Any = None, next_artist: Any = None, next_length: Any = None) -> Raw:
-    head = f'Skipped {track(title)}.' if title else 'Skipped the current track.'
-    nxt = (Raw(f'Now playing {track(next_title, next_artist)}' + (f', {dur(next_length)} long.' if next_length else '.'))
-           if next_title else 'The queue is empty now.')
-    return lines(Raw(head), nxt)
+    head = Raw(f'skipped {track(title)}') if title else 'skipped'
+    if next_title:
+        return Raw(f'{head}. next up: {track(next_title, next_artist)}' + (f' · {dur(next_length)}' if next_length else ''))
+    return blocks(head, 'queue is empty now...')
 
 
 def queue_text(current: Any, items: Iterable[tuple[Any, Any]], *, total: Any = None) -> Raw:
     """current: (title, artist) or None; items: [(title, artist_or_meta), ...]."""
     items = list(items)
     if not current and not items:
-        return blocks('The queue is empty.', 'Add a track with /play and a song name or link.')
-    head = Raw(f'Now playing {track(*current)}.') if current else 'Nothing is playing right now.'
+        return blocks('queue is empty...', 'drop a song name or link w/ /play')
+    head = Raw(f'now playing {track(*current)}') if current else 'nothing playing rn'
     if not items:
-        return blocks(head, 'Nothing is waiting in the queue.')
+        return blocks(head, 'nothing else in the queue')
     rows = [track(t, a) for t, a in items]
-    more = f'{len(items)} waiting' + (f', {span(total)} in total.' if total else '.')
-    return blocks(head, bullets('Up next', rows), more)
+    more = f'{len(items)} waiting' + (f', {span(total)} total' if total else '')
+    return blocks(head, bullets('next up', rows), more)
 
 
 def stopped(cleared: int = 0) -> Raw:
-    return blocks('Playback stopped.' + (f' {count(cleared, "track")} removed from the queue.' if cleared else ''),
-                  'Start again with /play.')
+    return blocks('stopped' + (f', cleared {count(cleared, "track")} from the queue' if cleared else ''),
+                  '/play to start again')
 
 
-def cooldown(seconds: Any, what: str = 'You already used this.') -> Raw:
-    return lines(what, f'Next attempt in {span(seconds)}.')
+def cooldown(seconds: Any, what: str = 'already used this...') -> Raw:
+    return blocks(what, f'next try in {span(seconds)}')
+
+
+def _soft(text: Any) -> str:
+    t = str(text or '').strip().rstrip('.!')
+    return t[:1].lower() + t[1:] if t[:2] != t[:2].upper() else t
 
 
 def error(what: Any, hint: Any = None) -> Raw:
-    """'That track could not be found.' + hint on its own line."""
-    w = str(what).strip()
-    w = w[:1].upper() + w[1:]
-    if w and w[-1] not in '.!?':
-        w += '.'
-    h = str(hint or '').strip()
-    if h:
-        h = h[:1].upper() + h[1:]
-        if h[-1] not in '.!?':
-            h += '.'
-    return lines(w, h or None)
+    """'couldn't find that track' + hint as its own block."""
+    return blocks(_soft(what), _soft(hint) or None)
 
 
 def rep_given(target: Any, total: int, *, position: int | None = None, wait: Any = None) -> Raw:
-    return blocks(Raw(f'You gave rep to {b(target)}. They now have {num(total)} rep.'),
-                  f'Their position in the top is {position}.' if position else None,
-                  f'Next rep in {span(wait)}.' if wait else None)
+    return blocks(Raw(f'gave rep to {b(target)}. they\'re at {num(total)} now'),
+                  f'#{position} in the top' if position else None,
+                  f'next one in {span(wait)}' if wait else None)
 
 
 def coin(side: str, *, won: int | None = None, of: int | None = None) -> Raw:
-    return lines(f'The coin landed on {side}.',
-                 f'You have won {won} of your last {of} flips.' if won is not None and of else None)
+    return blocks(f'{side}',
+                  f'u won {won} of ur last {of} flips' if won is not None and of else None)
 
 
 def mod_action(name: Any, action: str, *, reason: Any = None, count_: str | None = None,
                duration: Any = None, nxt: Any = None) -> Raw:
-    """'ana has been warned (2 of 3).' / 'Reason: links.' / next-step line."""
-    head = f'{b(name)} has been {action}' + (f' for {duration}' if duration else '') + \
-        (f' ({count_})' if count_ else '') + '.'
-    return blocks(lines(Raw(head), f'Reason: {reason}.' if reason else None), nxt)
+    """'@ana got warned (2/3)' / 'reason: links in chat' / next-step line."""
+    head = f'{b(name)} got {action}' + (f' for {duration}' if duration else '') + \
+        (f' ({count_})' if count_ else '')
+    return blocks(lines(Raw(head), f'reason: {_soft(reason)}' if reason else None), _soft(nxt) if nxt else None)
 
 
 def unlocked(badge: str, detail: Any = None) -> Raw:
-    return Raw(f'Achievement unlocked: {b(badge)}.' + (f' {esc(detail)}' if detail else ''))
+    return Raw(f'unlocked {b(badge)}' + (f'\n\n{esc(_soft(detail))}' if detail else ''))
