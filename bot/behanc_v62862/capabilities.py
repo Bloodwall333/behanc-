@@ -38,7 +38,21 @@ def has_right(member, right):
     return status(member) == 'creator' or (is_admin(member) and bool(getattr(member, right, False)))
 
 
+_registry = [None, None]
+
+
 def registered(app):
+    """Command name -> [(group, handler)]. Read on every update, so cached until the
+    handler table changes (handlers are added at boot; the key catches later edits)."""
+    key = (id(app), tuple((len(hs), id(hs[-1]) if hs else 0) for hs in app.handlers.values()))
+    if _registry[0] == key:
+        return _registry[1]
+    result = _scan(app)
+    _registry[0], _registry[1] = key, result
+    return result
+
+
+def _scan(app):
     result = {}
     for group, handlers in sorted(app.handlers.items()):
         for handler in handlers:
