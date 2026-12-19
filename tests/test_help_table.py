@@ -18,3 +18,14 @@ def test_members_never_see_admin_or_owner_tools():
     assert '/errors' in help_text(admin=True, owner=True)
     assert all(len(help_text(admin=True, owner=True)) < 12000 for _ in (0,))
     assert BY_NAME['help'].admin is False
+
+
+def test_help_page_nodes_from_table():
+    import json
+    from types import SimpleNamespace
+    from bot.help_telegraph_v6113 import HelpTelegraph
+    pub = HelpTelegraph(SimpleNamespace(config=SimpleNamespace(data_dir='/nonexistent')))
+    page = json.dumps(pub._nodes(-100, owner=False))
+    assert '/play' in page and '/warn' in page and '/errors' not in page
+    assert '/errors' in json.dumps(pub._nodes(0, owner=True))
+    assert pub._nodes(-100) == pub._nodes(-100)  # stable -> cached by fingerprint

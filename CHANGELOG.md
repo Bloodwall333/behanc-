@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.0 (branch behanc-8)
+
+- /help volta a ser uma página do Telegraph (índice por categoria, montado da tabela única bot/ui/commands.py). No chat: uma linha curta, prévia com visualização instantânea e botão "open". A página só é republicada quando a tabela ou a capa mudam; a lista solta só aparece se o Telegraph falhar.
+
 ## 8.0
 
 - Novo design em todas as imagens: fundo vinho, pílulas de vidro, trilho com destaque brilhante, fonte Inter embutida (assets/fonts). Kit único em bot/ui (kit.py, cards.py); rankings, top 3, membro, subida de nível, perfil, ship, citação, filosofia, quiz, atividade, chamadas, mensagens do dia, integridade, hub e boas-vindas refeitos.

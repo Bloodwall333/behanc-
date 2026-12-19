@@ -167,15 +167,25 @@ class Commands:
         raise ApplicationHandlerStop
 
     async def cmd_help(self, update, args):
-        # One /help: plain HTML built from the command table (bot/ui/commands.py).
         from ..ui.help import help_text
         user, chat = update.effective_user, update.effective_chat
         owner = user.id == self.r.owner
+        available = registered(self.r.app)
+        dm_owner = owner and chat.type == 'private'
+        # One /help: a cached Telegraph page; the plain list only if Telegraph fails.
+        try:
+            pub = getattr(self.r.s, '_help_telegraph_v8', None)
+            if pub is None:
+                from ..help_telegraph_v6113 import HelpTelegraph
+                pub = self.r.s._help_telegraph_v8 = HelpTelegraph(self.r.s)
+            await pub.send_link(update.effective_message, chat.id, dm_owner, available)
+            return
+        except Exception as exc:
+            self.r.index.capture('help.telegraph', exc, chat.id)
         admin = owner
         if not owner and chat.type in ('group', 'supergroup'):
             admin = is_admin(await self.r.bot.get_chat_member(chat.id, user.id, read_timeout=8))
-        await self.r.say(update, help_text(admin=admin, owner=owner and chat.type == 'private',
-                                           available=registered(self.r.app)))
+        await self.r.say(update, help_text(admin=admin, owner=dm_owner, available=available))
 
     async def cmd_p(self, update, args):
         self.owner_dm(update)

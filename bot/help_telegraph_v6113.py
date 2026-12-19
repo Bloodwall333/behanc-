@@ -1,8 +1,8 @@
-"""Public Portuguese command reference on Telegraph. Minimal Telegram response.
+"""/help as a Telegraph page built from the one command table (bot/ui/commands.py).
 
-The normal `/help` flow publishes (or edits) a page; only an authenticated group
-administrator can configure /tcover. Uses the existing XP Telegraph account and
-rate-limit/backoff, so the voice engine is never blocked by new dependencies.
+The page is cached per chat by the publisher's content fingerprint: it is only
+republished when the table, the registered commands or the cover change.
+The chat reply is a short line, a preview (instant view) and an "open" button.
 """
 from __future__ import annotations
 import asyncio
@@ -11,17 +11,21 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from telegram import LinkPreviewOptions
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
 from telegram.error import BadRequest
-from .command_directory import catalog_groups
+from .ui.commands import CATEGORIES, visible
 from .xp.telegraph_manager import node, cover_node
 from .xp.xp_cover_manager import verify_cover
 
-CAT_LABELS = {category: category.title() for category in (
-    'ESSENTIALS', 'MUSIC & VOICE', 'VIDEO & SCREEN', 'PVP ARENA',
-    'PARTY & GAMES', 'MODERATION', 'PUBLICATIONS', 'OSINT & NEWS RESEARCH',
-    'ADDITIONAL COMMANDS')}
+TITLES = {
+    'General': 'general', 'Voice': 'voice chat', 'Media': 'media', 'Stats': 'stats and profiles',
+    'Fun': 'fun', 'Games': 'games', 'Mod': 'moderation', 'Feeds': 'feeds',
+    'Covers': 'covers', 'Owner': 'owner',
+}
 
+
+def _soft(text):
+    return text[:1].lower() + text[1:] if text[1:2].islower() or len(text) < 2 else text
 
 class HelpTelegraph:
     def __init__(self, service):
@@ -60,45 +64,50 @@ class HelpTelegraph:
             if os.path.exists(temp):os.unlink(temp)
         return True
 
-    def _nodes(self,application,chat_id):
+    def _nodes(self,chat_id,owner=False,available=None):
+        rows=visible(admin=True,owner=owner,available=available)
         nodes=[]
         cover=self.cover(chat_id)
         if cover:nodes.append(cover_node(cover))
-        groups=catalog_groups(application)
-        nodes.extend([node('h3','Command Directory'),
-                      node('p','MediaGuard · operational commands and permissions.'),
-                      node('p','Commands depend on group permissions. External services may be unavailable.')])
-        for cat,entries in groups:
-            nodes.append(node('h4',CAT_LABELS.get(cat, cat.title())))
-            for entry in entries:
-                description=entry.detail or 'Use the module-specific help for this command.'
-                usage=entry.usage if entry.name not in ('help','profile') else ('/help' if entry.name=='help' else '/im')
-                nodes.append(node('p',node('strong',usage),
-                         ' · '+description+ (' (admin)' if entry.admin else '')))
+        nodes.append(node('p',f'{len(rows)} commands, tap one in the chat or type it. '
+                          'the ones marked admins need group admin rights'))
+        for cat in CATEGORIES:
+            part=[c for c in rows if c.category==cat]
+            if not part:continue
+            nodes.append(node('h4',TITLES.get(cat,cat.lower())))
+            items=[]
+            for c in sorted(part,key=lambda c:(c.admin,c.name)):
+                bits=[node('code','/'+c.name),'  '+_soft(c.description)]
+                if c.admin and cat not in ('Owner','Covers','Feeds'):
+                    bits.append(node('em','  · admins'))
+                items.append(node('li',*bits))
+            nodes.append(node('ul',*items))
         nodes.append(node('hr'))
-        nodes.append(node('p','The bot tracks observed group activity only. Historical messages from before installation are not available.'))
+        nodes.append(node('p',node('em','stats only count what the bot saw after it joined')))
         return nodes
 
-    async def page(self,application,chat_id):
+    async def page(self,chat_id,owner=False,available=None):
         key=chat_id if chat_id<0 else 0
-        content=self._nodes(application,key)
-        # Publisher persists one page per group and edits it when configuration changes.
-        existing=await self.s.xp.db.get_page(key,0,'help_v6113')
+        kind='help_v8_owner' if owner else 'help_v8'
+        content=self._nodes(key,owner,available)
         try:
-            return await self.s.xp.publisher.publish(key,0,'help_v6113',
-                'MediaGuard · Command Directory',content)
+            return await self.s.xp.publisher.publish(key,0,kind,'behanc · commands',content)
         except Exception:
+            existing=await self.s.xp.db.get_page(key,0,kind)
             if existing and existing.get('url'):
                 return existing['url']
             raise
 
-    async def send_link(self,message,application,chat_id):
+    async def send_link(self,message,chat_id,owner=False,available=None):
         async with self.lock:
-            url=await self.page(application,chat_id)
-        link='<a href="'+html.escape(url,quote=True)+'">Commands</a>'
-        opts=LinkPreviewOptions(is_disabled=False,prefer_large_media=True,show_above_text=True)
+            url=await self.page(chat_id,owner,available)
+        text=('all the commands r here\n\n'
+              '<a href="'+html.escape(url,quote=True)+'">behanc · commands</a>')
+        markup=InlineKeyboardMarkup([[InlineKeyboardButton('open',url=url)]])
+        opts=LinkPreviewOptions(is_disabled=False,url=url,prefer_large_media=True)
         try:
-            return await message.reply_text(link,parse_mode='HTML',link_preview_options=opts,do_quote=False)
+            return await message.reply_text(text,parse_mode='HTML',link_preview_options=opts,
+                                            reply_markup=markup,do_quote=False)
         except BadRequest as exc:
             if 'preview' not in str(exc).lower():raise
-            return await message.reply_text(link,parse_mode='HTML',do_quote=False)
+            return await message.reply_text(text,parse_mode='HTML',reply_markup=markup,do_quote=False)
