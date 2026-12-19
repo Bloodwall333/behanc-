@@ -150,8 +150,9 @@ class VoiceProcessDriver:
                                           backupCount=2, encoding='utf-8')
             os.chmod(logs / 'voice_worker.log', 0o600)
             handler.setFormatter(logging.Formatter('%(asctime)s | %(message)s'))
-            self._logger.addHandler(handler)
             self._logger.propagate = False
+            from .logq import off_loop
+            off_loop(self._logger, [handler])  # worker stderr lines never write files on the loop
 
     @property
     def alive(self):

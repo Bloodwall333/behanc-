@@ -60,7 +60,11 @@ def setup_logging(cfg):
     for name in ("httpx", "httpcore"):
         logging.getLogger(name).setLevel(logging.WARNING)
     from . import console
-    return console.install(log_dir=cfg.log_dir)
+    screen = console.install(log_dir=cfg.log_dir)
+    from .logq import off_loop
+    off_loop()  # file + console handlers move to a listener thread
+    return screen
+
 
 @contextmanager
 def process_lock(path):
