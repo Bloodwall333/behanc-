@@ -28,7 +28,7 @@ def safe_text(s: str, maximum: int = 3200) -> str:
     s = ''.join(ch for ch in s if ch in '\n\t' or (ord(ch) >= 32 and ord(ch) != 127))
     s = re.sub(r'\n{4,}', '\n\n\n', s).strip()
     if len(s) > maximum:
-        s = s[:maximum].rsplit(' ', 1)[0].rstrip() + '\n\nResposta resumida.'
+        s = s[:maximum].rsplit(' ', 1)[0].rstrip() + '\n<i>trimmed.</i>'
     return s
 
 
@@ -40,33 +40,33 @@ def cognitive_html(answer: str, *, fallback: bool=False) -> str:
 
 def panel_html(section: str='overview') -> str:
     content = {
-        'overview': '<b>BEHANC</b>  <code>CONTROL CENTER</code>\n\n'
-                    '<b>Media</b>     /play  /screen  /callhealth\n'
-                    '<b>Intelligence</b>     @bot + pergunta\n'
-                    '<b>Social</b>     /quiz  /actv  /msg\n'
-                    '<b>Groups</b>     /p  /panel\n\n'
-                    '<i>Interfaces concisas. Processamento sob demanda.</i>',
-        'media': '<b>BEHANC</b>  <code>MEDIA</code>\n\n'
-                 '/play   Música na chamada\n'
-                 '/screen   Vídeo em chamada\n'
-                 '/queue   Faixas pendentes\n'
-                 '/callhealth   Estado do motor\n\n'
-                 '<i>O status LIVE não comprova FPS recebido.</i>',
-        'cognitive': '<b>BEHANC</b>  <code>COGNITIVE</code>\n\n'
-                     'Marque o bot e faça sua pergunta.\n\n'
-                     '<code>@username_do_bot Qual a diferença entre RAM e ROM?</code>\n\n'
-                     'Sem respostas espontâneas. Sem histórico automático.',
-        'social': '<b>BEHANC</b>  <code>SOCIAL</code>\n\n'
-                  '/quiz   Perguntas balanceadas\n'
-                  '/quizmed   Nível intermediário\n'
-                  '/quizhard   Nível avançado\n'
-                  '/actv   Atividade\n'
-                  '/msg   Mensagens do dia',
-        'system': '<b>BEHANC</b>  <code>SYSTEM</code>\n\n'
-                  '/behealth   Métricas do núcleo\n'
-                  '/panel   Administração do grupo\n'
-                  '/p &lt;id&gt;   Autorizar grupo na DM\n\n'
-                  '<i>O acesso é verificado pelos controles existentes.</i>',
+        'overview': '<b>behanc</b>  <code>control center</code>\n'
+                    'media  /play  /screen  /callhealth\n'
+                    'mind  @bot + your question\n'
+                    'social  /quiz  /actv  /msg\n'
+                    'groups  /p  /panel\n'
+                    '<i>quiet until called.</i>',
+        'media': '<b>behanc</b>  <code>media</code>\n'
+                 '/play  music in the call\n'
+                 '/screen  video in the call\n'
+                 '/queue  what plays next\n'
+                 '/callhealth  engine state\n'
+                 '<i>live means sending, not that anyone receives every frame.</i>',
+        'cognitive': '<b>behanc</b>  <code>mind</code>\n'
+                     'tag the bot and ask.\n'
+                     '<code>@bot what is the difference between ram and rom?</code>\n'
+                     '<i>no unprompted replies. no stored history.</i>',
+        'social': '<b>behanc</b>  <code>social</code>\n'
+                  '/quiz  balanced questions\n'
+                  '/quizmed  a little harder\n'
+                  '/quizhard  no mercy\n'
+                  '/actv  who is around\n'
+                  '/msg  today in messages',
+        'system': '<b>behanc</b>  <code>system</code>\n'
+                  '/behealth  core metrics\n'
+                  '/panel  group settings\n'
+                  '/p &lt;id&gt;  authorize a group, in dm\n'
+                  '<i>access is checked every time.</i>',
     }
     return content.get(section, content['overview'])
 

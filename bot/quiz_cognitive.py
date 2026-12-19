@@ -212,20 +212,20 @@ class WrittenQuiz:
     @staticmethod
     def keyboard():
         return InlineKeyboardMarkup([
-          [InlineKeyboardButton('WRITE | Como responder',callback_data='qc:hint')],
-          [InlineKeyboardButton('Próxima pergunta',callback_data='qc:next'),InlineKeyboardButton('Placar',callback_data='qc:score')],
-          [InlineKeyboardButton('Encerrar',callback_data='qc:close')]])
+          [InlineKeyboardButton('how to answer',callback_data='qc:hint')],
+          [InlineKeyboardButton('next',callback_data='qc:next'),InlineKeyboardButton('score',callback_data='qc:score')],
+          [InlineKeyboardButton('end',callback_data='qc:close')]])
     async def menu(self,update):
         await update.effective_message.reply_text(
-            '<b>QUIZ | MODOS</b>\n\nObjetivo: /quiz ou /quiz medium\nEscrito: /quiz write',
+            '<b>quiz</b>\nchoice  /quiz or /quiz medium\nwritten  /quiz write',
             parse_mode='HTML',reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton('WRITE | Iniciar',callback_data='qc:start')],
-                [InlineKeyboardButton('Fechar',callback_data='qc:menuclose')]]))
+                [InlineKeyboardButton('start writing',callback_data='qc:start')],
+                [InlineKeyboardButton('close',callback_data='qc:menuclose')]]))
 
     def panel(self,idx,footer=''):
         q=WRITTEN[idx]
-        title=f'<b>QUIZ | WRITE | {html.escape(q[0].upper())}</b>\n\n{html.escape(q[1])}'
-        return title+'\n\nResponda usando <code>/write sua justificativa</code> ou respondendo a esta mensagem.\n'+('<i>'+html.escape(footer)+'</i>' if footer else '')
+        title=f'<b>quiz, written  {html.escape(q[0].lower())}</b>\n{html.escape(q[1])}'
+        return title+'\nanswer with <code>/write your reasoning</code> or just reply here.'+('\n<i>'+html.escape(footer)+'</i>' if footer else '')
     async def start(self,update,context=None):
         chat=update.effective_chat
         user=update.effective_user

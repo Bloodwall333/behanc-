@@ -371,14 +371,31 @@ class Runtime:
             await self.say(update, 'Reputation ' + ('enabled' if await self.rep.enabled(chat.id) else 'paused') + '; one point per member per day, ten points to qualify, one hundred valid messages per full day.')
         elif name == 'q':
             from .utilities import quote_photo
-            reply = update.effective_message.reply_to_message
-            text = (getattr(reply, 'text', None) or getattr(reply, 'caption', None) or '').strip()
+            msg = update.effective_message
+            reply = msg.reply_to_message
+            if reply is not None:
+                text = (getattr(reply, 'text', None) or getattr(reply, 'caption', None) or '').strip()
+                who = getattr(reply, 'from_user', None)
+                sc = getattr(reply, 'sender_chat', None)
+            else:
+                text, who, sc = ' '.join(args).strip(), user, None
             if not text:
-                raise PublicError('reply to a text message with q')
-            author = (getattr(getattr(reply,'from_user',None),'full_name',None) or
-                      getattr(getattr(reply,'sender_chat',None),'title',None) or 'User')
+                raise PublicError('reply to a text message with /q, or write /q your text')
+            author = (getattr(who, 'full_name', None) or getattr(sc, 'title', None) or 'User')
+            handle = getattr(who, 'username', None) or getattr(sc, 'username', None)
+            avatar = None
+            if who is not None:
+                try:
+                    photos = await self.r.bot.get_user_profile_photos(who.id, limit=1)
+                    if photos and photos.photos:
+                        sizes = photos.photos[0]
+                        pick = next((p for p in sizes if p.width >= 160), sizes[-1])
+                        tg_file = await self.r.bot.get_file(pick.file_id)
+                        avatar = bytes(await tg_file.download_as_bytearray())
+                except Exception:
+                    avatar = None
             try:
-                data = await asyncio.to_thread(quote_photo, text, author, (getattr(getattr(reply, "from_user", None), "username", None) or getattr(getattr(reply, "sender_chat", None), "username", None)))
+                data = await asyncio.to_thread(quote_photo, text, author, handle, avatar)
             except ValueError as exc:
                 raise PublicError(str(exc)) from None
             await self.r.bot.send_photo(chat.id, io.BytesIO(data))

@@ -52,10 +52,10 @@ class GroupConfirmation:
             self.pending[chat_id]={'nonce':nonce,'actor':requester,
                                    'until':self.clock()+50,'source':source,'message_id':None}
             self.cooldowns[key]=self.clock()+70
-        text=('Music · Encerrar fila?\n\nO solicitante saiu da chamada. '
-              'Deseja interromper a reprodução e limpar a fila?'
+        text=('end the queue?\nwhoever asked for it left the call. '
+              'stop playback and clear everything?'
               if source=='participant_left' else
-              'Music · Encerrar fila?\n\nDeseja interromper a reprodução e limpar a fila?')
+              'end the queue?\nstop playback and clear everything?')
         try:
             # Not replying to a command: group auto-deletion bots cannot break it.
             msg=await self.s.bot.send_message(chat_id,text,reply_markup=menu(chat_id,nonce),

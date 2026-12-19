@@ -1,155 +1,145 @@
-"""BEHANC QUOTE — replies-only photographic quote renderer. No network services.
-
-Assets are original user-supplied images. Only the right text area and blend
-are drawn at runtime. Source authors and user quotations are never fabricated.
-"""
+"""BEHANC QUOTE — minimal black quote card (1200x630) with the author's real avatar."""
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 import io
-import random
 import re
-import threading
 
-SIZE = (1536, 720)
-ASSETS = Path(__file__).with_name('quote_assets_be113')
-FILES = tuple(f'portrait_{i}.jpg' for i in range(1, 6))
-_LAST = None
-_LOCK = threading.Lock()
-
-
-def _portrait_path():
-    global _LAST
-    with _LOCK:
-        options = [name for name in FILES if name != _LAST]
-        pick = random.choice(options or list(FILES))
-        _LAST = pick
-    return ASSETS / pick
+SIZE = (1200, 630)
+FONTS = Path(__file__).with_name('quote_fonts')
+MAX_W = 800
+MAX_LINES = 7
+AVATAR = 64
+FALLBACK_BG = (123, 104, 217)
+_EMOJI = re.compile('[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U0000FE0F\U0000200D\U0001F1E6-\U0001F1FF]')
 
 
+@lru_cache(maxsize=32)
 def _font(size: int, bold=False):
-    options = (
-        ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-         '/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf',
-         '/system/fonts/Roboto-Bold.ttf'] if bold else
-        ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-         '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf',
-         '/system/fonts/Roboto-Regular.ttf']
-    )
-    for item in options:
-        if Path(item).is_file():
-            return ImageFont.truetype(item, size)
-    try:
-        return ImageFont.truetype('DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf', size)
-    except OSError:
-        return ImageFont.load_default()
+    names = ['Inter-Bold.otf' if bold else 'Inter-Regular.otf']
+    paths = [FONTS / n for n in names] + [
+        Path('/usr/share/fonts/opentype/inter') / names[0],
+        Path('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf' if bold else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'),
+    ]
+    for p in paths:
+        if p.is_file():
+            return ImageFont.truetype(str(p), size)
+    return ImageFont.load_default()
 
 
 def _sanitize(text):
-    # Preserve actual text, including Unicode and punctuation, but reject
-    # control characters that cannot render or can spoof line positioning.
-    raw = str(text or '').replace('\r\n', '\n').replace('\r', '\n').strip()
-    return ''.join(ch for ch in raw if ch == '\n' or ch == '\t' or ord(ch) >= 32)
+    raw = str(text or '').replace('\r\n', '\n').replace('\r', '\n')
+    raw = _EMOJI.sub('', raw)
+    raw = ''.join(ch for ch in raw if ch == '\n' or ord(ch) >= 32)
+    return re.sub(r'[ \t]+', ' ', re.sub(r'\n{2,}', '\n', raw)).strip()
 
 
-def _wrap(draw, text, font, max_width):
+def _wrap(draw, text, font, width):
     lines = []
-    for paragraph in text.split('\n'):
-        if not paragraph.strip():
-            lines.append('')
-            continue
+    for para in text.split('\n'):
         line = ''
-        for word in paragraph.split():
+        for word in para.split():
             probe = (line + ' ' + word).strip()
-            if draw.textlength(probe, font=font) <= max_width:
+            if draw.textlength(probe, font=font) <= width:
                 line = probe
                 continue
             if line:
                 lines.append(line)
-                line = ''
-            if draw.textlength(word, font=font) <= max_width:
-                line = word
-                continue
-            chunk = ''
-            for char in word:
-                if chunk and draw.textlength(chunk + char, font=font) > max_width:
-                    lines.append(chunk)
-                    chunk = char
-                else:
-                    chunk += char
-            line = chunk
+            line = ''
+            for ch in word:
+                if line and draw.textlength(line + ch, font=font) > width:
+                    lines.append(line)
+                    line = ''
+                line += ch
         if line:
             lines.append(line)
     return lines
 
 
-def _fit(draw, text, max_width, max_height):
-    # Keep text readable. No clipped or silently truncated content.
-    for size in (77, 72, 67, 61, 55, 49, 44, 39, 35, 32, 29):
+def _fit(draw, text):
+    quoted = '\u201c' + text + '\u201d'
+    for size in range(54, 31, -2):
         f = _font(size, True)
-        lines = _wrap(draw, text, f, max_width)
-        leading = round(size * 1.23)
-        if len(lines) * leading <= max_height:
-            return lines, f, leading
-    raise ValueError('quote too long for the photographic card; use a shorter reply')
+        lines = _wrap(draw, quoted, f, MAX_W)
+        if len(lines) <= 4 or (size <= 32 and len(lines) <= MAX_LINES):
+            return lines[:MAX_LINES], f, round(size * 1.2)
+    f = _font(32, True)
+    lines = _wrap(draw, quoted, f, MAX_W)
+    if len(lines) > MAX_LINES:
+        lines = lines[:MAX_LINES]
+        lines[-1] = lines[-1].rstrip('\u201d').rstrip()[:-1] + '\u2026\u201d'
+    return lines, f, 38
 
 
-def _fitted_label(draw, raw, *, size, width, bold=False):
-    label = str(raw or '').strip()
-    face = _font(size, bold)
-    if draw.textlength(label, font=face) <= width:
-        return label, face
-    while label and draw.textlength(label + '…', font=face) > width:
-        label = label[:-1]
-    return label + '…', face
+def _ellipsize(draw, s, font, width):
+    if draw.textlength(s, font=font) <= width:
+        return s
+    while s and draw.textlength(s + '\u2026', font=font) > width:
+        s = s[:-1]
+    return s + '\u2026'
 
 
-def render_quote(text, author, username=None):
+def _avatar(photo: bytes | None, name: str):
+    big = AVATAR * 4
+    mask = Image.new('L', (big, big), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, big - 1, big - 1), fill=255)
+    mask = mask.resize((AVATAR, AVATAR), Image.Resampling.LANCZOS)
+    img = None
+    if photo:
+        try:
+            with Image.open(io.BytesIO(photo)) as src:
+                img = ImageOps.fit(ImageOps.exif_transpose(src).convert('RGB'), (AVATAR, AVATAR),
+                                   method=Image.Resampling.LANCZOS)
+        except Exception:
+            img = None
+    if img is None:
+        img = Image.new('RGB', (big, big), FALLBACK_BG)
+        letter = (_sanitize(name)[:1] or '?').upper()
+        d = ImageDraw.Draw(img)
+        d.text((big / 2, big / 2), letter, font=_font(big // 2), fill='white', anchor='mm')
+        img = img.resize((AVATAR, AVATAR), Image.Resampling.LANCZOS)
+    out = Image.new('RGBA', (AVATAR, AVATAR))
+    out.paste(img, (0, 0), mask)
+    return out
+
+
+def render_quote(text, author, username=None, avatar: bytes | None = None):
     body = _sanitize(text)
     if not body:
-        raise ValueError('reply to a text message with q')
+        raise ValueError('reply to a text message with /q')
     if len(body) > 600:
-        raise ValueError('quote too long; maximum 600 characters')
-    author = _sanitize(author).replace('\n', ' ').strip() or 'User'
+        raise ValueError('too long for a quote. 600 characters max')
+    author = _sanitize(author).replace('\n', ' ') or 'User'
     handle = str(username or '').strip().lstrip('@')
-    if handle and not re.fullmatch(r'[A-Za-z0-9_]{5,32}', handle):
+    if handle and not re.fullmatch(r'[A-Za-z0-9_]{4,32}', handle):
         handle = ''
 
-    with Image.open(_portrait_path()) as source:
-        portrait = ImageOps.exif_transpose(source).convert('RGB')
-        # Preserve the original painting on left, while alternate portraits
-        # are center-cropped to the same fixed 760x720 photo area.
-        portrait = ImageOps.fit(portrait, (796, 720), method=Image.Resampling.LANCZOS,
-                                centering=(0.5, 0.45))
-    im = Image.new('RGB', SIZE, (2, 3, 7))
-    im.paste(portrait, (0, 0))
-    # Faded seam: preserve the photo and blend to a completely dark text panel.
-    seam = Image.new('RGBA', SIZE, (0, 0, 0, 0))
-    pixels = seam.load()
-    for x in range(615, 836):
-        a = int(255 * (x - 615) / (835 - 615))
-        for y in range(720):
-            pixels[x, y] = (2, 3, 7, a)
-    image = im.convert('RGBA')
-    image.alpha_composite(seam)
+    image = Image.new('RGB', SIZE, (0, 0, 0))
     d = ImageDraw.Draw(image)
-    # Same original geometry and visual hierarchy, with corrected brand.
-    d.text((780, 65), 'BEHANC QUOTE', font=_font(19, True), fill=(184, 189, 205))
-    d.rounded_rectangle((780, 99, 845, 105), radius=3, fill=(136, 158, 255))
-    d.text((746, 149), '“', font=_font(81, True), fill=(136, 158, 255))
-    d.text((1414, 510), '”', font=_font(81, True), fill=(136, 158, 255))
-    lines, font, lead = _fit(d, body, 649, 355)
-    y = 180 + max(0, (365 - len(lines) * lead) // 2)
+    lines, font, lead = _fit(d, body)
+    nf, uf = _font(24), _font(20)
+    name = _ellipsize(d, author, nf, 420)
+    user = _ellipsize(d, '@' + handle, uf, 420) if handle else ''
+    gap = 40
+    text_h = lead * len(lines)
+    total = text_h + gap + AVATAR
+    y = (SIZE[1] - total) // 2
     for line in lines:
-        d.text((797, y), line, font=font, fill=(246, 246, 250), stroke_width=0)
+        d.text((SIZE[0] // 2, y + lead // 2), line, font=font, fill='white', anchor='mm')
         y += lead
-    name, nf = _fitted_label(d, '— ' + author, size=32, width=610, bold=True)
-    d.text((782, 574), name, font=nf, fill=(246, 246, 250))
-    if handle:
-        username_text, uf = _fitted_label(d, '@' + handle, size=22, width=610)
-        d.text((821, 621), username_text, font=uf, fill=(145, 162, 239))
-    # No corner logo, watermark or caption.
+    y += gap
+    label_w = max(d.textlength(name, font=nf), d.textlength(user, font=uf) if user else 0)
+    row_w = AVATAR + 16 + label_w
+    x = int((SIZE[0] - row_w) // 2)
+    image.paste(_avatar(avatar, author), (x, y), _avatar(avatar, author))
+    tx = x + AVATAR + 16
+    if user:
+        d.text((tx, y + 6), name, font=nf, fill='white', anchor='lt')
+        d.text((tx, y + 38), user, font=uf, fill=(138, 138, 138), anchor='lt')
+    else:
+        d.text((tx, y + AVATAR // 2), name, font=nf, fill='white', anchor='lm')
     bio = io.BytesIO()
-    image.convert('RGB').save(bio, 'JPEG', quality=93, optimize=True, subsampling=0)
+    image.save(bio, 'PNG', optimize=True)
     return bio.getvalue()

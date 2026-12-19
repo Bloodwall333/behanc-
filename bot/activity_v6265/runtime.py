@@ -191,7 +191,7 @@ class ActivityCommands:
             keyboard=InlineKeyboardMarkup([[
                 InlineKeyboardButton('Voltar', callback_data='mgstart:home', style='primary')
             ]])
-            await query.edit_message_text('media guard\n\nnews · moderation · music · downloads · voice · group controls',
+            await query.edit_message_text('behanc\nnews, moderation, music, downloads, voice, group controls',
                                           reply_markup=keyboard, parse_mode=None)
             raise ApplicationHandlerStop
         if query.data == 'mgstart:home':

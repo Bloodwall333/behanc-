@@ -414,9 +414,9 @@ class Handlers:
 
     async def show_groups(self, message, user_id, edit=False):
         groups = await self.s.user_groups(user_id)
-        text = "<b>Manage Groups</b>\n\nSelect a group to configure."
+        text = "<b>groups</b>\npick one to configure."
         if not groups:
-            text += "\n\nNo verified groups. Add this bot or use /panel in a group."
+            text += "\nno verified groups yet. add the bot or run /panel inside one."
         rows = [[Button(g["title"][:45] or str(g["chat_id"]), callback_data=f"p:{g['chat_id']}")] for g in groups]
         rows += [[Button("ADD BOT", url=self.add_url), Button("SELECT GROUP", callback_data="home:choose")]]
         if edit and not message.photo:

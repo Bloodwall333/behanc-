@@ -91,16 +91,38 @@ def sentence_start(value):
     return value
 
 
+def _visible(value):
+    return html.unescape(re.sub(r'<[^>]*>', '', value)).strip()
+
+
+def _tighten(part):
+    """Keep a blank line only where it separates real sections.
+
+    A gap survives before a bold heading or around long prose paragraphs;
+    every other gap between short lines is collapsed into one tight block.
+    """
+    blocks = [b.strip('\n') for b in re.split(r'\n{2,}', part)]
+    if len(blocks) < 2:
+        return part
+    out = blocks[0]
+    for prev, cur in zip(blocks, blocks[1:]):
+        if not cur:
+            continue
+        heading = cur.lstrip().startswith('<b>') and '\n' in prev
+        prose = max(len(_visible(x)) for x in prev.split('\n')[-1:] + cur.split('\n')[:1]) > 180
+        out += ('\n\n' if heading or prose else '\n') + cur
+    return out
+
+
 def compact(value):
-    """Short notices do not need paragraph gaps; long prose keeps its structure."""
-    parts = re.split(r'(<(?:pre|code)\b[^>]*>.*?</(?:pre|code)>)', value, flags=re.S)
-    visible = html.unescape(re.sub(r'<[^>]*>', '', value))
-    short_notice = len(visible) <= 360
+    """Short notices have no paragraph gaps; longer ones keep only section gaps."""
+    parts = re.split(r'(<(?:pre|code|blockquote)\b[^>]*>.*?</(?:pre|code|blockquote)>)', value, flags=re.S)
+    short_notice = len(_visible(value)) <= 360
     for i in range(0, len(parts), 2):
-        part = re.sub(r'[ \t]*\n[ \t]*', '\n', parts[i])
+        part = re.sub(r'[ \t]+\n', '\n', parts[i])
+        part = re.sub(r'\n[ \t]+', '\n', part)
         part = re.sub(r'\n{3,}', '\n\n', part)
-        if short_notice:
-            part = re.sub(r'\n{2,}', '\n', part)
+        part = re.sub(r'\n{2,}', '\n', part) if short_notice else _tighten(part)
         parts[i] = part
     return ''.join(parts).strip()
 
@@ -413,6 +435,5 @@ def card(title, *paragraphs):
     if all('\n' not in x for x in blocks) and sum(len(x) for x in plain) <= 300:
         punctuation = '' if title.endswith(('.', '?', '!', ':')) else '.'
         return '<b>' + title + punctuation + '</b> ' + ' '.join(blocks)
-    long_body = sum(len(x) for x in plain) > 360
-    return '<b>' + title + '</b>\n' + ('\n\n' if long_body else '\n').join(blocks)
+    return '<b>' + title + '</b>\n' + '\n'.join(blocks)
 

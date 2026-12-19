@@ -281,32 +281,31 @@ class CognitiveHub:
     async def info(self,update,context):
         msg=update.effective_message
         await msg.get_bot().send_message(chat_id=msg.chat_id,parse_mode='HTML',
-            text='<b>BEHANC</b>  <code>COGNITIVE</code>\n\n'
-                 'Apenas menção direta seguida de pergunta.\n'
-                 f'<code>@{escape(self.bot_username or "username_do_bot")} Explique o que é uma API.</code>\n\n'
-                 f'Provedores: <code>{escape(", ".join(self.config.providers()) or "não configurados")}</code>\n'
-                 f'Status: <code>{"ativo" if self.enabled else "desativado"}</code>')
+            text='<b>behanc</b>  <code>mind</code>\n'
+                 'tag me, then ask.\n'
+                 f'<code>@{escape(self.bot_username or "bot")} explain what an api is.</code>\n'
+                 f'providers <code>{escape(", ".join(self.config.providers()) or "none set")}</code>\n'
+                 f'status <code>{"on" if self.enabled else "off"}</code>')
 
     async def health(self,update,context):
         msg=update.effective_message;chat=update.effective_chat;user=update.effective_user
         if not msg or not user or not chat:return
         # Only group admins may read group health. No global owner ID hardcoded.
         if chat.type not in ('group','supergroup'):
-            await msg.get_bot().send_message(chat_id=msg.chat_id,text='Use /behealth em um grupo que você administra.')
+            await msg.get_bot().send_message(chat_id=msg.chat_id,text='run /behealth inside a group you manage.')
             return
         try:await self.s.require_admin(user.id,chat.id)
         except (PermissionError,ValueError):return
         arr=sorted(self.times)
         median=arr[len(arr)//2] if arr else 0
         p95=arr[min(len(arr)-1,int(len(arr)*0.95))] if arr else 0
-        text=('<b>BEHANC</b>  <code>CORE HEALTH</code>\n\n'
-              f'IA: <code>{"ativa" if self.enabled else "off"}</code>\n'
-              f'Motor: <code>{escape(", ".join(self.config.providers()) or "local")}</code>\n'
-              f'Em execução: <code>{self.active}</code>\n'
-              f'Perguntas respondidas: <code>{self.counters["answered"]+self.counters["math"]}</code>\n'
-              f'P50 atendimento: <code>{median} ms</code>\n'
-              f'P95 atendimento: <code>{p95} ms</code>\n'
-              '<i>Tempos incluem provedor e envio. Não são métricas WebRTC.</i>')
+        text=('<b>behanc</b>  <code>core health</code>\n'
+              f'ai <code>{"on" if self.enabled else "off"}</code>\n'
+              f'engine <code>{escape(", ".join(self.config.providers()) or "local")}</code>\n'
+              f'running <code>{self.active}</code>\n'
+              f'answered <code>{self.counters["answered"]+self.counters["math"]}</code>\n'
+              f'p50 <code>{median} ms</code>  p95 <code>{p95} ms</code>\n'
+              '<i>times include provider and delivery. not webrtc metrics.</i>')
         await msg.get_bot().send_message(chat_id=msg.chat_id,text=text,parse_mode='HTML')
 
 

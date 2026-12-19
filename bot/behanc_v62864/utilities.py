@@ -127,6 +127,6 @@ def fit_author(author, width):
         author=author[:-1]
     return author+'…',face
 
-def quote_photo(text, author, username=None):
+def quote_photo(text, author, username=None, avatar=None):
     from .quote_be113 import render_quote
-    return render_quote(text, author, username)
+    return render_quote(text, author, username, avatar)
