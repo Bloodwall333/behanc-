@@ -180,7 +180,7 @@ class ChessMini:
             # web_app buttons only work in private chats: open straight into a fresh match here is not
             # supported (games belong to a group), so explain and show the live status.
             self.schedule_warmup()
-            await self.bot.send_message(chat.id,'Chess is played in groups. Send /chess in a group and tap Open on the invitation.\n'+self.web.status_text())
+            await self.bot.send_message(chat.id,'chess is played in groups\n\nsend /chess in a group and tap Open on the invitation\n'+self.web.status_text())
             raise ApplicationHandlerStop
         if chat.type not in ('group','supergroup'):return
         try:
@@ -232,13 +232,13 @@ class ChessMini:
         if len(room)!=16 or any(ch not in '0123456789abcdef' for ch in room):return
         s=await self.store.get(room)
         if s is None:
-            await self.bot.send_message(chat.id,'This chess invitation has expired. Use a new group invitation.')
+            await self.bot.send_message(chat.id,'this chess invitation has expired\n\nuse a new group invitation')
             raise ApplicationHandlerStop
         try:await self.web.ensure()
         except Exception:
-            await self.bot.send_message(chat.id,'Chess is temporarily unavailable. '+self.web.status_text()+' Tap Retry in a moment.',reply_markup=InlineKeyboardMarkup([[Button('Retry',url=self.deep_link(room),style='primary')]]))
+            await self.bot.send_message(chat.id,'chess is temporarily unavailable '+self.web.status_text()+' tap Retry in a moment',reply_markup=InlineKeyboardMarkup([[Button('Retry',url=self.deep_link(room),style='primary')]]))
             raise ApplicationHandlerStop
-        await self.bot.send_message(chat.id,'Chess is ready. Play against a member or the engine.',
+        await self.bot.send_message(chat.id,'chess is ready\n\nplay against a member or the engine',
                    reply_markup=self.app_button(room))
         raise ApplicationHandlerStop
     async def _view(self,s):

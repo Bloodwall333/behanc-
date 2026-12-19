@@ -110,7 +110,7 @@ async def _check(service, bot, chat_id, uid, name=None):
     for b in badges:
         if b['key'] in now - before:
             try:
-                await bot.send_message(chat_id, T.Raw(f'{T.b(name)} unlocked {T.b(b["title"])}. See all with /achievements.'),
+                await bot.send_message(chat_id, T.Raw(f'{T.b(name)} unlocked {T.b(b["title"])}. see all w/ /achievements'),
                                        parse_mode='HTML', disable_notification=True)
             except Exception as exc:
                 LOG.debug('badge note failed: %s', type(exc).__name__)
@@ -135,7 +135,7 @@ async def onthisday_text(db, chat_id, uid, who, now=None):
     now = now or time.time()
     row = await _rows(db, 'SELECT first_at, messages FROM xp_users WHERE chat_id=? AND user_id=?', (chat_id, uid))
     if not row or not row[0][0]:
-        return T.blocks(f'I have no messages from {who} in this group yet.', 'Talk a little and try again tomorrow.')
+        return T.blocks(f'I have no msgs from {who} in this group yet', 'talk a little and try again tomorrow')
     first, msgs = int(row[0][0]), int(row[0][1])
     first_d = dt.datetime.fromtimestamp(first, TZ)
     days = max(0, (dt.datetime.fromtimestamp(now, TZ).date() - first_d.date()).days)
@@ -148,7 +148,7 @@ async def onthisday_text(db, chat_id, uid, who, now=None):
     group = await _rows(db, 'SELECT SUM(messages), COUNT(*) FROM xp_daily WHERE chat_id=? AND day=?', (chat_id, ago.isoformat()))
     you = 'You' if who == 'you' else who
     head = T.lines(f'{you} first talked here on {first_d.day} {first_d:%b %Y}, {T.count(days, "day")} ago.',
-                   f'{"You have" if who == "you" else who + " has"} sent {T.num(msgs)} msgs since.')
+                   f'{'u have' if who == "you" else who + " has"} sent {T.num(msgs)} msgs since')
     g_msgs, g_people = (int(group[0][0] or 0), int(group[0][1] or 0)) if group else (0, 0)
     if not g_msgs:
         year = 'Nobody talked here one year ago today.'
@@ -156,7 +156,7 @@ async def onthisday_text(db, chat_id, uid, who, now=None):
         year = T.bullets(f'One year ago today ({ago.day} {ago:%b %Y})', [
             f'{"you" if who == "you" else who} sent {T.num(int(mine[0][0]) if mine else 0)} msgs',
             f'the group sent {T.num(g_msgs)} msgs from {T.count(g_people, "person", "people")}'])
-    return T.blocks(head, year, 'See your badges with /achievements.')
+    return T.blocks(head, year, 'see ur badges w/ /achievements')
 
 
 def _target(update):
@@ -186,7 +186,7 @@ def install(app, service):
 
     async def achievements(update, context):
         if not _in_group(update):
-            return await _say(update, T.error('Use /achievements inside a group'))
+            return await _say(update, T.error('use /achievements inside a group'))
         try:
             user, _ = _target(update)
             chat = update.effective_chat
@@ -195,11 +195,11 @@ def install(app, service):
                                                       tuple(badges), photo), 'achievements.jpg')
         except Exception as exc:
             LOG.warning('/achievements failed | cause=%s', type(exc).__name__)
-            await _say(update, T.error('Achievements are not available right now', 'Try again in a minute'))
+            await _say(update, T.error("achievements aren't available rn", 'upd: try again in a minute'))
 
     async def topmusic(update, context):
         if not _in_group(update):
-            return await _say(update, T.error('Use /topmusic inside a group'))
+            return await _say(update, T.error('use /topmusic inside a group'))
         try:
             chat = update.effective_chat
             data = await topmusic_data(_db(service), chat.id)
@@ -209,18 +209,18 @@ def install(app, service):
                         'topmusic.jpg')
         except Exception as exc:
             LOG.warning('/topmusic failed | cause=%s', type(exc).__name__)
-            await _say(update, T.error('Top music is not available right now', 'Try again in a minute'))
+            await _say(update, T.error("top music isn't available rn", 'upd: try again in a minute'))
 
     async def onthisday(update, context):
         if not _in_group(update):
-            return await _say(update, T.error('Use /onthisday inside a group'))
+            return await _say(update, T.error('use /onthisday inside a group'))
         try:
             user, me = _target(update)
             await _say(update, await onthisday_text(_db(service), update.effective_chat.id, user.id,
                                                     'you' if me else (user.first_name or 'They')))
         except Exception as exc:
             LOG.warning('/onthisday failed | cause=%s', type(exc).__name__)
-            await _say(update, T.error('That is not available right now', 'Try again in a minute'))
+            await _say(update, T.error("that isn't available rn", 'upd: try again in a minute'))
 
     async def watch(update, context):
         """Badge unlock check, at most once per member per 10 minutes."""

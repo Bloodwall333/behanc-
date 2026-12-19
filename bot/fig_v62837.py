@@ -414,7 +414,7 @@ class FigurePack:
         if kind == 'cancel':
             changed = await self.action('cancel',group=group,user=uid)
             self._participants.discard((group,uid))
-            return await self.notify(group,'Coleta cancelada.' if changed else 'nothing being collected',thread=thread)
+            return await self.notify(group,'cancelled' if changed else 'nothing being collected',thread=thread)
         if kind == 'status':
             result = await self.action('count',group=group,user=uid)
             if not result:
@@ -432,7 +432,7 @@ class FigurePack:
             if not sid:
                 return await self.notify(group,'no pack to resume',thread=thread)
             self._schedule(sid)
-            return await self.notify(group,'Retomando pacote.',thread=thread)
+            return await self.notify(group,'resuming the pack',thread=thread)
         # No more than 8 simultaneous collections in a group; cheap check.
         sid = await self.action('start',group=group,user=uid,target=count,
                                username=(getattr(user,'username',None) or ''),
@@ -588,7 +588,7 @@ class FigurePack:
                 LOG.exception('fig failed | sid=%s | group=%s',sid[:8],group)
                 await self.action('state',sid=sid,state='failed',error=f'{type(exc).__name__}: {exc}')
                 try:
-                    await self.notify(group,'could not build the pack · use /fig continuar',thread=thread)
+                    await self.notify(group,"couldn't build the pack · use /fig continuar",thread=thread)
                 except Exception:
                     __import__('bot.behanc_v62862.reporting', fromlist=('swallowed',)).swallowed('bot/fig_v62837.py:592')
 

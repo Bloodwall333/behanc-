@@ -454,7 +454,7 @@ class ModerationExtension:
             uid, name, unused = await self._target(update, context.args or [])
             await self._safe_target(chat.id, uid)
             await self.s.bot.ban_chat_member(chat.id, uid, revoke_messages=False)
-            await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'banned', nxt='Tap Unban to let them back in.'), reply_markup=markup(
+            await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'banned', nxt='tap Unban to let them back in'), reply_markup=markup(
                 button('Unban', success=True, callback_data=f'mgmod:unban:{uid}')))
         await self._execute(update, process)
 
@@ -469,7 +469,7 @@ class ModerationExtension:
             length = duration(rest[0], settings['mute_minutes']) if rest else settings['mute_minutes']
             await self._mute_user(chat.id, uid, length)
             await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'muted', duration=_T.span(length*60),
-                                                  nxt=f'They can talk again in {_T.span(length*60)}.'), reply_markup=markup(
+                                                  nxt=f'they can talk again in {_T.span(length*60)}.'), reply_markup=markup(
                 button('Unmute', success=True, callback_data=f'mgmod:unmute:{uid}')))
         await self._execute(update, process)
 
@@ -609,7 +609,7 @@ class ModerationExtension:
                 if remaining:
                     raise ValueError('Use /g perms @username.')
                 rights = self.delegated_actions(chat.id, uid)
-                await self._say(update, f'{mention(uid,name)}: {html.escape(", ".join(rights) if rights else "No delegated permissions")}')
+                await self._say(update, f'{mention(uid,name)}: {html.escape(", ".join(rights) if rights else 'no delegated permissions')}')
                 return
             if not parts or parts[0].lower() not in DELEGATED_ACTIONS:
                 raise ValueError('Use /g mute|ban|delete @username, /g list or /g perms @username.')
@@ -707,7 +707,7 @@ class ModerationExtension:
             if len(action)<2 or action[0]!='mgmod':
                 return
             if action[1]=='noop':
-                await q.answer('Already completed.')
+                await q.answer('already completed')
                 return
             required = {'unban':'ban', 'unmute':'mute'}.get(action[1])
             _, me = await self._operator(update, action=required)
@@ -748,12 +748,12 @@ class ModerationExtension:
                     await q.edit_message_reply_markup(reply_markup=markup(
                         button(label, callback_data='mgmod:noop', success=True)))
             else:
-                await q.answer('Unknown action.', show_alert=True)
+                await q.answer('unknown action', show_alert=True)
         except (ValueError, PermissionError, TelegramError) as exc:
             await q.answer(str(exc)[:180], show_alert=True)
         except Exception:
             LOG.exception('Moderation callback failed')
-            await q.answer('Action failed. Check group permissions.',show_alert=True)
+            await q.answer('action failed\n\ncheck group permissions',show_alert=True)
         finally:
             raise ApplicationHandlerStop()
 
@@ -783,7 +783,7 @@ class ModerationExtension:
         url, profile=await self._owner_contact()
         try:
             await self.s.bot.send_message(chat_id,
-                f'For promos DM admin\n{profile}', parse_mode='HTML',
+                f'for promos DM admin\n{profile}', parse_mode='HTML',
                 reply_markup=markup(button('contact', url=url, success=True)))
         except TelegramError:
             LOG.warning('Could not send moderation contact notice',exc_info=True)
@@ -830,7 +830,7 @@ class ModerationExtension:
                     await self.s.bot.send_message(chat.id,
                         _T.mod_action(_T.Raw(mention(user.id, user.username or user.full_name)), 'muted',
                                       duration=_T.span(config['mute_minutes']*60),
-                                      reason='links or forwards are not allowed here'),
+                                      reason="links or forwards aren't allowed here"),
                         parse_mode='HTML',
                         reply_markup=markup(button('Unmute',success=True,
                             callback_data=f'mgmod:unmute:{user.id}')))

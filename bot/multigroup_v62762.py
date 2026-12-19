@@ -336,7 +336,7 @@ class MultiGroup:
             # Prevent stale keyboard actions belonging to voice transports.
             prefix=cq.data.split(':',1)[0].casefold()
             if prefix in ('screen','voice','music','play','mtproto','call'):
-                try:await cq.answer('Unavailable in this group.',show_alert=True)
+                try:await cq.answer('unavailable in this group',show_alert=True)
                 except Exception:__import__('bot.behanc_v62862.reporting', fromlist=('swallowed',)).swallowed('bot/multigroup_v62762.py:341')
                 raise ApplicationHandlerStop
 

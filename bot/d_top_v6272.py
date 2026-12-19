@@ -82,7 +82,7 @@ class DTop:
             path=Path(self.s.config.data_dir)/'gc'/'messages.sqlite3'
             top=await asyncio.to_thread(read_top3,path,chat.id,when.strftime('%Y-%m-%d'))
             if top is None:
-                await bot.send_message(text='Daily statistics are not available yet. Enable /gc tracking.',**options)
+                await bot.send_message(text="daily statistics aren't available yet\n\nenable /gc tracking",**options)
                 raise ApplicationHandlerStop()
             photos=await asyncio.gather(*(self._photo(row['user_id']) for row in top))
             args=getattr(context,'args',None) or ()

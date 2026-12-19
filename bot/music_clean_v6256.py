@@ -116,7 +116,7 @@ def _music_args(track, max_mb):
 async def tracked_download(media, track, folder: Path, status: QuietStatus):
     folder.mkdir(parents=True, exist_ok=True)
     if folder.is_symlink():
-        raise MusicError('Unsafe destination folder.')
+        raise MusicError('unsafe destination folder')
     max_mb = max(1, media.max_bytes // (1024 * 1024))
     argv = [sys.executable, '-m', 'bot.download_worker', *_music_args(track, max_mb)]
     async with media._downloads:
@@ -127,7 +127,7 @@ async def tracked_download(media, track, folder: Path, status: QuietStatus):
                 env=dict(child_environment(), PYTHONPATH=str(Path(__file__).resolve().parent.parent)),
             )
         except OSError as exc:
-            raise MusicError('Cannot start audio downloader.') from exc
+            raise MusicError("can't start audio downloader") from exc
         errors = []
         try:
             async def drain():
@@ -154,13 +154,13 @@ async def tracked_download(media, track, folder: Path, status: QuietStatus):
             raise
         if rc:
             LOG.warning('Music downloader refused track; exit=%s diagnostic=%s', rc, ' | '.join(errors[-2:])[:160])
-            raise MusicError('Unable to download that track. Try another public source.')
+            raise MusicError("couldn't download that track\n\ntry another public source")
         candidates = list(folder.glob('track.mp3'))
         if len(candidates) != 1 or candidates[0].is_symlink() or not candidates[0].is_file():
-            raise MusicError('The audio provider did not produce a valid MP3.')
+            raise MusicError("the audio provider didn't produce a valid MP3")
         size = candidates[0].stat().st_size
         if size <= 0 or size > media.max_bytes:
-            raise MusicError('The MP3 exceeds the configured Telegram size limit.')
+            raise MusicError('the MP3 exceeds the configured Telegram size limit')
         return candidates[0]
 
 
@@ -235,7 +235,7 @@ async def send_clean_music(music, query, user_id, chat_id, *, progress=None):
                 raise
             await asyncio.to_thread(music.media.embed_tags, track, path, thumb)
             if path.stat().st_size > music.media.max_bytes:
-                raise MusicError('Audio exceeds the upload limit after embedding tags.')
+                raise MusicError('audio exceeds the upload limit after embedding tags')
             await status.show('Music · Sending MP3\n' + filename_text(track.title), force=True)
             with ExitStack() as stack:
                 audio = stack.enter_context(path.open('rb'))

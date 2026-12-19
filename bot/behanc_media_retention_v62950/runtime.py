@@ -102,7 +102,7 @@ class Retention:
             raise
         except Exception:
             LOG.exception('DELC_INIT_FAILED chat=%s', chat.id)
-            await self._reply(msg, '/delc could not start · see DELC_INIT_FAILED in the logs', chat.id)
+            await self._reply(msg, "/delc couldn't start · see DELC_INIT_FAILED in the logs", chat.id)
             raise ApplicationHandlerStop
 
         args = getattr(context, 'args', None) or []
@@ -129,7 +129,7 @@ class Retention:
             raise
         except Exception:
             LOG.exception('DELC_DB_FAILED chat=%s', chat.id)
-            await self._reply(msg, '/delc could not save · see DELC_DB_FAILED in the logs', chat.id)
+            await self._reply(msg, "/delc couldn't save · see DELC_DB_FAILED in the logs", chat.id)
             raise ApplicationHandlerStop
         await self._reply(msg, reply, chat.id)
         raise ApplicationHandlerStop

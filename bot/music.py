@@ -101,21 +101,21 @@ class Music:
 
     def check_group(self, chat_id, *, voice=False):
         if not self.chat_id or self.chat_id != chat_id:
-            raise MusicError('Music commands are available only in the configured voice group.')
+            raise MusicError('music commands are available only in the configured voice group')
         if voice and not self.s.voice.cfg.ready:
-            raise MusicError('Configure VOICE_API_ID, VOICE_API_HASH and VOICE_SESSION_STRING first.')
+            raise MusicError('configure VOICE_API_ID, VOICE_API_HASH and VOICE_SESSION_STRING first')
 
     async def enqueue(self, query, requester, chat_id):
         from .play_epoch_v629473 import require_fresh as _mg473_fresh
         _mg473_epoch = _mg473_fresh(self)  # MG47_PLAY_EPOCH
         self.check_group(chat_id, voice=True)
         if getattr(self.s, 'screen', None) and self.s.screen.busy:
-            raise MusicError('A video is streaming in the call. Use /screen stop first.')
+            raise MusicError('a video is streaming in the call\n\nuse /screen stop first')
         async with self.lock:
             if len(self.queue) >= 15:
-                raise MusicError('The queue is full (15 pending tracks).')
+                raise MusicError('queue is full rn (15 waiting)')
             if sum(1 for t in self.queue if t.requester == requester) >= 3:
-                raise MusicError('You already have three tracks waiting in the queue.')
+                raise MusicError('u already got 3 tracks waiting...')
         lookup_started = time.monotonic()
         track = await self.media.lookup(query, requester)
         _mg473_fresh(self, _mg473_epoch)
@@ -125,9 +125,9 @@ class Music:
         async with self.lock:
             _mg473_fresh(self, _mg473_epoch)
             if len(self.queue) >= 15:
-                raise MusicError('The queue is full (15 pending tracks).')
+                raise MusicError('queue is full rn (15 waiting)')
             if sum(1 for t in self.queue if t.requester == requester) >= 3:
-                raise MusicError('You already have three tracks waiting in the queue.')
+                raise MusicError('u already got 3 tracks waiting...')
             owner = getattr(self.s, 'call_owner', None)
             if owner:
                 self._lease_generation = await owner.claim('music')
@@ -152,7 +152,7 @@ class Music:
 
     async def set_limit(self, seconds):
         if not 0 <= seconds <= 7200:
-            raise MusicError('Music limit must be 0 (unlimited per track) or 1-120 minutes.')
+            raise MusicError('music limit must be 0 (unlimited per track) or 1-120 minutes')
         async with self.lock:
             self._limit = seconds
             await self.s.db.execute('''INSERT INTO music_prefs (chat_id, limit_seconds)
@@ -187,23 +187,23 @@ class Music:
     async def pause(self):
         from .behanc_consolidated.music import change_pause
         if not await change_pause(self, resume=False):
-            raise MusicError('The current track changed or cannot be paused.')
+            raise MusicError("the current track changed or can't be paused")
 
     async def resume(self):
         from .behanc_consolidated.music import change_pause
         if not await change_pause(self, resume=True):
-            raise MusicError('The current track changed or cannot be resumed.')
+            raise MusicError("the current track changed or can't be resumed")
 
     async def volume(self, percent):
         if not 1 <= percent <= 200:
-            raise MusicError('Use /volume 1-200.')
+            raise MusicError('use /volume 1-200')
         if not self.s.voice.connected or not self.s.voice.driver:
-            raise MusicError('Voice is not connected.')
+            raise MusicError('not in the call rn')
         await self.s.voice.driver.volume(self.chat_id, percent)
 
     async def skip(self):
         if not self.current:
-            raise MusicError('There is no active track.')
+            raise MusicError('nothing playing rn')
         self._request_skip = True
 
     async def stop(self):
@@ -286,7 +286,7 @@ class Music:
         try:
             file = Path(await self._download_next_media(track, folder))
             if not file.is_file() or file.stat().st_size <= 0:
-                raise MusicError('Prefetched media file is empty or missing.')
+                raise MusicError('prefetched media file is empty or missing')
             LOG.info('MUSIC PREFETCH | ready | bytes=%d', file.stat().st_size)
             return file
         except asyncio.CancelledError:
@@ -480,7 +480,7 @@ class Music:
                 diag = getattr(self.s.voice.driver, 'diagnostics', lambda: {})() or {}
                 booting = diag.get('alive') and not diag.get('permanent_error')
                 if waited >= (180 if booting else 32):
-                    raise MusicError('Could not join the voice call. Check /call status.')
+                    raise MusicError("couldn't join the call\n\ncheck /call status")
                 await asyncio.sleep(.15)
             if self._request_skip or self.current is not track:
                 return
@@ -527,7 +527,7 @@ class Music:
             await self.s.errors.record('music_playback', exc, self.chat_id)
             try:
                 await self.s.bot.send_message(self.chat_id,
-                    f'Music · Skipped: {escaped(track.title)}. Try another source or track.', parse_mode='HTML')
+                    f'skipped {escaped(track.title)}\n\ntry another source or track', parse_mode='HTML')
             except Exception:
                 pass
             self._request_skip = True

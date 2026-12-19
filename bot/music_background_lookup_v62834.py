@@ -23,7 +23,7 @@ async def metadata_command(args, *, timeout):
             start_new_session=True,
             env=dict(child_environment(), PYTHONPATH=str(Path(__file__).resolve().parent.parent)))
     except (OSError, FileNotFoundError) as exc:
-        raise MusicError('Music search could not start. Try again in a moment.') from exc
+        raise MusicError("music search couldn't start\n\ntry again in a moment") from exc
     try:
         stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout)
     except (asyncio.TimeoutError, asyncio.CancelledError):
@@ -32,9 +32,9 @@ async def metadata_command(args, *, timeout):
         await proc.communicate()
         raise
     if len(stdout) > MAX_JSON:
-        raise MusicError('A fonte retornou metadados acima do limite permitido.')
+        raise MusicError('the source sent way too much metadata...')
     if proc.returncode:
         # Never include URLs with signatures/cookies in logs.
         LOG.warning('MG34 SEARCH | background_process_failed | rc=%d',proc.returncode)
-        raise MusicError('The music source did not answer. Try again or send a public link.')
+        raise MusicError("the music source didn't answer\n\ntry again or send a public link")
     return stdout

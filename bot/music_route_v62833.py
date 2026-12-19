@@ -44,10 +44,10 @@ def classify_query(value):
     """Treat 'Artist: Song' as name; reject apparent non-HTTPS URLs."""
     from .music_media import MusicError, source_query
     if not isinstance(value, str):
-        raise MusicError('Informe o nome ou a URL pública da música.')
+        raise MusicError('send a song name or a public link')
     text = value.strip()
     if not text or len(text) > 240 or any(c in text for c in ('\x00', '\r', '\n')):
-        raise MusicError('Use até 240 caracteres, sem quebras de linha.')
+        raise MusicError('max 240 chars, one line pls')
     explicit = (bool(re.match(r'^[A-Za-z][\w+.-]*://', text)) or
                 text.startswith('//') or
                 text.lower().startswith(('https:', 'http:', 'ftp:', 'file:', 'data:',
@@ -239,7 +239,7 @@ async def _discover(query, requester, max_duration):
             errors.append(provider + ':' + str(getattr(exc, 'code', type(exc).__name__))[:32])
             LOG.warning('MG33 SEARCH | provider=%s | error=%s', provider, errors[-1])
     LOG.warning('MG33 SEARCH | failed | causes=%s', ','.join(errors[:8])[:175])
-    raise MusicError('That track could not be found. Try the artist name with the title, or send a YouTube or SoundCloud link.')
+    raise MusicError("couldn't find that track\n\ntry artist + title, or drop a yt / soundcloud link")
 
 
 async def find_tracks(query, requester, max_duration):
@@ -314,7 +314,7 @@ async def play(music, query, requester, chat_id, enqueue_compatible):
             LOG.warning('MG33 ROUTE | command=play | rejected=%s', type(exc).__name__)
         finally:
             _CUR.reset(token)
-    raise last or MusicError('None of the tracks found could be added to the queue.')
+    raise last or MusicError('none of the tracks found could be added to the queue')
 
 
 async def music(music, query, requester, chat_id, *, progress=None):

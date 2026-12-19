@@ -30,10 +30,10 @@ def _name_or_url(value):
     """Names (including 'Artist: Track') remain searches; URLs use existing guard."""
     from .music_media import MusicError, source_query
     if not isinstance(value, str):
-        raise MusicError('Informe o nome da música ou uma URL pública HTTPS.')
+        raise MusicError('send a song name or a public link')
     text = value.strip()
     if not text or len(text) > 240 or any(x in text for x in ('\x00','\r','\n')):
-        raise MusicError('Informe o nome da música com até 240 caracteres.')
+        raise MusicError('song name, max 240 chars')
     # Preserve the native source validation for all explicit URL-like forms.
     if (re.match(r'^[A-Za-z][\w+.-]*://', text) or
         text.startswith(('//','www.','youtube.','soundcloud.')) or
@@ -170,7 +170,7 @@ async def _discover(name, duration_limit):
                 # Do not hammer this source again; another provider can still work.
                 continue
     LOG.warning('MG31 NAME_DISCOVER | no_valid_pages | causes=%s',','.join(errors)[:135])
-    raise MusicError('That track could not be found. Try the artist name with the title, or send a YouTube or SoundCloud link.')
+    raise MusicError("couldn't find that track\n\ntry artist + title, or drop a yt / soundcloud link")
 
 
 async def discover(name, duration_limit):
@@ -234,4 +234,4 @@ async def enqueue_approved(music, text, requester, chat_id, enqueue_original):
                 break
     if last_error:
         LOG.warning('MG31 PLAY_ROUTE | name candidates exhausted | last_error=%s',type(last_error).__name__)
-    raise MusicError('Results were found, but none could be opened. Try another title or link.')
+    raise MusicError('results were found, but none could be opened\n\ntry another title or link')

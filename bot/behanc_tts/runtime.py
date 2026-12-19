@@ -129,7 +129,7 @@ class Runtime:
         text = getattr(source,'text',None)
         if not isinstance(text,str) or not text.strip() or len(text)>65_536:
             try:
-                await message.reply_text('Reply to a text message with /tts to hear it.')
+                await message.reply_text('reply to a text message with /tts to hear it')
             except Exception:
                 pass
             return

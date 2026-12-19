@@ -133,9 +133,9 @@ def extract_mention_question(message, username: str, bot_id: int)->str|None:
 
 def button_row():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton('Overview',callback_data='be28:overview'), InlineKeyboardButton('Media',callback_data='be28:media')],
-        [InlineKeyboardButton('Cognitive',callback_data='be28:cognitive'), InlineKeyboardButton('Social',callback_data='be28:social')],
-        [InlineKeyboardButton('System',callback_data='be28:system')],
+        [InlineKeyboardButton('overview',callback_data='be28:overview'), InlineKeyboardButton('media',callback_data='be28:media')],
+        [InlineKeyboardButton('cognitive',callback_data='be28:cognitive'), InlineKeyboardButton('social',callback_data='be28:social')],
+        [InlineKeyboardButton('system',callback_data='be28:system')],
     ])
 
 
@@ -307,7 +307,7 @@ class CognitiveHub:
         if not msg or not user or not chat:return
         # Only group admins may read group health. No global owner ID hardcoded.
         if chat.type not in ('group','supergroup'):
-            await msg.get_bot().send_message(chat_id=msg.chat_id,text='use /behealth in a group you admin')
+            await msg.get_bot().send_message(chat_id=msg.chat_id,text='use /behealth in a group u admin')
             return
         try:await self.s.require_admin(user.id,chat.id)
         except (PermissionError,ValueError):return

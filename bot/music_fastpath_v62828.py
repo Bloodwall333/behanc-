@@ -150,7 +150,7 @@ async def _call(args, seconds):
         return await asyncio.wait_for(music_media.command(args,timeout=int(seconds)), timeout=seconds + 1.0)
     except asyncio.TimeoutError:
         from .music_media import MusicError
-        raise MusicError('The music source took too long to answer. Try again.') from None
+        raise MusicError('the music source took too long to answer\n\ntry again') from None
 
 
 async def _detailed(url, requester, max_duration, seconds):
@@ -161,13 +161,13 @@ async def _detailed(url, requester, max_duration, seconds):
         '--skip-download','--socket-timeout','7','--retries','0','--',safe],seconds)
     rows=_flat_list(data)
     if not rows:
-        raise MusicError('The source did not return the track details. Try another link.')
+        raise MusicError("the source didn't return the track details\n\ntry another link")
     for row in rows:
         final=_url_from_entry(row,'YouTube' if 'youtu' in safe else 'SoundCloud') or safe
         track=_track(row,final,requester,max_duration)
         if track:
             return track
-    raise MusicError('This track has no valid duration or is longer than the limit.')
+    raise MusicError('this track has no valid duration or is longer than the limit')
 
 
 async def _fast_lookup(query, requester, max_duration):
@@ -221,7 +221,7 @@ async def _fast_lookup(query, requester, max_duration):
             reasons.append((provider,getattr(exc,'code',type(exc).__name__)))
             LOG.info('MG29 SEARCH | provider=%s | failed=%s',provider,reasons[-1][1])
     LOG.info('MG29 SEARCH | no_track | reasons=%s',reasons[:5])
-    raise MusicError('That track could not be found. Try the artist name with the title, or send a YouTube or SoundCloud link.')
+    raise MusicError("couldn't find that track\n\ntry artist + title, or drop a yt / soundcloud link")
 
 
 def _cache_root(folder):
@@ -311,7 +311,7 @@ def install():
                     async with sem:
                         item=await _fast_lookup(query,0,self.max_duration)
                     if not 1<=item.duration<=self.max_duration:
-                        raise MusicError('Track outside configured duration limit.')
+                        raise MusicError('track outside configured duration limit')
                     cache[cache_key]=(time.monotonic()+300,item)
                     cache.move_to_end(cache_key)
                     while len(cache)>64:cache.popitem(last=False)

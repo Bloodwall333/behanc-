@@ -153,13 +153,13 @@ class Runtime:
             return
         if not self.allowed(chat.id):
             if update.callback_query:
-                await update.callback_query.answer('this group is not authorized', show_alert=True)
+                await update.callback_query.answer("this group isn't authorized", show_alert=True)
             raise ApplicationHandlerStop
         name = self.command_name(update)
         primary = int(getattr(getattr(getattr(self.s, 'voice', None), 'cfg', None), 'chat_id', 0) or 0)
         if name in VOICE and chat.id != primary:
             if self.rate(('voice_scope', chat.id), 1, 15):
-                await self.say(update, card('call unavailable', 'this group has no configured native call session. other authorized modules remain available.'))
+                await self.say(update, card('call unavailable', 'this group has no configured native call session. other authorized modules remain available'))
             raise ApplicationHandlerStop
 
     async def bare(self, update, context):

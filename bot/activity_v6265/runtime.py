@@ -374,16 +374,16 @@ class ActivityCommands:
         if not msg or not chat or chat.type not in ('group','supergroup') or not user:return
         from ..xp.w_cover import W_COVER_ADMIN_ID
         if int(user.id)!=int(W_COVER_ADMIN_ID):
-            await msg.reply_text('This command is reserved for the authorized administrator.')
+            await msg.reply_text('owner only')
             return
         args=getattr(context,'args',[]) or []
         current=cover_file(self.s.config.data_dir,chat.id)
         if len(args)==1 and args[0].lower()=='status':
-            await msg.reply_text('Activity logo: configured.' if current.is_file() else 'Activity logo: not configured.')
+            await msg.reply_text('activity logo: configured' if current.is_file() else 'activity logo: not configured')
             return
         if len(args)==1 and args[0].lower()=='remove':
             await asyncio.to_thread(current.unlink,missing_ok=True)
-            await msg.reply_text('Activity logo removed.')
+            await msg.reply_text('activity logo removed')
             return
         ref=getattr(msg,'reply_to_message',None)
         try:
@@ -399,14 +399,14 @@ class ActivityCommands:
                 data,_,status=await self.s.web.bytes(safe,limit=MAX_PHOTO)
                 if status!=200:raise ValueError('Cover URL unavailable.')
             else:
-                await msg.reply_text('Reply to a photo with /acover, or use /acover <public image URL>. /acover remove · /acover status')
+                await msg.reply_text('reply to a photo with /acover, or use /acover <public image URL>. /acover remove · /acover status')
                 return
             image=await asyncio.to_thread(encode_cover,data)
             await asyncio.to_thread(atomic_write,current,image)
-            await msg.reply_text('Activity logo configured for this group.')
+            await msg.reply_text('activity logo configured for this group')
         except (ValueError,TelegramError,asyncio.TimeoutError,OSError) as exc:
             LOG.warning('Activity cover rejected: %s',type(exc).__name__)
-            await msg.reply_text('Unable to save the activity logo. Use a public PNG, JPEG or WEBP under 2 MB.')
+            await msg.reply_text("couldn't save the activity logo\n\nuse a public PNG, JPEG or WEBP under 2 MB")
 
     async def _json(self,url):
         # Hardcoded providers only. Reuse MediaGuard's SSRF-guarded keepalive pool

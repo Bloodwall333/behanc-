@@ -359,7 +359,7 @@ async def handle_download(handler, update, context):
         raise ValueError('Please wait one minute before downloading another file.')
     if not handler.s.gate.allow(('link_download_group', chat.id), 3, 60):
         raise ValueError('Group download limit reached (three requests per minute).')
-    status = await safe_reply(msg, 'Download · Checking the link...')
+    status = await safe_reply(msg, 'download · checking the link...')
     notice = TransferNotice(status)
     thread_id = getattr(msg, 'message_thread_id', None)
 
@@ -388,7 +388,7 @@ async def handle_download(handler, update, context):
             ref = await handler.s.errors.record('link_download', exc, chat.id)
             LOG.warning('Large download failed: %s', type(exc).__name__)
             try:
-                await status.edit_text(f'Download · Unavailable\nReference: {ref}')
+                await status.edit_text(f'download · unavailable\nreference: {ref}')
             except TelegramError:
                 pass
 

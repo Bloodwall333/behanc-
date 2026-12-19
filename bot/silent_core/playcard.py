@@ -549,7 +549,7 @@ class PlayCardAnnouncer:
             if valid:
                 await q.answer()
             else:
-                await q.answer('Lyrics unavailable for this old card.',show_alert=True)
+                await q.answer('lyrics unavailable for this old card',show_alert=True)
         except (BadRequest,TimedOut,NetworkError) as exc:
             LOG.info('lyrics callback answer unavailable type=%s',type(exc).__name__)
         if not valid:

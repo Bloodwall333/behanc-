@@ -101,7 +101,7 @@ class MusicPresence:
         uid = update.effective_user.id
         pending = self.pending.get(uid)
         if not pending or pending.token != token or decision not in ('y','n'):
-            await q.answer('Not your session.', show_alert=False)
+            await q.answer('not ur session', show_alert=False)
             return
         # Consume exactly once before any await; prevents duplicated actions.
         self.pending.pop(uid, None)

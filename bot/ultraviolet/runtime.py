@@ -59,16 +59,16 @@ async def dcover(controller,update,context):
     msg=update.effective_message;chat=update.effective_chat
     if not msg or not chat or chat.type not in ('group','supergroup'):return
     if not allowed(controller,update):
-        await msg.reply_text('Only the authorized administrator may change this cover.',do_quote=False)
+        await msg.reply_text('only the authorized administrator may change this cover',do_quote=False)
         return
     args=list(context.args or [])
     path=d_banner_path(controller.service.config.data_dir,chat.id)
     if path.is_symlink() or path.parent.is_symlink():
-        return await msg.reply_text('Cover storage unavailable.',do_quote=False)
+        return await msg.reply_text('cover storage unavailable',do_quote=False)
     if not args or args[0].lower()=='status':
         return await msg.reply_text('d cover: configured' if await asyncio.to_thread(read_banner,controller.service.config.data_dir,chat.id) else 'd cover: not configured',do_quote=False)
     if len(args)!=1:
-        return await msg.reply_text('Use /dcover HTTPS_IMAGE_URL | remove | status',do_quote=False)
+        return await msg.reply_text('use /dcover HTTPS_IMAGE_URL | remove | status',do_quote=False)
     if args[0].lower() in ('clear','remove','off'):
         await asyncio.to_thread(path.unlink,missing_ok=True)
         return await msg.reply_text('d cover removed',do_quote=False)
@@ -85,10 +85,10 @@ async def dcover(controller,update,context):
         await msg.reply_text('d cover updated',do_quote=False)
     except (ValueError,PermissionError,OSError) as exc:
         LOG.warning('/dcover validation failure: %s',type(exc).__name__)
-        await msg.reply_text('Use a direct public HTTPS JPG, PNG or WEBP image.',do_quote=False)
+        await msg.reply_text('use a direct public HTTPS JPG, PNG or WEBP image',do_quote=False)
     except Exception as exc:
         LOG.warning('/dcover upload failure: %s',type(exc).__name__)
-        await msg.reply_text('Cover temporarily unavailable.',do_quote=False)
+        await msg.reply_text('cover temporarily unavailable',do_quote=False)
 
 async def top3(controller,update,context):
         # RANK44_REFERENCE_GLASS: existing routing, immutable reference plate.
@@ -131,13 +131,13 @@ async def ship_command(self,update,context):
         user=reply.from_user
         found.append({'user_id':user.id,'name':user.full_name,'username':user.username})
     if len(args)>2 or len(args)+len(found)!=2:
-        return await msg.reply_text('Use /ship @user1 @user2 or reply with /ship @user.',do_quote=False)
+        return await msg.reply_text('use /ship @user1 @user2 or reply with /ship @user',do_quote=False)
     for token in args:
         row=await _member(self.s,chat.id,token)
-        if not row:return await msg.reply_text('Participant not found. Use known @usernames or reply.',do_quote=False)
+        if not row:return await msg.reply_text('participant not found\n\nuse known @usernames or reply',do_quote=False)
         found.append(row)
     if len(found)!=2 or int(found[0]['user_id'])==int(found[1]['user_id']):
-        return await msg.reply_text('Choose two different participants.',do_quote=False)
+        return await msg.reply_text('choose two different participants',do_quote=False)
     try:
         async with self.sem:
             portraits=await asyncio.gather(*(self.s.xp.avatar(r['user_id']) for r in found))
@@ -151,4 +151,4 @@ async def ship_command(self,update,context):
                       data=data,filename='ship_result.jpg',logger=LOG,label='ship')
     except Exception as exc:
         LOG.exception('/ship failed: %s',type(exc).__name__)
-        await msg.reply_text('Ship preview is temporarily unavailable.',do_quote=False)
+        await msg.reply_text('ship preview is temporarily unavailable',do_quote=False)

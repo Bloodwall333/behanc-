@@ -201,7 +201,7 @@ def install(LinkMedia):
         if delivered or mega_selection is not None or is_mega_url(url) or not self._v578_html_candidates:
             return
         await notify({'stage': 'retry', 'message':
-            'Public HTML video links unavailable; trying the source page extractor.'})
+            'public HTML video links unavailable; trying the source page extractor'})
         LOG.info('All %d public HTML video candidates failed; one extractor fallback',
                  self._v578_html_candidates)
         result = await self._extract_video(url, folder, notify)

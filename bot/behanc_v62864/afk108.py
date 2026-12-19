@@ -139,10 +139,10 @@ class AFK:
             await self.persist('on',item)
         except (sqlite3.Error,OSError) as exc:
             LOG.warning('AFK persistence failed: %s',type(exc).__name__)
-            await msg.reply_text('AFK temporarily unavailable.',do_quote=False)
+            await msg.reply_text('AFK temporarily unavailable',do_quote=False)
             raise ApplicationHandlerStop
         self._set_memory(item)
-        await msg.reply_text("You're now AFK.",do_quote=False)
+        await msg.reply_text('ur afk now',do_quote=False)
         raise ApplicationHandlerStop
 
     def _mentions(self, msg, chat_id):

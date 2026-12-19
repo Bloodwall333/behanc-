@@ -18,23 +18,23 @@ class ShipCommand:
             return
         args=list(context.args or [])
         if len(args)!=2 or args[0].lower()==args[1].lower():
-            await m.reply_text('Use /ship @user1 @user2 with two different members.',do_quote=False)
+            await m.reply_text('use /ship @user1 @user2 with two different members',do_quote=False)
             return
         results=[]
         for handle in args:
             if not re.fullmatch(r'@[a-zA-Z0-9_]{5,32}',handle):
-                await m.reply_text('Both participants must have known @usernames.',do_quote=False)
+                await m.reply_text('both participants must have known @usernames',do_quote=False)
                 return
             async with self.s.xp.db.db.execute('SELECT user_id,name,username FROM xp_users '
                       'WHERE chat_id=? AND username=? COLLATE NOCASE LIMIT 1',
                       (chat.id,handle[1:])) as cursor:
                 result=await cursor.fetchone()
             if result is None:
-                await m.reply_text('A participant is not yet recorded in this group.',do_quote=False)
+                await m.reply_text("a participant isn't yet recorded in this group",do_quote=False)
                 return
             results.append(result)
         if results[0]['user_id']==results[1]['user_id']:
-            await m.reply_text('Choose two different members.',do_quote=False)
+            await m.reply_text('choose two different members',do_quote=False)
             return
         async with self.sem:
             photos=await asyncio.gather(*(self.s.xp.avatar(row['user_id']) for row in results))
@@ -52,7 +52,7 @@ class ShipCommand:
         if not message or not chat or chat.type not in ('group', 'supergroup'):
             return
         if not user or user.id != W_COVER_ADMIN_ID:
-            await message.reply_text('Only the owner may change the ship cover.', do_quote=False)
+            await message.reply_text('only the owner may change the ship cover', do_quote=False)
             return
         arg = (context.args[0].strip() if context.args else 'status')
         try:
@@ -68,7 +68,7 @@ class ShipCommand:
             await message.reply_text(html.escape(str(exc)), do_quote=False)
         except Exception as exc:
             LOG.warning('SHIP COVER | failure=%s', type(exc).__name__)
-            await message.reply_text('Unable to validate the public ship image.', do_quote=False)
+            await message.reply_text("couldn't validate the public ship image", do_quote=False)
     def install(self,app):
         app.add_handler(CommandHandler('ship',self.command))
         app.add_handler(CommandHandler('shipcover',self.cover_command))

@@ -22,7 +22,7 @@ def _profile_keyboard(username):
     value = str(username or '').strip().lstrip('@')
     if not _USERNAME.fullmatch(value):
         return None
-    return InlineKeyboardMarkup([[InlineKeyboardButton('Send Message', url='https://t.me/'+value)]])
+    return InlineKeyboardMarkup([[InlineKeyboardButton('send msg', url='https://t.me/'+value)]])
 
 
 def _privacy_restricted(error):

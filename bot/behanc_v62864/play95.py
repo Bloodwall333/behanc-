@@ -361,8 +361,8 @@ class PlayControl:
     @staticmethod
     def _keyboard(token,mode='track'):
         if mode=='lyrics':
-            return InlineKeyboardMarkup([[InlineKeyboardButton('Track',callback_data='b95:t:'+token,style='primary')]])
-        return InlineKeyboardMarkup([[InlineKeyboardButton('Lyrics',callback_data='b95:l:'+token,style='success')]])
+            return InlineKeyboardMarkup([[InlineKeyboardButton('track',callback_data='b95:t:'+token,style='primary')]])
+        return InlineKeyboardMarkup([[InlineKeyboardButton('lyrics',callback_data='b95:l:'+token,style='success')]])
 
     @staticmethod
     def _track_html(url):
@@ -558,7 +558,7 @@ class PlayControl:
             card=self.card
             if not card or card.token!=token or not self._is_current(card,q):card=None
         if not card:
-            await q.answer('This track is no longer active.',show_alert=True)
+            await q.answer('this track is no longer active',show_alert=True)
             return
         if cmd=='l':
             lyrics=self._get(card.track)
@@ -582,7 +582,7 @@ class PlayControl:
             if card.token not in self.lyrics_waiters:
                 self.lyrics_waiters.add(card.token)
                 self.spawn(self._await_and_show(card),'play97_deliver_lyrics_when_ready')
-            await q.answer('Searching for lyrics. The Track card will update automatically.',show_alert=False)
+            await q.answer('searching for lyrics\n\nthe Track card will update automatically',show_alert=False)
             return
         await q.answer()
         # Serialize Track/Lyrics transitions with the timed updates.

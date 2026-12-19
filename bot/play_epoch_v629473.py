@@ -19,7 +19,7 @@ def require_fresh(music, snapshot=None):
     if own is not None and own != latest:
         from .music_media import MusicError
         LOG.info('MG47 stale play request rejected own=%s current=%s', own, latest)
-        raise MusicError('Replaced by a newer /play.')
+        raise MusicError('replaced by a newer /play')
     return own
 
 

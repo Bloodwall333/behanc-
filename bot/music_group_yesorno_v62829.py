@@ -13,8 +13,8 @@ LOG=logging.getLogger('media_guard.music.yesorno_62829')
 
 def menu(chat_id,nonce):
     """One inline button *per row*, with small callback data."""
-    yes=InlineKeyboardButton('Sim, encerrar',callback_data=f'mg29:end:y:{chat_id}:{nonce}')
-    no=InlineKeyboardButton('Não, continuar',callback_data=f'mg29:end:n:{chat_id}:{nonce}')
+    yes=InlineKeyboardButton('yes, end it',callback_data=f'mg29:end:y:{chat_id}:{nonce}')
+    no=InlineKeyboardButton('no, keep going',callback_data=f'mg29:end:n:{chat_id}:{nonce}')
     return InlineKeyboardMarkup([[yes],[no]])
 
 
@@ -82,7 +82,7 @@ class GroupConfirmation:
                 return
             self.pending.pop(chat_id,None)
         try:
-            await msg.edit_text('That confirmation expired. The queue was kept.')
+            await msg.edit_text('that confirmation expired\n\nthe queue was kept')
         except Exception:
             pass
 
@@ -105,7 +105,7 @@ class GroupConfirmation:
             return
         choice,cid,nonce=match[1],int(match[2]),match[3]
         if cid!=query.message.chat_id or cid!=self.s.voice.cfg.chat_id or query.message.chat.type not in ('group','supergroup'):
-            await query.answer('Ação inválida.',show_alert=True)
+            await query.answer('invalid action',show_alert=True)
             return
         async with self.guard:
             state=self.pending.get(cid)
@@ -113,7 +113,7 @@ class GroupConfirmation:
                        state['message_id']==query.message.message_id)
             actor=state['actor'] if valid else None
         if not valid:
-            await query.answer('Confirmação encerrada ou expirada.',show_alert=True)
+            await query.answer('that confirm expired...',show_alert=True)
             return
         allowed=query.from_user.id==actor
         if not allowed:
@@ -123,12 +123,12 @@ class GroupConfirmation:
             except Exception:
                 allowed=False
         if not allowed:
-            await query.answer('Only the requester or an admin can decide.',show_alert=True)
+            await query.answer('only the requester or an admin can decide',show_alert=True)
             return
         async with self.guard:
             state=self.pending.get(cid)
             if not state or state['nonce']!=nonce:
-                await query.answer('Confirmação já encerrada.')
+                await query.answer('already decided')
                 return
             self.pending.pop(cid,None)
         await query.answer()

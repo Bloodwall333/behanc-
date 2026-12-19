@@ -451,7 +451,7 @@ class LinkMedia:
                         retryable = True
                     if retryable and attempts < 4:
                         await notify({'stage': 'retry', 'downloaded': downloaded, 'total': total,
-                                      'message': f'Recovering transfer ({attempts}/3)'})
+                                      'message': f'recovering transfer ({attempts}/3)'})
                         await asyncio.sleep(min(2.0, attempts * .5))
                         continue
                     break
@@ -563,7 +563,7 @@ class LinkMedia:
             for sequence, (ix, info) in enumerate(candidates, 1):
                 if used + info['size'] > self.max_total_bytes:
                     await notify({'stage':'source_paused', 'total_items':len(candidates),
-                                  'reason':'Configured playlist byte limit reached.', 'code':'LIMIT'})
+                                  'reason':'configured playlist byte limit reached', 'code':'LIMIT'})
                     break
                 part = folder / f'item_{sequence:03d}'
                 part.mkdir(parents=True, exist_ok=True)
@@ -725,7 +725,7 @@ class LinkMedia:
                             if used + size > self.max_total_bytes:
                                 await notify({'stage':'source_paused',
                                     'total_items':len(candidates),
-                                    'reason':'Configured playlist byte limit reached.',
+                                    'reason':'configured playlist byte limit reached',
                                     'code':'LIMIT'})
                                 return
                             if batch_total > 1:

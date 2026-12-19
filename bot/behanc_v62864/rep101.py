@@ -385,7 +385,7 @@ class System:
             _now=_dt.now(_TZ)
             _w=(_dt.combine(_now.date()+_td(days=1),_dt.min.time(),_TZ)-_now).total_seconds()
             from ..ui import text as T
-            await self.obj.say(update,T.cooldown(_w,'You already gave rep today.'))
+            await self.obj.say(update,T.cooldown(_w,'already gave rep today...'))
             raise ApplicationHandlerStop
         outcome=''
         if points>=10:
@@ -413,9 +413,9 @@ class System:
             extra='New permissions unlocked.'
         elif points>10 and outcome not in ('cycle current','permissions updated',''):
             extra='Permissions: '+outcome+'.'
-        text=T.blocks(T.Raw(f'You gave rep to {T.b(who)}. They now have {T.num(points)} rep.'),
+        text=T.blocks(T.Raw(f'gave rep to {T.b(who)}. They now have {T.num(points)} rep.'),
                       T.lines(f'{T.count(needed,"more point")} to reach {goal}.', extra),
-                      f'Next rep in {T.span(wait)}.')
+                      f'next one in {T.span(wait)}.')
         await self.obj.say(update,text)
         raise ApplicationHandlerStop
 

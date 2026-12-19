@@ -190,7 +190,7 @@ async def _demote(ext, update, args):
     LOG.info('ADM60 confirmed | operation=demote target=%d duration=%.2fs registry_managed=%s',
              uid, time.monotonic() - started, recorded)
     try:
-        await ext._say(update, f'{mention(uid, name)} Removed as admin', **_options())
+        await ext._say(update, f'{mention(uid, name)} removed as admin', **_options())
     except TelegramError:
         LOG.warning('ADM60 reply_unconfirmed | operation=demote target=%d', uid, exc_info=True)
 

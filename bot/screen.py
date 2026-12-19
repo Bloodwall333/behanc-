@@ -856,9 +856,9 @@ class Screen:
             self._state = 'completed'
             try:
                 await self._notice.edit_text(
-                    f'SCREEN | {"PARTIAL" if failed + self._playlist_skipped else "ENDED"}\nVideos played: {completed - photos_shown}\nPhotos shown: {photos_shown}\nMedia played: {completed}\nSkipped/failed: {failed + self._playlist_skipped}\n'  # MG_SCREEN_PARTIAL_62719
+                    f'SCREEN | {"PARTIAL" if failed + self._playlist_skipped else "ENDED"}\nvideos played: {completed - photos_shown}\nphotos shown: {photos_shown}\nmedia played: {completed}\nSkipped/failed: {failed + self._playlist_skipped}\n'  # MG_SCREEN_PARTIAL_62719
                     f'Last item: {last_title[:170]}'
-                    + (f'\nLast unavailable item: {self._last_skip_reason[:130]}' if self._last_skip_reason else ''))  # MG62712_FINAL_REPORT
+                    + (f'\nlast unavailable item: {self._last_skip_reason[:130]}' if self._last_skip_reason else ''))  # MG62712_FINAL_REPORT
             except Exception:
                 pass
         except asyncio.CancelledError:

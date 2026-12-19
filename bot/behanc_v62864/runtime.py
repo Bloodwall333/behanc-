@@ -180,7 +180,7 @@ class Runtime:
                 raise ApplicationHandlerStop
             if name and name not in PUBLIC and name not in ('skip','remove'):
                 if name in registered(self.r.app):
-                    await self.say(update, 'This action requires a staff administrator.')
+                    await self.say(update, 'this action requires a staff administrator')
                     raise ApplicationHandlerStop
         elif not self.ready and name and name not in PUBLIC and name in registered(self.r.app):
             if name=='skip' and getattr(self.s.music.current,'requester',None)==user.id:
@@ -188,7 +188,7 @@ class Runtime:
             if user.id != self.r.owner:
                 member = await self.r.bot.get_chat_member(chat.id,user.id)
                 if str(member.status) != 'creator':
-                    await self.say(update, 'Reputation state is unavailable. Staff actions are temporarily paused.')
+                    await self.say(update, 'reputation state is unavailable\n\nstaff actions are temporarily paused')
                     raise ApplicationHandlerStop
 
     def keyboard(self, session):
@@ -196,7 +196,7 @@ class Runtime:
             (str(i+1)+'. '+t['title']+' ('+duration(t['duration'])+', '+t['artist']+')')[:110],
             callback_data='b64s:'+session.token+':'+str(i), style='primary')]
             for i,t in enumerate(session.tracks)]
-        rows.append([InlineKeyboardButton('Cancel',callback_data='b64s:'+session.token+':cancel',style='danger')])
+        rows.append([InlineKeyboardButton('cancel',callback_data='b64s:'+session.token+':cancel',style='danger')])
         return InlineKeyboardMarkup(rows)
 
     async def picker(self, update, tracks, text='Choose your track.', message=None):
@@ -220,7 +220,7 @@ class Runtime:
             raise PublicError('music selection is temporarily unavailable')
         if not self.r.rate(('search64',update.effective_chat.id,update.effective_user.id),1,4):
             raise PublicError('please wait a few seconds before starting another search')
-        message=await update.effective_message.reply_text('Finding your track.',do_quote=False)
+        message=await update.effective_message.reply_text('looking for it...',do_quote=False)
         await self.music.control.search_notice(update.effective_chat.id,update.effective_user.id,message)
         try:
             tracks=await self.search.find(query,self.s.music.media.max_duration)
@@ -237,7 +237,7 @@ class Runtime:
             await message.edit_text(html.escape(str(exc)))
         except Exception as exc:
             self.r.index.capture('music.search',exc,update.effective_chat.id)
-            await message.edit_text('Music search unavailable. Check queue before trying again.')
+            await message.edit_text('music search unavailable\n\ncheck queue before trying again')
         raise ApplicationHandlerStop
 
     async def add_track(self, update, track, message=None):
@@ -277,7 +277,7 @@ class Runtime:
             if choice=='cancel' and session.state in ('pending','validating'):
                 session.state='cancelled'
                 self.music.task(acknowledge('search cancelled'),'behanc65_choice_ack')
-                await q.edit_message_text('Music search cancelled.',reply_markup=None)
+                await q.edit_message_text('music search cancelled',reply_markup=None)
                 raise ApplicationHandlerStop
             if session.state!='pending' or not choice.isdigit() or not 0<=int(choice)<len(session.tracks):
                 await q.answer('this selection has already been handled',show_alert=True)
@@ -288,7 +288,7 @@ class Runtime:
             self.music.task(acknowledge(),'behanc65_choice_ack')
             try:
                 # Lookup and enqueue are strictly after the visible progress.
-                await q.edit_message_text('Finding your track.',reply_markup=None)
+                await q.edit_message_text('looking for it...',reply_markup=None)
             except Exception:
                 session.state='failed'
                 raise
@@ -299,7 +299,7 @@ class Runtime:
             async with session.lock:
                 if session.state=='validating' and session.permitted(chat.id,user.id):
                     session.state='pending'
-                    await q.edit_message_text('Track unavailable. Choose another result.',reply_markup=self.keyboard(session))
+                    await q.edit_message_text('track unavailable\n\nchoose another result',reply_markup=self.keyboard(session))
             raise ApplicationHandlerStop
         async with session.lock:
             if session.state!='validating' or not session.permitted(chat.id,user.id):
@@ -310,7 +310,7 @@ class Runtime:
             except Exception as exc:
                 session.state='failed'
                 self.r.index.capture('music.selected_enqueue',exc,chat.id)
-                await q.edit_message_text('Queue update could not be confirmed. Check queue before trying again.',reply_markup=None)
+                await q.edit_message_text("queue update couldn't be confirmed\n\ncheck queue before trying again",reply_markup=None)
                 raise ApplicationHandlerStop
             session.state='done'
             await q.edit_message_text(self.queued_text(track,position,user),parse_mode='HTML',reply_markup=None)
@@ -340,7 +340,7 @@ class Runtime:
                 await self.db.call('coverage', chat.id, day_at(), False)
             elif args and args != ['status']:
                 raise PublicError('use reppolicy on, off or status')
-            await self.say(update, 'Reputation ' + ('enabled' if await self.rep.enabled(chat.id) else 'paused') + '; one point per member per day, ten points to qualify, one hundred valid messages per full day.')
+            await self.say(update, 'Reputation ' + ('enabled' if await self.rep.enabled(chat.id) else 'paused') + '; one point per member per day, ten points to qualify, one hundred valid msgs per full day')
         elif name == 'q':
             from .quote_be113 import quote_photo
             reply = update.effective_message.reply_to_message
@@ -383,7 +383,7 @@ class Runtime:
                     raise PublicError('you can remove only your own pending tracks')
                 del m.queue[index]
             from ..ui.text import track as _track
-            await self.say(update,f'Removed {_track(track.title,getattr(track,"artist",None))} from the queue.')
+            await self.say(update,f'Removed {_track(track.title,getattr(track,"artist",None))} from the queue')
             return
         track=m.current
         if not track:

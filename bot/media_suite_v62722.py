@@ -67,15 +67,15 @@ async def resolve_collection(url, *, max_items=None):
             '--socket-timeout','12','--no-warnings','--',url]
     raw = await command(args,timeout=75)
     if len(raw)>2_500_000:
-        raise MusicError('Metadados da playlist excederam o limite seguro.')
+        raise MusicError('that playlist is way too big...')
     try: data=json.loads(raw)
     except (ValueError, UnicodeDecodeError) as exc:
-        raise MusicError('could not read the playlist') from exc
+        raise MusicError("couldn't read the playlist") from exc
     if not isinstance(data,dict):
         raise MusicError('not a valid playlist')
     entries=data.get('entries')
     if not isinstance(entries,list):
-        raise MusicError('the playlist did not list its videos')
+        raise MusicError("the playlist didn't list its videos")
     out=[]; seen=set()
     for item in entries[:maximum]:
         uri=video_url(item)
@@ -132,7 +132,7 @@ async def queue_collection(music,url,requester,chat_id):
         per_user=8-sum(t.requester==requester for t in music.queue)
         add=valid[:max(0,min(pending,per_user,8))]
         if not add:
-            raise MusicError('Fila lotada ou limite de 8 faixas pendentes por solicitante.')
+            raise MusicError('queue is full, or u already got 8 tracks waiting')
         owner=getattr(music.s,'call_owner',None)
         if owner:
             music._lease_generation=await owner.claim('music')

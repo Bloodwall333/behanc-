@@ -293,11 +293,11 @@ class Social:
         if action not in ('next','change'):
             await q.answer();return
         if not self._throttle(chat.id,user.id):
-            await q.answer('Try again shortly.');return
+            await q.answer('upd: try again in a bit');return
         async with self.locks[chat.id]:
             original=await asyncio.to_thread(self.store.known,chat.id,q.message.message_id)
             if original not in KINDS:
-                await q.answer('This prompt has expired.');return
+                await q.answer('this prompt has expired');return
             kind=original
             if action=='change':
                 kind=KINDS[(KINDS.index(kind)+1)%len(KINDS)]

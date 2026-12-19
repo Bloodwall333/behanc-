@@ -127,7 +127,7 @@ class TrackPins:
         self.last_warning=time.monotonic()
         try:
             await self.r.bot.send_message(self.m.chat_id,
-                'Track sent; pinning could not be confirmed.')
+                'track sent, pin might not have worked...')
         except Exception as error:
             self.r.index.capture('music.pin_notice',error,self.m.chat_id)
 

@@ -169,7 +169,7 @@ def install(app, service):
             db = _db(service)
             data = await replay_data(db, chat.id)
             if not sum(data['days']):
-                return await _reply(update, 'no messages in the last 14 days yet')
+                return await _reply(update, 'no msgs in the last 14 days yet')
             photos = await asyncio.gather(_group_photo(context.bot, chat.id),
                                           *(_user_photo(service, m['user_id']) for m in data['members']))
             fd, path = tempfile.mkstemp(prefix='behanc-replay-', suffix='.mp4')
@@ -199,7 +199,7 @@ def install(app, service):
             last_video[chat.id] = time.monotonic()
         except Exception as exc:
             LOG.warning('/rewind failed | cause=%s | %s', type(exc).__name__, str(exc)[:300])
-            await _reply(update, f'Rewind failed: {_reason(exc)}')
+            await _reply(update, f'rewind failed: {_reason(exc)}')
         finally:
             video_busy.discard(chat.id)
             if path:
@@ -218,7 +218,7 @@ def install(app, service):
             await _send(update, context, await render(duel.hours, user.full_name, user.username, data, photo), 'hours.jpg')
         except Exception as exc:
             LOG.warning('/hours failed | cause=%s', type(exc).__name__)
-            await _reply(update, 'activity clock is not available right now')
+            await _reply(update, "activity clock isn't available rn")
 
     async def compare(update, context):
         if not _in_group(update):
@@ -246,7 +246,7 @@ def install(app, service):
             await _send(update, context, await render(duel.compare, a, b, pa, pb), 'compare.jpg')
         except Exception as exc:
             LOG.warning('/compare failed | cause=%s', type(exc).__name__)
-            await _reply(update, 'compare is not available right now')
+            await _reply(update, "compare isn't available rn")
 
     for name, fn in (('rewind', replay), ('hours', hours), ('compare', compare)):
         app.add_handler(CommandHandler(name, fn))

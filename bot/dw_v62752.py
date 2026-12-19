@@ -303,7 +303,7 @@ def register(app, service):
             await msg.get_bot().send_message(chat.id, 'another download is running')
             return
         _RECENT[key] = now
-        notice = await msg.get_bot().send_message(chat.id, 'DW | Analisando a origem...')
+        notice = await msg.get_bot().send_message(chat.id, 'checking the link...')
         thread_id = getattr(msg, 'message_thread_id', None)
 
         async def job():

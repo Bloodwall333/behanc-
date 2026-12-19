@@ -12,7 +12,7 @@ async def metadata(url, *, limit, maximum, timeout):
     global _WAITING
     from .music_media import MusicError
     if _WAITING >= 3:
-        raise MusicError('A playlist is already loading. Try again when it finishes.')
+        raise MusicError('a playlist is already loading\n\ntry again when it finishes')
     _WAITING += 1
     try:
         async with asyncio.timeout(timeout):
@@ -37,7 +37,7 @@ async def _metadata(url, *, limit, maximum, timeout):
         while part := await stream.read(16384):
             out.extend(part)
             if len(out) > limit:
-                raise MusicError('Resposta de metadados acima do limite.')
+                raise MusicError('metadata response too big...')
         return bytes(out)
 
     readers = [asyncio.create_task(collect(proc.stdout, 250000)),
@@ -47,7 +47,7 @@ async def _metadata(url, *, limit, maximum, timeout):
             out, _ = await asyncio.gather(*readers)
             code = await proc.wait()
         if code:
-            raise MusicError('O provedor recusou os metadados.')
+            raise MusicError('the provider refused the request')
         return out
     finally:
         # Kill descendants even if the metadata parent already exited.

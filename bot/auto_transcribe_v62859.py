@@ -373,7 +373,7 @@ class AutoTranscriber:
             role = str(getattr(member, 'status', '')).lower()
         except Exception as exc:
             LOG.warning('%s control_auth_failure | type=%s', TAG, type(exc).__name__)
-            await msg.reply_text('cannot check your permissions', do_quote=True)
+            await msg.reply_text("can't check ur permissions", do_quote=True)
             return
         if role not in ('administrator', 'creator', 'owner'):
             await msg.reply_text('admins only', do_quote=True)
@@ -395,7 +395,7 @@ class AutoTranscriber:
                     await asyncio.to_thread(save_trs_state, self.trs_state_path, new_state)
                 except (OSError, ValueError, TypeError) as exc:
                     LOG.error('%s control_save_failed | class=%s',TAG,type(exc).__name__)
-                    await msg.reply_text('could not save the transcription setting',do_quote=True)
+                    await msg.reply_text("couldn't save the transcription setting",do_quote=True)
                     return
                 self.trs_groups = new_state
                 self._trs_broken_state = False
@@ -423,7 +423,7 @@ class AutoTranscriber:
                      'the real Groq quota is set by Groq · turning off does not reset it')
             await msg.reply_text(reply,do_quote=True)
             return
-        await msg.reply_text('Use /trs1, /trs on, /trs off ou /trs status.',do_quote=True)
+        await msg.reply_text('use /trs1, /trs on, /trs off or /trs status',do_quote=True)
 
     def _skip(self, reason: str, chat_id: int, *, duration=None, size=None):
         # Debugging without storing sender identity, content, URLs or credentials.

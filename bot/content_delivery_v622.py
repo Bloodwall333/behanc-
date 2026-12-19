@@ -115,7 +115,7 @@ class GroupGuard:
         chat=update.effective_chat
         if not self.accepts(chat):
             if update.callback_query:
-                try:await update.callback_query.answer('This group is not authorized.',show_alert=True)
+                try:await update.callback_query.answer("this group isn't authorized",show_alert=True)
                 except TelegramError:pass
             await self._notify(chat.id,update.effective_user)
             raise ApplicationHandlerStop
@@ -427,12 +427,12 @@ class EditorialDelivery:
         except Exception as exc:
             await self.s.errors.record('instant_'+kind,exc,cid)
             await self.s.bot.send_message(update.effective_chat.id,
-                'Source temporarily unavailable. Previous publication preserved.',
+                'source temporarily unavailable\n\nprevious publication preserved',
                 message_thread_id=getattr(update.effective_message,'message_thread_id',None))
             return
         if not success:
             await self.s.bot.send_message(update.effective_chat.id,
-                'No new eligible publication is available.',
+                'no new eligible publication is available',
                 message_thread_id=getattr(update.effective_message,'message_thread_id',None))
 
     async def cover_command(self,update,context):
@@ -441,11 +441,11 @@ class EditorialDelivery:
         if not arg or arg.casefold()=='status':
             state=self.editor.get_cover(cid)
             await self.s.bot.send_message(update.effective_chat.id,
-                ('Cover: '+state) if state else 'Cover: not configured.')
+                ('Cover: '+state) if state else 'cover: not configured')
             return
         if arg.casefold() in ('off','remove'):
             self.editor.set_cover(cid,'')
-            await self.s.bot.send_message(update.effective_chat.id,'Cover removed.')
+            await self.s.bot.send_message(update.effective_chat.id,'cover removed')
             return
         if not public_url(arg):raise ValueError('Use /scover HTTPS_IMAGE_URL, /scover off or /scover status.')
         # Verify actual image bytes, not merely the URL extension.
@@ -454,7 +454,7 @@ class EditorialDelivery:
                or raw.startswith(b'RIFF') and raw[8:12]==b'WEBP')
         if not valid:raise ValueError('Cover must be a direct PNG, JPG or WebP image under 4 MB.')
         self.editor.set_cover(cid,arg)
-        await self.s.bot.send_message(update.effective_chat.id,'Cover configured.')
+        await self.s.bot.send_message(update.effective_chat.id,'cover configured')
 
 
 def install(app,service,handlers):

@@ -247,7 +247,7 @@ class Converter:
         key=(int(msg.chat_id),int(user.id))
         async with self.guard_lock:
             if key in self.jobs:
-                await msg.reply_text('you already have a conversion running here',do_quote=False)
+                await msg.reply_text('u already have a conversion running here',do_quote=False)
                 raise ApplicationHandlerStop
             if len(self.jobs)>=MAX_GLOBAL_JOBS:
                 await msg.reply_text('converter busy · try again when one finishes',do_quote=False)
@@ -567,7 +567,7 @@ class Converter:
             await msg.reply_text('cover rejected · '+str(exc)[:130]+' · try again or reply Pular',do_quote=False)
         except Exception as exc:
             LOG.warning('str cover retrieval failed: %s',type(exc).__name__)
-            await msg.reply_text('could not get the cover · try another JPEG or link, or Pular',do_quote=False)
+            await msg.reply_text("couldn't get the cover · try another JPEG or link, or Pular",do_quote=False)
 
     async def cover_media_reply(self,update,context):
         if not self._allowed(update) or not update.effective_user:return
@@ -621,7 +621,7 @@ class Converter:
             raise
         except Exception as exc:
             LOG.warning('str sending failed: %s',type(exc).__name__)
-            try:await self.bot.send_message(job.chat,'could not send the MP3 · '+str(exc)[:140],message_thread_id=job.thread_id)
+            try:await self.bot.send_message(job.chat,"couldn't send the MP3 · "+str(exc)[:140],message_thread_id=job.thread_id)
             except Exception:pass
             await self._forget(job)
 

@@ -243,7 +243,7 @@ def protected(function):
         user, chat = update.effective_user, update.effective_chat
         if user and not self.s.gate.allow(("incoming", user.id), 12, 10):
             if update.callback_query:
-                await update.callback_query.answer("Too many requests. Please try again shortly.")
+                await update.callback_query.answer('slow down a bit...\n\nupd: try again in a few sec')
             return
         started_at = time.perf_counter()
         try:
@@ -274,9 +274,9 @@ def protected(function):
             ref = await self.s.errors.record("handler_failure", exc, chat.id if chat else None)
             try:
                 if update.callback_query:
-                    await update.callback_query.answer(f"Request failed. Reference: {ref}", show_alert=True)
+                    await update.callback_query.answer(f"something broke on our side\n\nref: {ref}", show_alert=True)
                 elif update.effective_message:
-                    await safe_reply(update.effective_message, f"Request failed. Reference: {ref}")
+                    await safe_reply(update.effective_message, f"something broke on our side\n\nref: {ref}")
             except TelegramError:
                 pass
         finally:
@@ -397,7 +397,7 @@ class Handlers:
         request = KeyboardButtonRequestChat(request_id=812, chat_is_channel=False,
             user_administrator_rights=rights, bot_is_member=True, request_title=True)
         keyboard = ReplyKeyboardMarkup([[KeyboardButton("Select Group", request_chat=request)], ["/panel"]], resize_keyboard=True, one_time_keyboard=True)
-        await safe_reply(message, "Select a group where you and this bot have administrator permissions.", reply_markup=keyboard)
+        await safe_reply(message, 'select a group where u and this bot have administrator permissions', reply_markup=keyboard)
 
     async def show_groups(self, message, user_id, edit=False):
         groups = await self.s.user_groups(user_id)
@@ -435,7 +435,7 @@ class Handlers:
         if chat.type != "private":
             if context.args and context.args[0] == "setup":
                 return await self.panel_command(update, context)
-            return await safe_reply(update.effective_message, 'Open /help for commands.')
+            return await safe_reply(update.effective_message, 'open /help for commands')
         if context.args and context.args[0].startswith('upload_'):
             token = context.args[0][7:]
             grant = self.upload_inbox.get(token, update.effective_user.id)
@@ -448,7 +448,7 @@ class Handlers:
                 'The file will be validated and played in your group call, then deleted. '
                 'This request expires in 15 minutes.')
         is_admin = await self.refresh_private_commands(update.effective_user.id)
-        await safe_reply(update.effective_message, 'Open /help for commands.', reply_markup=self.home_buttons(is_admin))
+        await safe_reply(update.effective_message, 'open /help for commands', reply_markup=self.home_buttons(is_admin))
         if context.args and re.fullmatch(r"p_-\d+", context.args[0]):
             cid = int(context.args[0][2:])
             cfg = await self.s.register(update.effective_user.id, cid)
@@ -507,7 +507,7 @@ class Handlers:
         cfg = await self.s.register(update.effective_user.id, shared.chat_id)
         await self.s.db.select_group(update.effective_user.id, shared.chat_id)
         await self.refresh_private_commands(update.effective_user.id)
-        await safe_reply(update.effective_message, "Group verified and linked.", reply_markup=ReplyKeyboardRemove())
+        await safe_reply(update.effective_message, 'group verified and linked', reply_markup=ReplyKeyboardRemove())
         text, markup = await self.content_panel(cfg)
         await safe_reply(update.effective_message, text, parse_mode="HTML", reply_markup=markup)
 
@@ -531,7 +531,7 @@ class Handlers:
             self.s.music.check_group(update.effective_chat.id, voice=True)
             text, markup = self.screen_panel(update.effective_chat.id)
             return await safe_reply(update.effective_message, text, reply_markup=markup)
-        await safe_reply(update.effective_message, "Open the private control center to configure this group.",
+        await safe_reply(update.effective_message, 'open the private control center to configure this group',
             reply_markup=Markup([[Button("Open Control Center", url=f"https://t.me/{self.s.bot.username}?start=p_{cid}"),
                                   Button("Screen Controls", callback_data=f"sc:show:{cid}")]]))
 
@@ -548,7 +548,7 @@ class Handlers:
             elif data == "home:choose":
                 await self.choose(query.message)
             elif data == "home:info":
-                await safe_reply(query.message, 'MediaGuard\nGroup management, XP, music and voice.\nUse /help for available commands.')
+                await safe_reply(query.message, 'MediaGuard\ngroup management, XP, music and voice\nuse /help for available commands')
             else:
                 raise ValueError("Unknown menu action.")
             return
@@ -603,7 +603,7 @@ class Handlers:
             if key == 'news_enabled':
                 await self.s.automation.configure(query.from_user.id,cid,'news',enabled=patch[key])
                 cfg = await self.s.db.group(cid)
-        await query.answer("Settings updated.")
+        await query.answer('settings updated')
         section = 'content' if data.startswith('c:') and key in ('news_enabled','games_enabled','reports') else 'general'
         text, markup = await self.content_panel(cfg, section)
         if query.message.photo:
@@ -634,7 +634,7 @@ class Handlers:
             if not self.s.gate.allow(("manualnews", cid), 1, 60):
                 raise ValueError("Wait one minute before another manual news request.")
             published = await self.s.news.cycle(cid)
-            return await safe_reply(update.effective_message, "An article was published." if published else "No new eligible articles are available, or news is disabled.")
+            return await safe_reply(update.effective_message, 'an article was published' if published else 'no new eligible articles are available, or news is disabled')
         if arg not in ("on", "off"):
             raise ValueError(f"Use /{command} on, /{command} off, or /{command} status.")
         await self.s.apply(update.effective_user.id, cid, {key: arg == "on"})
@@ -701,7 +701,7 @@ class Handlers:
         if not match: raise ValueError('Invalid publication control.')
         cid, kind, active = int(match[1]), match[2], match[3] == '1'
         await self.s.automation.configure(query.from_user.id,cid,kind,enabled=active)
-        await query.answer('Publication settings updated.')
+        await query.answer('publication settings updated')
         cfg = await self.s.db.group(cid)
         text, markup = await self.content_panel(cfg,'content')
         await query.edit_message_text(text,parse_mode='HTML',reply_markup=markup)
@@ -713,12 +713,12 @@ class Handlers:
             sent = await self.s.automation.publish(cid,kind,difficulty=difficulty)
         except SourceUnavailable as exc:
             await self.s.errors.record('content_'+kind,exc,cid)
-            return await safe_reply(message, 'The online source or translation service is temporarily unavailable. The previous publication was preserved. Details: /errors.')
+            return await safe_reply(message, 'the online source or translation service is temporarily unavailable\n\nthe previous publication was preserved\n\ndetails: /errors')
         if kind == 'quiz' and sent: return None
         # MG25_F_NOW_SILENT: a successful /f now already sent its photo.
         if kind == 'philosophy' and sent:
             return None
-        return await safe_reply(message, 'Publication sent.' if sent else 'No new eligible content is available, or this module is disabled.')
+        return await safe_reply(message, 'publication sent' if sent else 'no new eligible content is available, or this module is disabled')
 
     @protected
     async def content_command(self, update, context):
@@ -753,7 +753,7 @@ class Handlers:
         if update.effective_chat.type != 'private': keywords['thread_id'] = update.effective_message.message_thread_id
         state = await self.s.automation.configure(update.effective_user.id,cid,kind,**keywords)
         label = Interval(state['interval_min'],state['interval_max']).label()
-        await safe_reply(update.effective_message, f"{kind.upper()}: {'ON' if state['enabled'] else 'OFF'} | Interval: {label}. Use /{command} now to publish immediately.")
+        await safe_reply(update.effective_message, f"{kind.upper()}: {'ON' if state['enabled'] else 'OFF'} | Interval: {label}. Use /{command} now to publish immediately")
 
     @protected
     async def call_command(self, update, context):
@@ -767,7 +767,7 @@ class Handlers:
             await self.s.screen.stop()
             await self.s.music.stop()
         state = await self.s.voice.set_mode(cid, 'off' if mode == 'leave' else mode)
-        await safe_reply(update.effective_message, state + '\nThe voice worker applies changes asynchronously; Telegram flood limits are respected.')
+        await safe_reply(update.effective_message, state + '\nthe voice worker applies changes asynchronously; Telegram flood limits are respected')
 
     @protected
     async def music_request(self, update, context):
@@ -784,9 +784,9 @@ class Handlers:
         self.s.music.check_group(cid, voice=(name == 'play'))
         if not self.s.gate.allow(('music', user.id), 2, 45):
             raise ValueError('Music rate limit: wait before requesting another song.')
-        status = await safe_reply(msg, 'Music · Searching\nLooking for your track...'
+        status = await safe_reply(msg, 'looking for ur track...'
                                   if name == 'play' else
-                                  'Music · Preparing\nDownloading audio and cover...')
+                                  'found it\n\nupd: grabbing audio + cover...')
 
         async def work():
             try:
@@ -843,7 +843,7 @@ class Handlers:
             raise ValueError('Please wait one minute before downloading another file.')
         if not self.s.gate.allow(('link_download_group', chat.id), 3, 60):
             raise ValueError('Group download limit reached (three requests per minute).')
-        status = await safe_reply(msg, 'Download · checking\nChecking the link and file size...')
+        status = await safe_reply(msg, 'download · checking\nchecking the link and file size...')
         progress = ProgressNotice(status)
 
         async def worker():
@@ -932,7 +932,7 @@ class Handlers:
             except Exception as exc:
                 ref = await self.s.errors.record('link_download', exc, chat.id)
                 try:
-                    await status.edit_text(f'Download · failed\n{str(exc)[:240]}\nReference: {ref}')
+                    await status.edit_text(f'download · failed\n{str(exc)[:240]}\nReference: {ref}')
                 except TelegramError:
                     pass
 
@@ -1051,7 +1051,7 @@ class Handlers:
             movie = select_movie(' '.join(args[1:]))
             if not self.s.gate.allow(('screen_start', chat.id), 1, 25):
                 raise ValueError('Wait 25 seconds between screen starts.')
-            status = await safe_reply(msg, 'Screen · Preparing local movie at original profile...')
+            status = await safe_reply(msg, 'screen · preparing local movie at original profile...')
             try:
                 await self.s.screen.start(movie, status)
             except Exception:
@@ -1098,7 +1098,7 @@ class Handlers:
         if is_mega_folder_url(link):
             if not self.s.gate.allow(('mega_browse', user.id), 1, 15):
                 raise ValueError('Wait before opening another MEGA folder browser.')
-            status = await safe_reply(msg, 'Screen · Mega folders\nLoading folder hierarchy...')
+            status = await safe_reply(msg, 'screen · Mega folders\nloading folder hierarchy...')
             try:
                 extractor = self.s.link_media if hasattr(self.s, 'link_media') else None
                 if extractor is None:
@@ -1120,7 +1120,7 @@ class Handlers:
             return
         if not self.s.gate.allow(('screen_start', chat.id), 1, 25):
             raise ValueError('Wait 25 seconds between screen starts.')
-        status = await safe_reply(msg, 'Screen · Preparing\nChecking public media source...')
+        status = await safe_reply(msg, 'screen · preparing\nchecking public media source...')
         try:
             await self.s.screen.start(link, status, photo_seconds=seconds, photo_only=is_photo, fast=is_fast)
         except Exception:
@@ -1149,7 +1149,7 @@ class Handlers:
         await q.answer()
         if action == 'x':
             self.mega_browser.close(token)
-            return await q.edit_message_text('Screen · selection cancelled')
+            return await q.edit_message_text('screen · selection cancelled')
         index = int(value)
         leaf_choice = None
         if action in ('o', 'p'):
@@ -1175,12 +1175,12 @@ class Handlers:
         if not self.s.gate.allow(('screen_start', chat.id), 1, 25):
             raise ValueError('Wait 25 seconds between screen starts.')
         choice = leaf_choice if leaf_choice is not None else session.selection(index, selected)
-        await q.edit_message_text('Screen · selection ready\nPreparing selected media for the call...')
+        await q.edit_message_text('screen · selection ready\npreparing selected media for the call...')
         try:
             await self.s.screen.start(session.url, q.message, mega_selection=choice)
         except Exception:
             text, rows = session.display(session.root)
-            await q.edit_message_text(text + '\nSelection failed. Choose another folder.',
+            await q.edit_message_text(text + '\nselection failed\n\nchoose another folder',
                 reply_markup=self._mega_keyboard(rows))
             raise
         self.mega_browser.close(token)
@@ -1194,7 +1194,7 @@ class Handlers:
         token = self.upload_selection.get(user.id)
         grant = self.upload_inbox.get(token, user.id) if token else None
         if not grant:
-            return await safe_reply(msg, 'No pending upload. Use /screen upload in the voice group first.')
+            return await safe_reply(msg, 'no pending upload\n\nuse /screen upload in the voice group first')
         if user.id in self.upload_in_flight:
             raise ValueError('Your previous MP4 upload is still being processed.')
         self.upload_in_flight.add(user.id)
@@ -1216,7 +1216,7 @@ class Handlers:
             self.s.config.data_dir.mkdir(parents=True, exist_ok=True)
             folder = Path(tempfile.mkdtemp(prefix='screen_inbox_', dir=str(self.s.config.data_dir)))
             path = folder / 'uploaded.mp4'
-            progress = await safe_reply(msg, 'Screen · receiving video\nDownloading into temporary storage...')
+            progress = await safe_reply(msg, 'screen · receiving video\ndownloading into temporary storage...')
             # The hosted Bot API cannot download files larger than 20 MB.
             # Use MTProto for large uploads, preserving the hosted path for
             # small transfers if the optional dependency is unavailable.
@@ -1247,14 +1247,13 @@ class Handlers:
             if 'mov' not in format_name and 'mp4' not in format_name:
                 raise ValueError('The uploaded file is not a compatible MP4 container.')
             status = await self.s.bot.send_message(grant.chat_id,
-                'Screen · upload ready\nPreparing a group-call broadcast...')
+                'screen · upload ready\npreparing a group-call broadcast...')
             await self.s.screen.start_uploaded(path, status)
             self.upload_inbox.consume(token, user.id)
             self.upload_selection.pop(user.id, None)
             folder = None  # Screen coroutine now owns this temporary directory.
             try:
-                await progress.edit_text('Screen · Accepted\nMP4 added to the group call. '
-                                         'The temporary file will be deleted after playback.')
+                await progress.edit_text('screen · accepted\nMP4 added to the group call\n\nthe temporary file will be deleted after playback')
             except TelegramError:
                 pass
         finally:
@@ -1287,13 +1286,13 @@ class Handlers:
             token = self.upload_inbox.create(query.from_user.id, cid)
             self.upload_selection[query.from_user.id] = token
             uri = f'https://t.me/{self.s.bot.username}?start=upload_{token}'
-            await query.answer('Open the private-chat upload link in the new message.')
+            await query.answer('open the private-chat upload link in the new message')
             await self.s.bot.send_message(cid,
                 f'screen private upload\nsend one MP4 up to {upload_limit_bytes() // (1024*1024)} MiB',
                 reply_markup=Markup([[Button('UPLOAD YOUR MP4', url=uri)]]))
             return
         if action == 'show':
-            await query.answer('Screen status refreshed.')
+            await query.answer('screen status refreshed')
             text, markup = self.screen_panel(cid)
             try:
                 await query.edit_message_text(text, reply_markup=markup)
@@ -1302,7 +1301,7 @@ class Handlers:
                     raise
             return
         if not self.s.gate.allow(('screen_control', query.from_user.id), 1, 2):
-            return await query.answer('Wait two seconds between controls.', show_alert=True)
+            return await query.answer('easy... 2s between taps', show_alert=True)
         commands = {'b10':('back', ('10',)), 'b30':('back', ('30',)),
                     'f10':('forward', ('10',)), 'f30':('forward', ('30',)),
                     'next':('next', ()), 'pause':('pause', ()),

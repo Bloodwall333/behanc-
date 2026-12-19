@@ -386,7 +386,7 @@ if __name__ == "__main__":  # quick look: python3 -m bot.console
             demo.info(step)
             time.sleep(0.4)
         demo.warning("CORE77 | Telegram HTTP 429 | retry 3s")
-        demo.error("Falha ao entrar na call · RPC timeout")
+        demo.error("couldn't join the call · rpc timeout")
         n = 0
         while True:
             n += 1

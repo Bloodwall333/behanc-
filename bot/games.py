@@ -77,22 +77,22 @@ class Games:
             return
         match = re.fullmatch(r"g:([a-f0-9]{10}):([0-8])", query.data or "")
         if not match:
-            return await query.answer("Invalid game action.", show_alert=True)
+            return await query.answer('invalid game action', show_alert=True)
         game_id, cell = match[1], int(match[2])
         async with self.s.locks[("game", game_id)]:
             row = await self.s.db.query("SELECT * FROM games WHERE id=?", (game_id,), one=True)
             if not row or row["chat_id"] != query.message.chat.id or row["message_id"] != query.message.message_id:
-                return await query.answer("This game is unavailable.", show_alert=True)
+                return await query.answer('this game is unavailable', show_alert=True)
             await self.available(row["chat_id"])
             if row["expires_at"] <= time.time():
-                await query.answer("This game has expired.", show_alert=True)
+                await query.answer('this game has expired', show_alert=True)
                 await query.edit_message_reply_markup(reply_markup=None)
                 return
             data = json.loads(row["data"])
             if data.get("type") != "ttt":
-                return await query.answer("This older game is unavailable. Start a new /quiz.", show_alert=True)
+                return await query.answer('this older game is unavailable\n\nstart a new /quiz', show_alert=True)
             if data.get("done"):
-                return await query.answer("This game has ended.", show_alert=True)
+                return await query.answer('this game has ended', show_alert=True)
             user = query.from_user
             response = "Move accepted."
             move(data, user.id, user.full_name, cell)

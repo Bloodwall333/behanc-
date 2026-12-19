@@ -48,11 +48,11 @@ class IMController:
                 target=msg.reply_to_message.from_user
             elif context.args:
                 if len(context.args)!=1 or not HANDLE.fullmatch(context.args[0]):
-                    await self._reply(msg,'Use /im or reply to a member, or /im @username.')
+                    await self._reply(msg,'use /im or reply to a member, or /im @username')
                     return
                 uid=await self.gc.db.find_username(chat.id,context.args[0])
                 if uid is None:
-                    await self._reply(msg,'Member not found. Reply to their message with /im.')
+                    await self._reply(msg,'member not found\n\nreply to their message with /im')
                     return
                 class Known:pass
                 target=Known()
@@ -60,7 +60,7 @@ class IMController:
             else:
                 target=update.effective_user
             if target is None or getattr(target,'is_bot',False):
-                await self._reply(msg,'No member identified. Reply to their message with /im.')
+                await self._reply(msg,'no member identified\n\nreply to their message with /im')
                 return
             uid=int(target.id)
             stats=await self.gc.db.user_snapshot(chat.id,uid)

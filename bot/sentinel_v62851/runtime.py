@@ -450,7 +450,7 @@ class Sentinel:
             await self.store.execute('UPDATE cases SET vault_chat=?,vault_mid=-1 WHERE id=?',(cfg['vault'],current['id']))
             try:
                 sent=await self.s.bot.send_message(cfg['vault'],
-                    f"<b>Case · {current['id']}</b>\nGroup: <code>{current['chat']}</code> · Message: <code>{current['mid']}</code>\n"
+                    f"<b>Case · {current['id']}</b>\ngroup: <code>{current['chat']}</code> · message: <code>{current['mid']}</code>\n"
                     f"Author: <code>{current['uid']}</code>\nReason: {esc(current['reason'])}\n"
                     f"<pre>{esc(current['content'][:1500])}</pre>\nExpires: {datetime.fromtimestamp(current['expires'],timezone.utc).isoformat()}",
                     parse_mode='HTML',disable_web_page_preview=True,protect_content=True,read_timeout=8,write_timeout=8)
@@ -705,14 +705,14 @@ class Sentinel:
     async def command(self, update, context):
         if not await self.authorize(update):return
         if self.command_lock.locked():
-            return await self.reply(update,'Guard · Busy\nA settings operation is still running. Retry shortly.')
+            return await self.reply(update,'guard · busy\na settings operation is still running\n\nretry shortly')
         async with self.command_lock:
             try:
                 await self.handle(update,context)
             except (ValueError,PermissionError,RuntimeError) as exc:
-                await self.reply(update,'Guard · '+str(exc))
+                await self.reply(update,'guard · '+str(exc))
             except (BadRequest,Forbidden):
-                await self.reply(update,'Guard · Telegram rejected the request. Check administrator permissions.')
+                await self.reply(update,'guard · Telegram rejected the request\n\ncheck administrator permissions')
 
     async def reply(self, update, text, markup=None):
         return await self.s.bot.send_message(update.effective_chat.id,text,parse_mode='HTML',
@@ -786,14 +786,14 @@ class Sentinel:
                 return await self.reply(update,await self.vault_check(chat.id,cid,user.id))
             if args==['off']:
                 await self.set_config(chat.id,vault=0)
-                return await self.reply(update,'Vault · Disabled. Existing evidence still expires.')
+                return await self.reply(update,'vault · disabled\n\nexisting evidence still expires')
             if args==['retry']:
                 if not cfg['vault']:raise ValueError('Configure a private channel first with /vault -100CHANNEL_ID')
                 if time.time()<self.bot_due:
-                    return await self.reply(update,await self.vault_status(chat.id,cfg,'Telegram cooldown active; retry was deferred.'))
+                    return await self.reply(update,await self.vault_status(chat.id,cfg,'Telegram cooldown active; retry was deferred'))
                 await self.save_vault_state(chat.id,error='',test_error='',retry_at=0)
                 sent=await self.archive_pending(force=True,chat=chat.id)
-                return await self.reply(update,await self.vault_status(chat.id,cfg,f'Retry · {sent} confirmed deliveries (up to 5 cases).'))
+                return await self.reply(update,await self.vault_status(chat.id,cfg,f'retry · {sent} confirmed deliveries (up to 5 cases)'))
             if args==['bind']:
                 cid=self.forwarded_channel(msg)
                 if cid==chat.id:raise ValueError('Use a separate private channel for evidence.')
@@ -807,7 +807,7 @@ class Sentinel:
             try:
                 target,sent=await self.vault_test(chat.id,cid,user.id)
             except RuntimeError as exc:
-                return await self.reply(update,'<b>Vault · Failed</b>\n'+esc(str(exc)))
+                return await self.reply(update,'<b>Vault · failed</b>\n'+esc(str(exc)))
             if args!=['test']:
                 cfg=await self.set_config(chat.id,vault=cid)
                 self.vault_due=0
@@ -827,7 +827,7 @@ class Sentinel:
             elif action=='stop':await self.store.execute("UPDATE scans SET state='paused' WHERE chat=?",(chat.id,))
             elif action!='status':raise ValueError('Use /scan start|stop|status')
             state=await self.store.query('SELECT * FROM scans WHERE chat=?',(chat.id,),one=True)
-            return await self.reply(update,'<b>Scan</b>\n'+(f'{esc(state["state"])} · {state["seen"]} observed · {state["pages"]} pages\n{esc(state["error"])}' if state else 'Not started')+'\nIndexing never increments /gc, /msg or XP.')
+            return await self.reply(update,'<b>Scan</b>\n'+(f'{esc(state["state"])} · {state["seen"]} observed · {state["pages"]} pages\n{esc(state["error"])}' if state else 'not started')+'\nindexing never increments /gc, /msg or XP')
         if name=='sweep':
             return await self.sweep_command(update,args,cfg)
         if name=='case':
@@ -842,30 +842,30 @@ class Sentinel:
             if action in ('remove','retry'):
                 if row['state'] in ('deleted','missing','deleting','superseded'):raise ValueError('Case cannot be queued in this state')
                 await self.store.execute("UPDATE cases SET state='queued',action='delete',due=0,reported=0 WHERE id=?",(row['id'],))
-                return await self.reply(update,'Case · Queued')
+                return await self.reply(update,'case · queued')
             if action=='allow':
                 await self.store.execute("UPDATE cases SET state='allowed',reported=1 WHERE id=?",(row['id'],))
-                return await self.reply(update,'Case · Allowed')
+                return await self.reply(update,'case · allowed')
             # Never repost harmful text into the public group.
             ref=f'<a href="{esc(row["vault_url"])}">Private evidence</a>' if row['vault_url'] and row['expires']>time.time() else 'Evidence unavailable or expired'
-            return await self.reply(update,f'<b>Case · {row["id"]}</b>\n{esc(row["state"])} · {esc(row["reason"])}\n{ref}\nOriginal ID: <code>{row["mid"]}</code>\n{esc(row["error"])}')
+            return await self.reply(update,f'<b>Case · {row["id"]}</b>\n{esc(row["state"])} · {esc(row["reason"])}\n{ref}\noriginal ID: <code>{row["mid"]}</code>\n{esc(row["error"])}')
         if name in ('locks','free'):
             target=getattr(getattr(msg,'reply_to_message',None),'from_user',None)
             if not target:raise ValueError('Reply to a message from the target member.')
             member=await self.s.bot.get_chat_member(chat.id,target.id)
             if name=='locks':
-                return await self.reply(update,f'<b>Locks</b>\nUser: <code>{target.id}</code>\nStatus: {esc(member.status)}\nUntil: {esc(getattr(member,"until_date",None) or "—")}\n/free while replying lifts the restriction within group defaults.')
+                return await self.reply(update,f'<b>Locks</b>\nuser: <code>{target.id}</code>\nStatus: {esc(member.status)}\nUntil: {esc(getattr(member,"until_date",None) or "—")}\n/free while replying lifts the restriction within group defaults')
             row=await self.store.query('SELECT * FROM restrictions WHERE chat=? AND uid=?',(chat.id,target.id),one=True)
             if str(member.status) in ('kicked','banned'):
                 await self.s.bot.unban_chat_member(chat.id,target.id,only_if_banned=True)
-                return await self.reply(update,'Free · Unbanned. The member may rejoin.')
+                return await self.reply(update,'free · unbanned\n\nthe member may rejoin')
             if str(member.status)!='restricted':raise ValueError('Member has no current restriction.')
             chatinfo=await self.s.bot.get_chat(chat.id)
             defaults=chatinfo.permissions.to_dict() if chatinfo.permissions else {}
             if not defaults:raise ValueError('Group permissions unavailable; nothing changed.')
             if not row or row['state']!='active':
                 await self.s.bot.restrict_chat_member(chat.id,target.id,ChatPermissions(**defaults),use_independent_chat_permissions=True)
-                return await self.reply(update,'Free · Restored to current group permissions')
+                return await self.reply(update,'free · restored to current group permissions')
             current={k:v for k,v in member.to_dict().items() if k.startswith('can_')}
             until=getattr(member,'until_date',None)
             if json.dumps(current,sort_keys=True)!=row['signature'] or not until or abs(until.timestamp()-row['until'])>3:
@@ -874,7 +874,7 @@ class Sentinel:
             restored={k:bool(v and defaults.get(k,False)) for k,v in old.items() if k.startswith('can_')}
             await self.s.bot.restrict_chat_member(chat.id,target.id,ChatPermissions(**restored),use_independent_chat_permissions=True)
             await self.store.execute("UPDATE restrictions SET state='released' WHERE chat=? AND uid=?",(chat.id,target.id))
-            return await self.reply(update,'Free · Restored within group defaults')
+            return await self.reply(update,'free · restored within group defaults')
         if name=='probe':
             me=await self.s.bot.get_chat_member(chat.id,self.s.bot.id)
             try:
@@ -884,7 +884,7 @@ class Sentinel:
             pending=await self.store.query('SELECT count(*) n FROM cases WHERE expires<=? AND vault_mid!=0',(time.time(),),one=True)
             limiter=getattr(self.s.bot,'rate_limiter',None)
             perf=json.dumps(limiter.diagnostics(),ensure_ascii=True) if hasattr(limiter,'diagnostics') else 'transport metrics unavailable'
-            return await self.reply(update,f'<b>Probe · Sentinel {VERSION}</b>\nTransport: <code>{esc(perf)}</code>\nNotices: {esc(cfg.get("notice","off"))}\nBot: <code>{esc(self.bot_label())}</code>\nGroup bot status: {esc(status_name(me.status))}\nWorker: {esc(self.health)}\nBot delete in group: {bool(getattr(me,"can_delete_messages",False))}\nBot restrict in group: {bool(getattr(me,"can_restrict_members",False))}\nCompanion: {companion}\nVault expiry pending: {pending["n"]}\n{esc(self.error)}\n'+await self.vault_status(chat.id,cfg))
+            return await self.reply(update,f'<b>Probe · sentinel {VERSION}</b>\ntransport: <code>{esc(perf)}</code>\nNotices: {esc(cfg.get("notice","off"))}\nbot: <code>{esc(self.bot_label())}</code>\ngroup bot status: {esc(status_name(me.status))}\nWorker: {esc(self.health)}\nbot delete in group: {bool(getattr(me,"can_delete_messages",False))}\nbot restrict in group: {bool(getattr(me,"can_restrict_members",False))}\nCompanion: {companion}\nvault expiry pending: {pending["n"]}\n{esc(self.error)}\n'+await self.vault_status(chat.id,cfg))
 
     async def sweep_command(self, update, args, cfg):
         chat,user=update.effective_chat.id,update.effective_user.id
@@ -893,13 +893,13 @@ class Sentinel:
             await self.store.execute("UPDATE sweeps SET state='paused' WHERE chat=?",(chat,))
             await self.store.execute("UPDATE cases SET state='held' WHERE chat=? AND state='queued' AND source='history'",(chat,))
             await self.store.execute('DELETE FROM plans WHERE chat=?',(chat,))
-            return await self.reply(update,'Sweep · Paused\nLive moderation continues on new messages.')
+            return await self.reply(update,'sweep · paused\nlive moderation continues on new msgs')
         if action in ('pace','keep','limit'):
             if len(args)!=2:raise ValueError('Use /sweep '+action+' NUMBER')
             value=int(args[1]);low,high=(5,60) if action=='pace' else (100,1000) if action=='keep' else (20,720)
             if not low<=value<=high:raise ValueError(f'Allowed range: {low}–{high}')
             await self.set_config(chat,**{'hourly' if action=='limit' else action:value})
-            return await self.reply(update,'Sweep · Updated')
+            return await self.reply(update,'sweep · updated')
         if action in ('spam','all'):
             if cfg['mode']!='on':raise ValueError('Use /guard on before starting a sweep')
             scan=await self.store.query('SELECT * FROM scans WHERE chat=?',(chat,),one=True)
@@ -908,7 +908,7 @@ class Sentinel:
                 token=secrets.token_hex(4)
                 await self.store.execute('INSERT OR REPLACE INTO plans VALUES (?,?,?,?,?)',(chat,token,user,action,time.time()+300))
                 count=await self.store.query('SELECT count(*) n FROM messages WHERE chat=? AND gone=0',(chat,),one=True)
-                return await self.reply(update,f'<b>Sweep · Preview</b>\nMode: {action} · Indexed: {count["n"]}\nOldest first · {cfg["pace"]}s/message · {cfg["hourly"]}/hour\nKeep latest {cfg["keep"]} + last 24h in all mode; pinned/service protected.\nConfirm within 5m: <code>/sweep {action} {token}</code>')
+                return await self.reply(update,f'<b>Sweep · preview</b>\nmode: {action} · indexed: {count["n"]}\noldest first · {cfg["pace"]}s/message · {cfg["hourly"]}/hour\nkeep latest {cfg["keep"]} + last 24h in all mode; pinned/service protected\nconfirm within 5m: <code>/sweep {action} {token}</code>')
             plan=await self.store.query('SELECT * FROM plans WHERE chat=?',(chat,),one=True)
             if len(args)!=2 or not plan or plan['expires']<time.time() or plan['uid']!=user or plan['mode']!=action or not secrets.compare_digest(plan['token'],args[1]):
                 raise ValueError('Expired or invalid preview. Run /sweep '+action)
@@ -916,23 +916,23 @@ class Sentinel:
             if not remote['can_delete']:raise PermissionError('Give the companion account delete-message permission.')
             await self.store.execute('DELETE FROM plans WHERE chat=?',(chat,))
             await self.store.execute("INSERT OR REPLACE INTO sweeps(chat,state,mode) VALUES (?,'running',?)",(chat,action))
-            return await self.reply(update,'Sweep · Running\n/sweep stop pauses the queue.')
+            return await self.reply(update,'sweep · running\n/sweep stop pauses the queue')
         if action!='status':raise ValueError('Use /sweep spam|all|stop|status|pace|keep|limit')
         row=await self.store.query('SELECT * FROM sweeps WHERE chat=?',(chat,),one=True)
-        return await self.reply(update,'<b>Sweep</b>\n'+(f'{esc(row["state"])} · {esc(row["mode"])}\nDeleted: {row["deleted"]} · Missing: {row["missing"]}\n{esc(row["error"])}' if row else 'Not started'))
+        return await self.reply(update,'<b>Sweep</b>\n'+(f'{esc(row["state"])} · {esc(row["mode"])}\nDeleted: {row["deleted"]} · missing: {row["missing"]}\n{esc(row["error"])}' if row else 'not started'))
 
     async def callback(self, update, context):
         query=update.callback_query
         if not query or not query.message:return
         if not await self.authorize(update):
-            await query.answer('Administrators only.',show_alert=True);return
+            await query.answer('admins only',show_alert=True);return
         mode=query.data.split(':',1)[-1]
         if mode not in ('on','off','watch'):return
         async with self.command_lock:
             cfg=await self.set_config(query.message.chat.id,mode=mode)
             _,rules=await self.config(query.message.chat.id,fresh=True)
-        await query.answer('Guard · '+mode)
-        await query.edit_message_text(guard_card(cfg,rules,'Saved · mode: '+mode),parse_mode='HTML')
+        await query.answer('guard · '+mode)
+        await query.edit_message_text(guard_card(cfg,rules,'saved · mode: '+mode),parse_mode='HTML')
 
 
 def install(app, service):

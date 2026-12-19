@@ -351,8 +351,8 @@ class Maintenance:
             last = self.state['last']
             await self.r.say(update, card('storage',
                 human(self.free_bytes)+' free; automatic cleanup '+('on' if self.enabled else 'off')+'.',
-                'cycle every 30 minutes; '+str(self.state['total_removed'])+' temporary folders removed in total.',
-                (str(last.get('removed',0))+' removed in the last pass; '+human(last.get('bytes_freed',0))+' of temporary data.') if last else 'waiting for the first check.'))
+                'cycle every 30 minutes; '+str(self.state['total_removed'])+' temporary folders removed in total',
+                (str(last.get('removed',0))+' removed in the last pass; '+human(last.get('bytes_freed',0))+' of temporary data') if last else 'waiting for the first check'))
         raise ApplicationHandlerStop
 
 

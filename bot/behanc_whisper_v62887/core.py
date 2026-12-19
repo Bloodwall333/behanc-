@@ -570,12 +570,12 @@ class Whisper:
             return
         self.observe(update)
         if chat.type not in ('group', 'supergroup'):
-            await msg.reply_text('Use /ws in a group or @'+self.username+' @recipient message in inline mode.', do_quote=False)
+            await msg.reply_text('use /ws in a group or @'+self.username+' @recipient message in inline mode', do_quote=False)
             raise ApplicationHandlerStop
         args = list(getattr(context, 'args', []) or [])
         # Anything after the target in a public /ws command would be leaked.
         if len(args) > 1:
-            await msg.reply_text('Do not write a whisper in a public command. Use inline mode: @'+self.username+' @recipient message.', do_quote=False)
+            await msg.reply_text('do not write a whisper in a public command\n\nuse inline mode: @'+self.username+' @recipient message', do_quote=False)
             raise ApplicationHandlerStop
         replying = getattr(msg, 'reply_to_message', None)
         target_user = getattr(replying, 'from_user', None) if replying else None
@@ -588,7 +588,7 @@ class Whisper:
         else:
             resolved = await self.resolve_async(args[0], group=int(chat.id)) if args else None
             if not resolved or resolved[0] == user.id:
-                await msg.reply_text('Reply to a member with /ws, or use /ws @username. You can also use @'+self.username+' @username message directly.', do_quote=False)
+                await msg.reply_text('reply to someone w/ /ws, or /ws @username\n\nor just use @'+self.username+' @username message directly', do_quote=False)
                 raise ApplicationHandlerStop
             recipient_id, recipient_label = resolved
             inline_target = recipient_label + ' ' if recipient_label.startswith('@') and USERNAME_RE.fullmatch(recipient_label) else None
@@ -604,7 +604,7 @@ class Whisper:
         kb = InlineKeyboardMarkup([[
             _button('Send for ' + recipient_label, style='success', switch_inline_query_current_chat=query_prefix)
         ]])
-        await msg.reply_text('Send for ' + recipient_label + '. Write the whisper in the inline field and select the result. Maximum 200 characters.', reply_markup=kb, do_quote=False)
+        await msg.reply_text('send for ' + recipient_label + '. Write the whisper in the inline field and select the result\n\nmaximum 200 characters', reply_markup=kb, do_quote=False)
         raise ApplicationHandlerStop
 
     async def inline(self, update, context):
@@ -767,28 +767,28 @@ class Whisper:
             return
         row = await self.db.get(ident)
         if row and row['status'] == 'read':
-            await callback.answer('Whisper already read and removed.', show_alert=True)
+            await callback.answer('whisper already read and removed', show_alert=True)
             return
         if not row or row['status'] != 'ready':
-            await callback.answer('Whisper expired.', show_alert=True)
+            await callback.answer('whisper expired', show_alert=True)
             return
         if row['locked'] and user.id not in (row['recipient'], row['sender']):
-            await callback.answer('Only the recipient can read this whisper.', show_alert=True)
+            await callback.answer('only the recipient can read this whisper', show_alert=True)
             return
         if len(row['body']) > DIRECT_MAX_CHARS:
-            await callback.answer('Legacy whisper too long for private alert. Please resend with 200 characters or less.', show_alert=True)
+            await callback.answer('that whisper is too long...\n\nresend w/ 200 chars or less', show_alert=True)
             return
         lock = self.sendlocks.setdefault(ident, asyncio.Lock())
         async with lock:
             row = await self.db.get(ident)
             if row and row['status'] == 'read':
-                await callback.answer('Whisper already read and removed.', show_alert=True)
+                await callback.answer('whisper already read and removed', show_alert=True)
                 return
             if not row or row['status'] != 'ready':
-                await callback.answer('Whisper expired.', show_alert=True)
+                await callback.answer('whisper expired', show_alert=True)
                 return
             if row['locked'] and user.id not in (row['recipient'], row['sender']):
-                await callback.answer('Only the recipient can read this whisper.', show_alert=True)
+                await callback.answer('only the recipient can read this whisper', show_alert=True)
                 return
             try:
                 await callback.answer(row['body'], show_alert=True, cache_time=0)
@@ -812,12 +812,12 @@ class Whisper:
             return
         m=re.fullmatch(r'bw87:([rlck]):([A-Za-z0-9_-]{20,30})',q.data)
         if not m:
-            await q.answer('Invalid whisper.',show_alert=False)
+            await q.answer('invalid whisper',show_alert=False)
             raise ApplicationHandlerStop
         action,ident=m.groups()
         row=await self.db.get(ident)
         if not row:
-            await q.answer('Whisper expired.',show_alert=False)
+            await q.answer('whisper expired',show_alert=False)
             raise ApplicationHandlerStop
         if getattr(q,'inline_message_id',None):
             await self.db.save_inline(ident,q.inline_message_id)
@@ -826,12 +826,12 @@ class Whisper:
             await self.deliver_by_token(ident,user,callback=q)
             raise ApplicationHandlerStop
         if user.id!=row['sender']:
-            await q.answer('Only the sender can change the lock.',show_alert=False)
+            await q.answer('only the sender can change the lock',show_alert=False)
             raise ApplicationHandlerStop
         if action=='l':
             if row['locked']:
                 self.pending_confirmation.add((ident,user.id))
-                await q.answer('Confirm only if others may read this whisper.',show_alert=False)
+                await q.answer('confirm only if others may read this whisper',show_alert=False)
                 try:
                     await q.edit_message_reply_markup(reply_markup=_keyboard(row,confirm_unlock=True))
                 except (BadRequest,RetryAfter):
@@ -846,17 +846,17 @@ class Whisper:
                     pass
         elif action=='k':
             self.pending_confirmation.discard((ident,user.id))
-            await q.answer('Kept private.',show_alert=False)
+            await q.answer('kept private',show_alert=False)
             try: await q.edit_message_reply_markup(reply_markup=_keyboard(row))
             except (BadRequest,RetryAfter): pass
         elif action=='c':
             if (ident,user.id) not in self.pending_confirmation:
-                await q.answer('Unlock was not requested.',show_alert=False)
+                await q.answer('unlock was not requested',show_alert=False)
                 raise ApplicationHandlerStop
             self.pending_confirmation.discard((ident,user.id))
             await self.db.set_lock(ident,user.id,False)
             revised=await self.db.get(ident)
-            await q.answer('Unlocked. Others can now read privately.',show_alert=False)
+            await q.answer('unlocked\n\nothers can now read privately',show_alert=False)
             try: await self._edit_card(revised,q)
             except (BadRequest,RetryAfter): pass
         raise ApplicationHandlerStop

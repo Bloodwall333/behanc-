@@ -201,7 +201,7 @@ class Commands:
                 await self.r.s.db.execute('UPDATE groups SET active=0,enabled=0,news_enabled=0,games_enabled=0 WHERE chat_id=?', (cid,))
                 await self.r.s.db.execute('UPDATE content_settings SET enabled=0 WHERE chat_id=?', (cid,))
                 await self.r.store.audit(cid, self.r.owner, 'group revoked')
-            await self.r.say(update, card('group access revoked', str(cid), 'history and credentials were preserved.'))
+            await self.r.say(update, card('group access revoked', str(cid), 'history and credentials were preserved'))
             return
         if len(args) not in (1, 2) or not _GROUP.fullmatch(args[0]):
             raise PublicError('use p group_id or p group_id language')
@@ -228,7 +228,7 @@ class Commands:
             rows = [r['command'] + ': ' + r['state'] for r in report['commands']]
             for i in range(0, len(rows), 70):
                 await self.r.say(update, card('module access', html.escape('\n'.join(rows[i:i+70])),
-                    'registered means installed. external services and live playback need their own request.'))
+                    'registered means installed. external services and live playback need their own request'))
         else:
             await self.r.say(update, summary(report))
 
@@ -309,7 +309,7 @@ class Commands:
                 except Exception as exc:
                     self.r.index.capture('ivm.optional_group_statistics', exc, cid)
             link = '<a href="tg://user?id=' + str(uid) + '">open profile</a>'
-            report = card('account capture', *fields, link + '. membership verified in this group.')
+            report = card('account capture', *fields, link + '. membership verified in this group')
             delivering = True
             await processing.edit_text(report, parse_mode='HTML')
         except PublicError as exc:
@@ -322,7 +322,7 @@ class Commands:
                 raise
             ref = self.r.index.capture('ivm.capture', exc, cid)
             if processing:
-                await processing.edit_text('capture unavailable.\nreference ' + ref)
+                await processing.edit_text('capture unavailable\nreference ' + ref)
             else:
                 raise
         finally:
@@ -375,7 +375,7 @@ class Commands:
         from ..ui import text as T
         total = int(rows[0]['total'])
         await self.r.say(update, T.mod_action(target.user.full_name, 'warned', reason=reason,
-            count_=T.count(total, 'active warning'), nxt='Remove the latest one with /unwarn.'))
+            count_=T.count(total, 'active warning'), nxt='remove the latest one with /unwarn'))
 
     async def cmd_unwarn(self, update, args):
         chat = await self.admin(update, 'can_restrict_members')
@@ -389,7 +389,7 @@ class Commands:
             await self.r.store.execute('UPDATE warnings SET active=0 WHERE id=? AND chat_id=?', (rows[0]['id'], chat.id))
             await self.r.store.audit(chat.id, update.effective_user.id, 'warning removed', uid)
         from ..ui import text as T
-        await self.r.say(update, T.blocks('The latest warning was removed.', 'See what is left with /warnings.'))
+        await self.r.say(update, T.blocks('the latest warning was removed', 'see what is left with /warnings'))
 
     async def cmd_warnings(self, update, args):
         chat = self.group(update)
@@ -401,10 +401,10 @@ class Commands:
         rows = await self.r.store.query('SELECT reason,at FROM warnings WHERE chat_id=? AND user_id=? AND active=1 ORDER BY id DESC LIMIT 20', (chat.id, uid))
         from ..ui import text as T
         if not rows:
-            return await self.r.say(update, T.Raw('There are no active warnings here.'))
+            return await self.r.say(update, T.Raw('there are no active warnings here'))
         who = 'You have' if uid == update.effective_user.id else 'This member has'
-        await self.r.say(update, T.blocks(f'{who} {T.count(len(rows), "active warning")}' + (' (latest 20 shown).' if len(rows) == 20 else '.'),
-            T.bullets('Most recent first', [f'{stamp(r["at"])}, {r["reason"]}' for r in rows])))
+        await self.r.say(update, T.blocks(f'{who} {T.count(len(rows), "active warning")}' + (' (latest 20 shown)' if len(rows) == 20 else '.'),
+            T.bullets('most recent first', [f'{stamp(r["at"])}, {r["reason"]}' for r in rows])))
 
     async def cmd_note(self, update, args):
         chat = self.group(update)
@@ -452,7 +452,7 @@ class Commands:
             await self.r.store.execute('INSERT OR REPLACE INTO notes VALUES(?,?,?,?,?)',
                 (chat.id, '_rules', text, update.effective_user.id, int(time.time())))
             await self.r.store.audit(chat.id, update.effective_user.id, 'rules updated')
-            await self.r.say(update, card('group rules saved', 'use rules to read the current version.'))
+            await self.r.say(update, card('group rules saved', 'use rules to read the current version'))
             return
         rows = await self.r.store.query('SELECT body FROM notes WHERE chat_id=? AND name=?', (chat.id, '_rules'))
         await self.r.say(update, card('group rules', html.escape(rows[0]['body']) if rows else 'no rules have been saved'), preserve=True)
@@ -468,7 +468,7 @@ class Commands:
         if result is not True:
             raise RuntimeError('telegram did not confirm pin action')
         detail = await self.confirmed_audit(chat.id, update.effective_user.id, 'message unpinned' if remove else 'message pinned', reply.message_id)
-        await self.r.say(update, card('message unpinned' if remove else 'message pinned', 'telegram confirmed the change.', detail))
+        await self.r.say(update, card('message unpinned' if remove else 'message pinned', 'telegram confirmed the change', detail))
 
     async def cmd_pin(self, update, args):
         await self.pin(update, args)
@@ -519,7 +519,7 @@ class Commands:
                 await self.r.store.execute('DELETE FROM permissions WHERE chat_id=? AND category=?', (chat.id, category))
             detail = await self.confirmed_audit(chat.id, update.effective_user.id, 'permissions restored' if restore else 'permissions restricted', detail=category)
         await self.r.say(update, card('permissions restored' if restore else 'permissions restricted', category,
-            'telegram confirmed the change.', detail))
+            'telegram confirmed the change', detail))
 
     async def cmd_glock(self, update, args):
         await self.permissions(update, args)
@@ -540,7 +540,7 @@ class Commands:
         text = '\n\n'.join(html.escape(r['ref'] + '\n' + r['area'] + '\n' + r['kind']) + '\n' + str(r['hits']) + ' occurrences\n' + stamp(r['last_at']) for r in rows)
         await self.r.say(update, card('incident index', text or 'no indexed incident',
             f'queue {self.r.index.queue.qsize()}\ndropped {self.r.index.dropped}\npersistence failures {self.r.index.failed}',
-            'use incident reference to inspect a local occurrence.'))
+            'use incident reference to inspect a local occurrence'))
 
     async def cmd_incident(self, update, args):
         self.owner_dm(update)
@@ -563,7 +563,7 @@ class Commands:
         self.owner_dm(update)
         await self.r.say(update, card('behanc', 'source behanc\nunified interface ' + VERSION,
             str(len(registered(self.r.app))) + ' registered commands',
-            'source identity and interface only. credentials and installed module history are preserved.'))
+            'source identity and interface only. credentials and installed module history are preserved'))
 
     def voice_group(self, update):
         chat = self.group(update)
@@ -593,7 +593,7 @@ class Commands:
             ref = self.r.index.capture('voice.last_reason', str(info['last_reason']), update.effective_chat.id)
             fields.append('diagnostic reference ' + ref)
         await self.r.say(update, card('call overview', '; '.join(fields) + '.',
-            'local engine status does not measure audio reception or remote video quality.'))
+            "local engine status doesn't measure audio reception or remote video quality"))
 
     async def music_overview(self, update, args, *, queue=False):
         self.voice_group(update)

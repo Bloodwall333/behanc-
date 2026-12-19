@@ -32,7 +32,7 @@ class PrivateTransfers:
             self.rejected += 1
             message = update.effective_message
             if message and self.s.gate.allow(('be52_upload_busy', message.chat.id), 1, 15):
-                await message.reply_text('Screen · busy\nA private transfer is already running.')
+                await message.reply_text('screen · busy\na private transfer is already running')
             return
         # CallbackContext.args may be changed by later handler groups. A
         # shallow private copy preserves shared bot/chat data and isolates args.

@@ -214,7 +214,7 @@ def install_music(namespace):
                 failures.append(code or type(exc).__name__)
             except (ValueError, TypeError):
                 failures.append('INVALID_METADATA')
-        raise MusicError('No matching public track was found on YouTube or SoundCloud. Try a more specific title or a direct track URL.')
+        raise MusicError('no matching public track was found on YouTube or SoundCloud\n\ntry a more specific title or a direct track URL')
 
     lookup._v578 = True
     klass.lookup = lookup

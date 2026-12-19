@@ -68,23 +68,23 @@ class MusicError(ValueError):
 def source_query(text: str) -> str:
     value = (text or '').strip()
     if not value or len(value) > 240 or '\x00' in value or '\n' in value:
-        raise MusicError('Provide a song name or a supported YouTube/SoundCloud URL (max 240 characters).')
+        raise MusicError('provide a song name or a supported YouTube/SoundCloud URL (max 240 characters)')
     if re.match(r'^[a-zA-Z][\w+.-]*:', value) or value.startswith('//'):
         parsed = urlsplit(value)
         if parsed.scheme != 'https' or not public_url(value) or (parsed.hostname or '').lower() not in _HOSTS:
-            raise MusicError('Only public HTTPS YouTube and SoundCloud links are supported.')
+            raise MusicError('only public HTTPS YouTube and SoundCloud links are supported')
         return value
     if '/' in value and (value.startswith('www.') or value.startswith('youtube.') or value.startswith('soundcloud.')):
-        raise MusicError('Use a full HTTPS music URL.')
+        raise MusicError('use a full HTTPS music URL')
     return 'ytsearch3:' + value
 
 
 def safe_meta_url(value: str) -> str:
     if not isinstance(value, str):
-        raise MusicError('The selected source did not provide a playable URL.')
+        raise MusicError("the selected source didn't provide a playable URL")
     parsed = urlsplit(value)
     if parsed.scheme != 'https' or not public_url(value) or (parsed.hostname or '').lower() not in _HOSTS:
-        raise MusicError('The selected music source is not an approved public URL.')
+        raise MusicError("the selected music source isn't an approved public URL")
     return value
 
 
@@ -107,7 +107,7 @@ async def _command(args: list[str], *, timeout: int, cwd: Path | None = None) ->
             cwd=str(cwd) if cwd else None, start_new_session=True,
             env=dict(child_environment(), PYTHONPATH=str(Path(__file__).resolve().parent.parent)))
     except (OSError, FileNotFoundError) as exc:
-        raise MusicError('Cannot start yt-dlp. Install the music dependencies first.') from exc
+        raise MusicError("can't start yt-dlp\n\ninstall the music dependencies first") from exc
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout)
     except (asyncio.TimeoutError, asyncio.CancelledError):
@@ -118,11 +118,11 @@ async def _command(args: list[str], *, timeout: int, cwd: Path | None = None) ->
         await proc.communicate()
         raise
     if len(out) > MAX_JSON and '--dump-single-json' in args:
-        raise MusicError('The music provider returned an oversized metadata response.')
+        raise MusicError('the music provider returned an oversized metadata response')
     if proc.returncode:
         diagnostic = err.decode(errors='replace')[-550:]
         LOG.warning('Music source failure: %s', diagnostic.replace('\n', ' ')[:300])
-        raise MusicError('The track is unavailable, restricted, or the provider refused the request. Try another link.')
+        raise MusicError('the track is unavailable, restricted, or the provider refused the request\n\ntry another link')
     return out
 
 
@@ -151,18 +151,18 @@ class MusicMedia:
                                  '--dump-single-json', '--skip-download', '--socket-timeout', '15',
                                  '--', source], timeout=15)
         except asyncio.TimeoutError as exc:
-            raise MusicError('Music search timed out.') from exc
+            raise MusicError('music search timed out') from exc
         try:
             info = json.loads(raw)
             info = _select_music_info(info)
             if not isinstance(info, dict):
-                raise MusicError('No matching song was found.')
+                raise MusicError("couldn't find that track")
             url = safe_meta_url(info.get('webpage_url') or info.get('original_url') or '')
             length = _track_seconds(info)
             if length == 0:
-                raise MusicError('The track length is unknown. Send another link or search by name.')
+                raise MusicError('the track length is unknown\n\nsend another link or search by name')
             if length > self.max_duration:
-                raise MusicError('Only tracks up to 10 minutes long can be played.')
+                raise MusicError('only tracks up to 10 minutes long can be played')
             title = str(info.get('track') or info.get('title') or 'Untitled')[:160]
             artist = str(info.get('artist') or info.get('uploader') or info.get('creator') or 'Unknown artist')[:110]
             thumb = info.get('thumbnail') or ''
@@ -172,7 +172,7 @@ class MusicMedia:
                          'SoundCloud' if 'soundcloud' in urlsplit(url).netloc else 'YouTube', requester)
         except (ValueError, TypeError, StopIteration, json.JSONDecodeError) as exc:
             if isinstance(exc, MusicError): raise
-            raise MusicError('Unable to interpret the track metadata.') from exc
+            raise MusicError("couldn't interpret the track metadata") from exc
 
     async def download_voice(self, track: Track, folder: Path):
         """Fast, lossless-of-source voice path: download best native audio.
@@ -193,17 +193,17 @@ class MusicMedia:
                                '-o', 'voice.%(ext)s', '--', safe_meta_url(track.url)],
                               timeout=90, cwd=folder)
             except asyncio.TimeoutError as exc:
-                raise MusicError('Native audio download timed out.') from exc
+                raise MusicError('native audio download timed out') from exc
             candidates = [item for item in folder.glob('voice.*')
                           if item.suffix.lower() in ('.m4a', '.mp4', '.webm', '.opus', '.ogg',
                                                      '.mp3', '.aac', '.flac', '.wav') and item.is_file()]
             if len(candidates) != 1 or not 0 < candidates[0].stat().st_size <= self.max_bytes:
-                raise MusicError('Source did not provide one supported audio-only file.')
+                raise MusicError("source didn't provide one supported audio-only file")
             # Reject bogus HTML files and unexpected audio-less containers.
             from .call_media import probe_media
             data = await probe_media(candidates[0])
             if not any(item.get('codec_type') == 'audio' for item in data.get('streams', [])):
-                raise MusicError('Native media file does not contain an audio stream.')
+                raise MusicError("native media file doesn't contain an audio stream")
             return candidates[0]
 
     async def download(self, track: Track, folder: Path):
@@ -219,12 +219,12 @@ class MusicMedia:
                                '-o', 'track.%(ext)s', '--', safe_meta_url(track.url)],
                               timeout=200, cwd=folder)
             except asyncio.TimeoutError as exc:
-                raise MusicError('Audio download timed out.') from exc
+                raise MusicError('audio download timed out') from exc
             files = list(folder.glob('track.mp3'))
             if not files or not files[0].is_file() or files[0].stat().st_size == 0:
-                raise MusicError('The provider did not supply a usable MP3 file.')
+                raise MusicError("the provider didn't supply a usable MP3 file")
             if files[0].stat().st_size > self.max_bytes:
-                raise MusicError('The audio exceeds the safe Telegram upload limit.')
+                raise MusicError('the audio exceeds the safe Telegram upload limit')
             return files[0]
 
     async def artwork(self, track: Track, folder: Path):
@@ -277,7 +277,7 @@ def _be57_artwork_sync(raw, folder):
         try:
             with Image.open(io.BytesIO(raw)) as image:
                 if max(image.size)>4096 or image.width*image.height>12_000_000:
-                    raise MusicError('Album artwork dimensions exceed limit.')
+                    raise MusicError('album artwork dimensions exceed limit')
                 image.verify()
             with Image.open(io.BytesIO(raw)) as image:
                 canvas=ImageOps.fit(image.convert('RGB'), (900,900), method=Image.Resampling.LANCZOS)

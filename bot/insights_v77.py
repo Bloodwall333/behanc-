@@ -245,7 +245,7 @@ def install(app, service):
             await _send(update, context, await render(ui.group_stats, chat.title or 'group', data, photo), 'stats.jpg')
         except Exception as exc:
             LOG.warning('/stats failed | cause=%s', type(exc).__name__)
-            await _reply(update, 'stats are not available right now')
+            await _reply(update, "stats aren't available rn")
 
     async def streak(update, context):
         if not _in_group(update):
@@ -259,7 +259,7 @@ def install(app, service):
             await _send(update, context, await render(ui.streak, user.full_name, user.username, data, photo), 'streak.jpg')
         except Exception as exc:
             LOG.warning('/streak failed | cause=%s', type(exc).__name__)
-            await _reply(update, 'streak is not available right now')
+            await _reply(update, "streak isn't available rn")
 
     async def post_recap(bot, chat_id, title, reply_to=None):
         db = _db(service)
@@ -298,16 +298,16 @@ def install(app, service):
             await post_recap(context.bot, chat.id, chat.title, update.effective_message)
         except Exception as exc:
             LOG.warning('/recap failed | cause=%s', type(exc).__name__)
-            await _reply(update, 'recap is not available right now')
+            await _reply(update, "recap isn't available rn")
 
     async def status(update, context):
         if not await is_admin(update) and update.effective_chat and update.effective_chat.type != 'private':
-            return await _reply(update, 'group administrators only')
+            return await _reply(update, 'admins only')
         try:
             await _send(update, context, await render(ui.bot_status, status_data(service)), 'status.jpg')
         except Exception as exc:
             LOG.warning('/status failed | cause=%s', type(exc).__name__)
-            await _reply(update, 'status is not available right now')
+            await _reply(update, "status isn't available rn")
 
     async def sunday(context):
         try:

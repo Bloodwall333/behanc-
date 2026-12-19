@@ -111,4 +111,4 @@ def summary(report):
         'text, photo, video, audio, files and polls permitted for this administrator bot',
         'call transport configured; live playback requires a call test' if report['voice_configured'] else 'call transport unavailable in this group',
         'permissions to complete\n' + '\n'.join(missing) if missing else 'all inspected administrator rights are present',
-        'use access for the complete module check. scheduled publications keep their current settings.')
+        'use access for the complete module check. scheduled publications keep their current settings')
