@@ -50,7 +50,7 @@ COMMANDS: tuple[C, ...] = (
     C('gen', 'Media', 'Edit a replied image with an AI prompt', False),
     C('fig', 'Media', 'Build a sticker collection from group media', False),
     C('download', 'Media', 'Download a public media link', True),
-    C('via', 'Media', 'Download a link with a live percent', True),
+    C('via', 'Media', 'Download a link with a live percent', False),
     C('dw', 'Media', 'Download public media with the second downloader', True),
     C('strstatus', 'Media', 'Show the status of the MP3 extraction job', True),
     C('strcancel', 'Media', 'Cancel the MP3 extraction job', True),
