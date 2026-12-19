@@ -387,12 +387,7 @@ def register(app, service):
             with contextlib.suppress(TelegramError):
                 await bot.send_message(chat.id, text, reply_to_message_id=msg.message_id,
                                        allow_sending_without_reply=True)
-        if os.getenv('MG52_DW_ADMIN_ONLY', '1') != '0':
-            try:
-                await service.require_admin(user.id, chat.id)
-            except (PermissionError, ValueError):
-                await say('admins only')
-                return
+        # /via is open to every member; the shared one-download lock keeps it light.
         raw = context.args[0] if context.args else ''
         if not raw and msg.reply_to_message:
             words = (msg.reply_to_message.text or msg.reply_to_message.caption or '').split()
