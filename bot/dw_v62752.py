@@ -401,7 +401,7 @@ def register(app, service):
         try:
             url = safe_link(raw)
         except ValueError:
-            await say('/via link\n\nor reply to a message with a link')
+            await say('/via link\nor reply to a message with a link')
             return
         now = time.monotonic()
         _cleanup_old_recent(now)
@@ -410,7 +410,7 @@ def register(app, service):
             await say('easy, wait a few seconds')
             return
         if _SLOT.locked():
-            await say('one download at a time\n\ntry again in a bit')
+            await say('one download at a time\ntry again in a bit')
             return
         _RECENT[key] = now
         try:
@@ -452,7 +452,7 @@ def register(app, service):
                         tail = 'file is too big'
                     else:
                         tail = 'link might be private or dead'
-                    await say("couldn't grab that one\n\n" + tail)
+                    await say("couldn't grab that one\n" + tail)
         context.application.create_task(job(), name=f'via_{chat.id}_{msg.message_id}')
     app.add_handler(CommandHandler('dw', dw))
     app.add_handler(CommandHandler('via', via))
@@ -462,7 +462,7 @@ def register(app, service):
 _LINK_RE = re.compile(r'https?://\S+')
 _PENDING: dict[str, tuple[str, float]] = {}
 _INFLIGHT: set[int] = set()
-_FAIL = "couldn't grab that one\n\nlink might be private or dead"
+_FAIL = "couldn't grab that one\nlink might be private or dead"
 _PHOTO = ('.jpg', '.jpeg', '.png', '.webp')
 
 
@@ -536,7 +536,7 @@ def _register_inline(app, service):
             with contextlib.suppress(TelegramError):
                 await bot.edit_message_text(text, inline_message_id=iid, reply_markup=None)
         if uid in _INFLIGHT:
-            await fail("one at a time\n\nwait for your last download")
+            await fail("one at a time\nwait for your last download")
             return
         _INFLIGHT.add(uid)
         pct = _InlinePercent(bot, iid)
@@ -556,32 +556,29 @@ def _register_inline(app, service):
                             # shortcut: MTProto path returns no Bot API file_id, so big files stay /via-only.
                             raise DownloadFailure('size')
                         await pct(95)
-                        store = int(os.getenv('BEHANC_VIA_STORAGE_CHAT') or service.voice.cfg.chat_id)
                         suffix = path.suffix.lower()
                         with path.open('rb') as f:
-                            kw = dict(chat_id=store, disable_notification=True, read_timeout=120, write_timeout=180)
+                            kw = dict(chat_id=uid, read_timeout=120, write_timeout=180)
                             if suffix in _PHOTO:
-                                sent = await bot.send_photo(photo=f, **kw)
-                                media = InputMediaPhoto(sent.photo[-1].file_id)
+                                await bot.send_photo(photo=f, **kw)
                             elif suffix == '.mp4':
-                                sent = await bot.send_video(video=f, supports_streaming=True, **kw)
-                                media = InputMediaVideo(sent.video.file_id, supports_streaming=True)
+                                await bot.send_video(video=f, supports_streaming=True, **kw)
                             else:
-                                sent = await bot.send_document(document=f, filename=path.name, **kw)
-                                media = InputMediaDocument(sent.document.file_id)
+                                await bot.send_document(document=f, filename=path.name, **kw)
                     with contextlib.suppress(TelegramError):
-                        await sent.delete()
-                    await bot.edit_message_media(media=media, inline_message_id=iid, reply_markup=None)
+                        await bot.edit_message_text('sent to your dm', inline_message_id=iid, reply_markup=None)
                     LOG.info('VIA inline | delivered | requester=%s', uid)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 LOG.warning('VIA inline failed | %s: %s', type(exc).__name__, str(exc)[:200])
                 why = str(exc).lower() if isinstance(exc, DownloadFailure) else ''
-                if 'storage' in why:
-                    await fail("couldn't grab that one\n\nnot enough free space right now")
+                if any(k in str(exc).lower() for k in ('forbidden', 'chat not found', 'blocked')):
+                    await fail("open the bot in dm and press start first")
+                elif 'storage' in why:
+                    await fail("couldn't grab that one\nnot enough free space right now")
                 elif 'size' in why or 'limit' in why:
-                    await fail("couldn't grab that one\n\nfile is too big for inline, use /via")
+                    await fail("couldn't grab that one\nfile is too big for inline, use /via")
                 else:
                     await fail()
             finally:
