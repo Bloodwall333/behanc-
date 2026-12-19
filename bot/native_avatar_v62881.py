@@ -87,11 +87,11 @@ async def _download(bot, fid):
 
 
 def _pick(sizes):
-    # Cards draw avatars at <=240 px: the smallest size >=160 px downloads ~10x faster than 640 px.
+    # Cards draw avatars up to 240 px: take the smallest size >=320 px so they stay sharp.
     sizes = [s for s in sizes if getattr(s, 'file_id', None)]
     if not sizes:
         return None
-    big = [s for s in sizes if min(getattr(s, 'width', 0), getattr(s, 'height', 0)) >= 160]
+    big = [s for s in sizes if min(getattr(s, 'width', 0), getattr(s, 'height', 0)) >= 320]
     if big:
         return min(big, key=lambda s: s.width * s.height)
     return max(sizes, key=lambda s: getattr(s, 'width', 0) * getattr(s, 'height', 0))
