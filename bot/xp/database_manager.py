@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from collections import defaultdict
 import aiosqlite
+from ..sqlite_jobs import job
 from .xp_engine import calculate_level, award_xp, detect_level_up
 
 SCHEMA = """
@@ -61,17 +62,84 @@ CREATE TABLE IF NOT EXISTS xp_daily (
 CREATE TABLE IF NOT EXISTS xp_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 """
 
+
+
+def _invalidates(fn):
+    """Writers of xp_settings/xp_privacy drop the read cache again once committed."""
+    import functools
+    @functools.wraps(fn)
+    async def call(self,*args,**kwargs):
+        try:
+            return await fn(self,*args,**kwargs)
+        finally:
+            self._cache.clear()
+    return call
+
+def _accept_tx(c,chat_id,user_id,message_id,name,username,t,fingerprint,media,media_kind,antispam,announce):
+    c.execute('BEGIN IMMEDIATE')
+    try:
+        if c.execute('INSERT OR IGNORE INTO xp_events VALUES (?,?,?,?,?)',
+                     (chat_id,user_id,message_id,t,0)).rowcount == 0:
+            c.commit()
+            return {'accepted':False,'reason':'duplicate'}
+        previous = c.execute('SELECT * FROM xp_users WHERE chat_id=? AND user_id=?',(chat_id,user_id)).fetchone()
+        # Reject rapid messages and identical adjacent content within 90 sec.
+        if previous and antispam and (
+            t - int(previous['last_at']) < 2 or
+            (fingerprint == previous['last_fingerprint'] and t - int(previous['fingerprint_at']) < 90)
+        ):
+            c.commit()
+            return {'accepted':False,'reason':'rate_or_repetition'}
+        before = int(previous['messages']) if previous else 0
+        after = before + 1
+        lvl = calculate_level(after)
+        xp = award_xp(after)
+        if previous:
+            c.execute('''UPDATE xp_users SET name=?,username=?, messages=?,xp=?,level=?,media=media+?,
+                partial=?,last_at=?,last_fingerprint=?,fingerprint_at=? WHERE chat_id=? AND user_id=?''',
+                (name,username,after,xp,lvl,int(media),after%5,t,fingerprint,t,chat_id,user_id))
+        else:
+            c.execute('''INSERT INTO xp_users
+                (chat_id,user_id,name,username,messages,xp,level,media,partial,first_at,last_at,last_fingerprint,fingerprint_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                (chat_id,user_id,name,username,after,xp,lvl,int(media),after%5,t,t,fingerprint,t))
+        c.execute('UPDATE xp_events SET accepted=1 WHERE chat_id=? AND user_id=? AND message_id=?',
+                  (chat_id,user_id,message_id))
+        if media_kind in ('photo','video','audio','voice','document','animation','video_note'):
+            c.execute('''INSERT INTO xp_media_categories VALUES(?,?,?,1)
+                ON CONFLICT(chat_id,user_id,kind) DO UPDATE SET count=count+1''',
+                (chat_id,user_id,media_kind))
+        day = time.strftime('%Y-%m-%d',time.gmtime(t))
+        c.execute('''INSERT INTO xp_daily VALUES(?,?,?,1) ON CONFLICT(chat_id,user_id,day)
+            DO UPDATE SET messages=messages+1''',(chat_id,user_id,day))
+        levels=detect_level_up(before,after)
+        for reached in levels:
+            c.execute('INSERT OR IGNORE INTO xp_levels VALUES(?,?,?,?)',(chat_id,user_id,reached,t))
+        if announce and levels:
+            # One notification for the final level; do not repeat intermediate levels.
+            c.execute('''INSERT OR IGNORE INTO xp_notifications
+                (chat_id,user_id,level,state,created_at) VALUES (?,?,?,'pending',?)''',
+                (chat_id,user_id,levels[-1],t))
+        c.commit()
+        return {'accepted':True,'messages':after,'xp':xp,'level':lvl,'levels':levels,
+                'partial':after%5,'xp_awarded':xp-award_xp(before)}
+    except BaseException:
+        c.rollback()
+        raise
+
 class XPDatabase:
     def __init__(self, path):
         self.path = Path(path)
         self.db = None
         self.lock = asyncio.Lock()
+        self._cache = {}
 
     async def open(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.db = await aiosqlite.connect(self.path, timeout=3)
         self.db.row_factory = aiosqlite.Row
         await self.db.execute('PRAGMA journal_mode=WAL')
+        await self.db.execute('PRAGMA synchronous=NORMAL')  # no fsync per message commit
         await self.db.execute('PRAGMA busy_timeout=2000')
         await self.db.execute('PRAGMA foreign_keys=ON')
         await self.db.executescript(SCHEMA)
@@ -108,13 +176,26 @@ class XPDatabase:
             self.db = None
 
     async def settings(self, chat_id):
+        # Read on every message: cached, dropped by every writer below (one process owns this DB).
+        hit = self._cache.get(('s', chat_id))
+        if hit and hit[0] > time.monotonic():
+            return dict(hit[1])
         async with self.db.execute('SELECT * FROM xp_settings WHERE chat_id=?',(chat_id,)) as cur:
             row = await cur.fetchone()
-        return dict(row) if row else dict(enabled=1,announce=1,telegraph=1,image_ranking=1,antispam=1)
+        value = dict(row) if row else dict(enabled=1,announce=1,telegraph=1,image_ranking=1,antispam=1)
+        self._remember(('s', chat_id), value)
+        return dict(value)
 
+    def _remember(self, key, value):
+        if len(self._cache) > 4096:
+            self._cache.clear()
+        self._cache[key] = (time.monotonic() + 60, value)
+
+    @_invalidates
     async def set_setting(self, chat_id, key, value):
         if key not in {'enabled','announce','telegraph','image_ranking','antispam'}:
             raise ValueError('unknown option')
+        self._cache.pop(('s', chat_id), None)
         async with self.lock:
             await self.db.execute('INSERT OR IGNORE INTO xp_settings(chat_id) VALUES (?)',(chat_id,))
             await self.db.execute(f'UPDATE xp_settings SET {key}=? WHERE chat_id=?',(int(bool(value)),chat_id))
@@ -126,61 +207,9 @@ class XPDatabase:
         """Commit dedup and XP in one transaction; return level-up decision."""
         t = max(1,int(timestamp))
         async with self.lock:
-            await self.db.execute('BEGIN IMMEDIATE')
-            try:
-                cursor = await self.db.execute(
-                    'INSERT OR IGNORE INTO xp_events VALUES (?,?,?,?,?)',
-                    (chat_id,user_id,message_id,t,0))
-                if cursor.rowcount == 0:
-                    await self.db.commit()
-                    return {'accepted':False,'reason':'duplicate'}
-                async with self.db.execute('SELECT * FROM xp_users WHERE chat_id=? AND user_id=?',
-                                           (chat_id,user_id)) as cur:
-                    previous = await cur.fetchone()
-                # Reject rapid messages and identical adjacent content within 90 sec.
-                if previous and antispam and (
-                    t - int(previous['last_at']) < 2 or
-                    (fingerprint == previous['last_fingerprint'] and t - int(previous['fingerprint_at']) < 90)
-                ):
-                    await self.db.commit()
-                    return {'accepted':False,'reason':'rate_or_repetition'}
-                before = int(previous['messages']) if previous else 0
-                after = before + 1
-                lvl = calculate_level(after)
-                xp = award_xp(after)
-                if previous:
-                    await self.db.execute('''UPDATE xp_users SET name=?,username=?, messages=?,xp=?,level=?,media=media+?,
-                        partial=?,last_at=?,last_fingerprint=?,fingerprint_at=? WHERE chat_id=? AND user_id=?''',
-                        (name,username,after,xp,lvl,int(media),after%5,t,fingerprint,t,chat_id,user_id))
-                else:
-                    await self.db.execute('''INSERT INTO xp_users
-                        (chat_id,user_id,name,username,messages,xp,level,media,partial,first_at,last_at,last_fingerprint,fingerprint_at)
-                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                        (chat_id,user_id,name,username,after,xp,lvl,int(media),after%5,t,t,fingerprint,t))
-                await self.db.execute('UPDATE xp_events SET accepted=1 WHERE chat_id=? AND user_id=? AND message_id=?',
-                                      (chat_id,user_id,message_id))
-                if media_kind in ('photo','video','audio','voice','document','animation','video_note'):
-                    await self.db.execute('''INSERT INTO xp_media_categories VALUES(?,?,?,1)
-                        ON CONFLICT(chat_id,user_id,kind) DO UPDATE SET count=count+1''',
-                        (chat_id,user_id,media_kind))
-                day = time.strftime('%Y-%m-%d',time.gmtime(t))
-                await self.db.execute('''INSERT INTO xp_daily VALUES(?,?,?,1) ON CONFLICT(chat_id,user_id,day)
-                    DO UPDATE SET messages=messages+1''',(chat_id,user_id,day))
-                levels=detect_level_up(before,after)
-                for reached in levels:
-                    await self.db.execute('INSERT OR IGNORE INTO xp_levels VALUES(?,?,?,?)',
-                                          (chat_id,user_id,reached,t))
-                if announce and levels:
-                    # One notification for the final level; do not repeat intermediate levels.
-                    await self.db.execute('''INSERT OR IGNORE INTO xp_notifications
-                        (chat_id,user_id,level,state,created_at) VALUES (?,?,?,'pending',?)''',
-                        (chat_id,user_id,levels[-1],t))
-                await self.db.commit()
-                return {'accepted':True,'messages':after,'xp':xp,'level':lvl,'levels':levels,
-                        'partial':after%5,'xp_awarded':xp-award_xp(before)}
-            except BaseException:
-                await self.db.rollback()
-                raise
+            # One writer-thread job (was ~12 thread hops per message); identical statements and transaction.
+            return await job(self.db,_accept_tx,chat_id,user_id,message_id,name,username,t,
+                             fingerprint,media,media_kind,antispam,announce)
 
     async def user(self, chat_id, user_id):
         async with self.db.execute('SELECT * FROM xp_users WHERE chat_id=? AND user_id=?',
@@ -221,11 +250,18 @@ class XPDatabase:
             return [dict(row) for row in await cur.fetchall()]
 
     async def privacy(self,user_id):
+        hit=self._cache.get(('p',user_id))
+        if hit and hit[0]>time.monotonic():
+            return dict(hit[1])
         async with self.db.execute('SELECT * FROM xp_privacy WHERE user_id=?',(user_id,)) as cur:
             row=await cur.fetchone()
-        return dict(row) if row else {'user_id':user_id,'publish_profile':0,'detailed':0,'tracking_enabled':1}
+        value=dict(row) if row else {'user_id':user_id,'publish_profile':0,'detailed':0,'tracking_enabled':1}
+        self._remember(('p',user_id),value)
+        return dict(value)
 
+    @_invalidates
     async def set_privacy(self,user_id,enabled):
+        self._cache.pop(('p',user_id),None)
         async with self.lock:
             await self.db.execute('INSERT INTO xp_privacy(user_id,publish_profile) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET publish_profile=excluded.publish_profile',
                                   (user_id,int(bool(enabled))))
@@ -268,13 +304,17 @@ class XPDatabase:
             row=await cur.fetchone()
         return row[0] if row else ''
 
+    @_invalidates
     async def set_detail(self,user_id,enabled):
+        self._cache.pop(('p',user_id),None)
         async with self.lock:
             await self.db.execute('''INSERT INTO xp_privacy(user_id,detailed) VALUES (?,?)
                 ON CONFLICT(user_id) DO UPDATE SET detailed=excluded.detailed''',(user_id,int(bool(enabled))))
             await self.db.commit()
 
+    @_invalidates
     async def set_tracking(self,user_id,enabled):
+        self._cache.pop(('p',user_id),None)
         async with self.lock:
             await self.db.execute('''INSERT INTO xp_privacy(user_id,tracking_enabled) VALUES (?,?)
                 ON CONFLICT(user_id) DO UPDATE SET tracking_enabled=excluded.tracking_enabled''',(user_id,int(bool(enabled))))
@@ -299,7 +339,9 @@ class XPDatabase:
                 (chat_id,user_id,kind,url,path,fingerprint,int(time.time())))
             await self.db.commit()
 
+    @_invalidates
     async def delete_user(self,user_id):
+        self._cache.pop(('p',user_id),None)
         async with self.lock:
             await self.db.execute('BEGIN IMMEDIATE')
             try:

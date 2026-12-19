@@ -70,6 +70,21 @@ async def baseline(conn,cid):
     await conn.execute("INSERT INTO gc42_baseline SELECT chat_id,'daily',user_id,day,messages FROM gc_daily WHERE chat_id=?",(cid,))
     await conn.execute("INSERT INTO gc42_baseline VALUES(?,'marker',0,'',?)",(cid,int(time.time())))
 
+def baseline_sync(c,cid):
+    """Same as baseline(), for a sqlite3 connection inside one writer-thread job."""
+    if c.execute("SELECT 1 FROM gc42_baseline WHERE chat_id=? AND kind='marker'",(cid,)).fetchone(): return
+    users=int(c.execute('SELECT COALESCE(SUM(messages),0) FROM gc_users WHERE chat_id=?',(cid,)).fetchone()[0])
+    group=int(c.execute('SELECT COALESCE(MAX(total),0) FROM gc_groups WHERE chat_id=?',(cid,)).fetchone()[0])
+    seen=int(c.execute('SELECT COUNT(*) FROM gc_seen WHERE chat_id=?',(cid,)).fetchone()[0])
+    c.executemany('INSERT INTO gc42_baseline VALUES(?,?,?,?,?)',
+        [(cid,'users_total',0,'',users),(cid,'group',0,'',group),(cid,'seen',0,'',seen)])
+    c.execute("INSERT INTO gc42_baseline SELECT chat_id,'user',user_id,'',messages FROM gc_users WHERE chat_id=?",(cid,))
+    c.execute("INSERT INTO gc42_baseline SELECT chat_id,'daily',user_id,day,messages FROM gc_daily WHERE chat_id=?",(cid,))
+    c.execute("INSERT INTO gc42_baseline VALUES(?,'marker',0,'',?)",(cid,int(time.time())))
+
+def append_sync(c,cid,mid,uid,t,day):
+    c.execute('INSERT INTO gc42_events VALUES(?,?,?,?,?,?)',(cid,mid,uid,int(time.time()),t,day))
+
 async def append(conn,cid,mid,uid,t,day):
     await conn.execute('INSERT INTO gc42_events VALUES(?,?,?,?,?,?)',
                        (cid,mid,uid,int(time.time()),t,day))

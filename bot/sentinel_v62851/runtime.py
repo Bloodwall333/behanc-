@@ -223,13 +223,9 @@ class Sentinel:
             if cfg['mode']=='off': return
             item=snapshot(msg)
             if item['bot'] or item['sender_chat']: return
-            await self.store.record(chat.id,item)
             pinned=getattr(msg,'pinned_message',None)
-            if pinned:
-                await self.store.execute('UPDATE messages SET pinned=1 WHERE chat=? AND mid=?',(chat.id,pinned.message_id))
-            # Edited text invalidates earlier queued decisions, even if now clean.
-            await self.store.execute("UPDATE cases SET state='superseded' WHERE chat=? AND mid=? AND digest<>? AND state IN ('queued','review','held')",
-                                     (chat.id,item['mid'],item['digest']))
+            # Record, pinned flag, and (edited text) supersede earlier queued decisions: one write job.
+            await self.store.observe_write(chat.id,item,pinned.message_id if pinned else None)
             verdict=self.policy.evaluate(chat.id,item,cfg,rules,live=getattr(update,'edited_message',None) is None)
             invited=bool(item['event'] and cfg['bots'] and any(u.is_bot for u in (getattr(msg,'new_chat_members',()) or ())))
             # The common path has no Telegram API I/O. Admin status is needed

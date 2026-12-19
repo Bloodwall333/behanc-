@@ -13,6 +13,8 @@ import time
 from zoneinfo import ZoneInfo
 import os
 import aiosqlite
+from ..sqlite_jobs import job
+from ..count_evidence_v62842 import baseline_sync as _baseline_sync, append_sync as _append_sync
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS gc_seen (
@@ -50,6 +52,34 @@ def group_timezone():
 
 def day_for(timestamp):
     return datetime.fromtimestamp(int(timestamp), tz=group_timezone()).strftime('%Y-%m-%d')
+
+
+def _record_tx(c,cid,mid,uid,t,day,name,username):
+    c.execute('BEGIN IMMEDIATE')
+    try:
+        _baseline_sync(c,cid)
+        c.execute('INSERT OR IGNORE INTO gc_activation VALUES (?,?)',(cid,t))
+        if c.execute('INSERT OR IGNORE INTO gc_seen(chat_id,message_id) VALUES (?,?)',(cid,mid)).rowcount==0:
+            c.commit()
+            return False
+        c.execute('''INSERT INTO gc_groups(chat_id,total,first_at,last_at)
+            VALUES (?,1,?,?) ON CONFLICT(chat_id) DO UPDATE SET
+            total=total+1,first_at=MIN(first_at,excluded.first_at),
+            last_at=MAX(last_at,excluded.last_at)''',(cid,t,t))
+        c.execute('''INSERT INTO gc_users(chat_id,user_id,name,username,messages,first_at,last_at)
+            VALUES (?,?,?,?,1,?,?) ON CONFLICT(chat_id,user_id) DO UPDATE SET
+            name=excluded.name,username=excluded.username,messages=messages+1,
+            first_at=MIN(first_at,excluded.first_at),last_at=MAX(last_at,excluded.last_at)''',
+            (cid,uid,name,username,t,t))
+        c.execute('''INSERT INTO gc_daily(chat_id,user_id,day,messages)
+            VALUES (?,?,?,1) ON CONFLICT(chat_id,user_id,day)
+            DO UPDATE SET messages=messages+1''',(cid,uid,day))
+        _append_sync(c,cid,mid,uid,t,day)
+        c.commit()
+        return True
+    except BaseException:
+        c.rollback()
+        raise
 
 class GroupCounter:
     def __init__(self,path):
@@ -94,32 +124,9 @@ class GroupCounter:
         day=day_for(t)
         async with self.lock:
             if self.conn is None: raise RuntimeError('gc database is not open')
-            await self.conn.execute('BEGIN IMMEDIATE')
-            try:
-                await evidence_baseline42(self.conn,cid)
-                await self.conn.execute('INSERT OR IGNORE INTO gc_activation VALUES (?,?)',(cid,t))
-                cur=await self.conn.execute('INSERT OR IGNORE INTO gc_seen(chat_id,message_id) VALUES (?,?)',(cid,mid))
-                if cur.rowcount==0:
-                    await self.conn.commit()
-                    return False
-                await self.conn.execute('''INSERT INTO gc_groups(chat_id,total,first_at,last_at)
-                    VALUES (?,1,?,?) ON CONFLICT(chat_id) DO UPDATE SET
-                    total=total+1,first_at=MIN(first_at,excluded.first_at),
-                    last_at=MAX(last_at,excluded.last_at)''',(cid,t,t))
-                await self.conn.execute('''INSERT INTO gc_users(chat_id,user_id,name,username,messages,first_at,last_at)
-                    VALUES (?,?,?,?,1,?,?) ON CONFLICT(chat_id,user_id) DO UPDATE SET
-                    name=excluded.name,username=excluded.username,messages=messages+1,
-                    first_at=MIN(first_at,excluded.first_at),last_at=MAX(last_at,excluded.last_at)''',
-                    (cid,uid,str(name or 'member')[:110],str(username)[:64] if username else None,t,t))
-                await self.conn.execute('''INSERT INTO gc_daily(chat_id,user_id,day,messages)
-                    VALUES (?,?,?,1) ON CONFLICT(chat_id,user_id,day)
-                    DO UPDATE SET messages=messages+1''',(cid,uid,day))
-                await evidence_append42(self.conn,cid,mid,uid,t,day)
-                await self.conn.commit()
-                return True
-            except BaseException:
-                await self.conn.rollback()
-                raise
+            # One writer-thread job per message (was 13 thread hops); same statements, same transaction.
+            return await job(self.conn,_record_tx,cid,mid,uid,t,day,
+                             str(name or 'member')[:110],str(username)[:64] if username else None)
 
     async def audit(self,chat_id):
         """Read-only integrity diagnostics; never reconstruct unseen history."""

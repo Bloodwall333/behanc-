@@ -72,7 +72,11 @@ class Store:
         # Cancellation of to_thread does not stop sqlite. Keep the outer lock
         # until the thread finishes, even on shutdown/cancellation, so another
         # coroutine cannot concurrently commit or close this connection.
-        task = asyncio.create_task(asyncio.to_thread(function))
+        # One dedicated writer thread for this database (not the shared pool renders use).
+        if getattr(self, '_executor', None) is None:
+            from concurrent.futures import ThreadPoolExecutor
+            self._executor = ThreadPoolExecutor(1, thread_name_prefix='sentinel-db')
+        task = asyncio.ensure_future(asyncio.get_running_loop().run_in_executor(self._executor, function))
         try:
             return await asyncio.shield(task)
         except asyncio.CancelledError:
@@ -92,6 +96,7 @@ class Store:
         os.chmod(self.path, 0o600)
         self.db.row_factory = sqlite3.Row
         self.db.execute('PRAGMA journal_mode=WAL')
+        self.db.execute('PRAGMA synchronous=NORMAL')  # no fsync per observed message
         self.db.execute('PRAGMA busy_timeout=1000')
         self.db.execute('PRAGMA secure_delete=ON')
         self.db.executescript(SCHEMA)
@@ -184,6 +189,24 @@ class Store:
            bool(item.get('pinned')),bool(item.get('service')),bool(item.get('bot')),
            item.get('digest',''),item.get('risk','')))
 
+    async def observe_write(self, chat, item, pinned_mid=None):
+        """record() + pinned flag + supersede stale decisions: one job, one commit."""
+        async with self.lock:
+            def run():
+                db = self.db
+                db.execute('''INSERT INTO messages(chat,mid,ts,uid,username,pinned,service,bot,digest,risk)
+                  VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(chat,mid) DO UPDATE SET
+                  pinned=excluded.pinned,service=excluded.service,digest=excluded.digest,risk=excluded.risk''',
+                  (chat,item['mid'],item['ts'],item['uid'],item.get('username',''),
+                   bool(item.get('pinned')),bool(item.get('service')),bool(item.get('bot')),
+                   item.get('digest',''),item.get('risk','')))
+                if pinned_mid is not None:
+                    db.execute('UPDATE messages SET pinned=1 WHERE chat=? AND mid=?',(chat,pinned_mid))
+                db.execute("UPDATE cases SET state='superseded' WHERE chat=? AND mid=? AND digest<>? AND state IN ('queued','review','held')",
+                           (chat,item['mid'],item['digest']))
+                db.commit()
+            return await self._thread(run)
+
     async def case(self, chat, item, verdict, original='', *, queue=True, source='live'):
         now = time.time()
         await self.execute('''INSERT OR IGNORE INTO cases
@@ -211,3 +234,6 @@ class Store:
                     self.db.close()
                     self.db = None
                 await self._thread(run)
+            if getattr(self, '_executor', None) is not None:
+                self._executor.shutdown(wait=False)
+                self._executor = None
