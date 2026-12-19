@@ -127,7 +127,7 @@ async def _probe_duration(path: Path) -> float | None:
         return None
 
 
-async def _download(url: str, folder: Path, *, max_bytes: int, status) -> tuple[Path, int | None]:
+async def _download(url: str, folder: Path, *, max_bytes: int, status, on_pct=None) -> tuple[Path, int | None]:
     """Captura os eventos estruturados do link_worker com cancelamento seguro."""
     work_root = Path(__file__).resolve().parent.parent
     command = [
@@ -187,6 +187,10 @@ async def _download(url: str, folder: Path, *, max_bytes: int, status) -> tuple[
                     done = int(event.get('downloaded') or 0)
                     total = event.get('total')
                     last_activity = time.monotonic()
+                    if on_pct is not None:
+                        if total:
+                            await on_pct(min(90.0, done * 90.0 / max(1, int(total))))
+                        continue
                     if time.monotonic() - last_progress >= 2.2:
                         last_progress = time.monotonic()
                         try:
@@ -195,6 +199,10 @@ async def _download(url: str, folder: Path, *, max_bytes: int, status) -> tuple[
                             pass
                 else:
                     last_activity = time.monotonic()
+                    if on_pct is not None:
+                        if kind == 'processing':
+                            await on_pct(90)
+                        continue
                     if kind == 'processing':
                         with contextlib.suppress(TelegramError):
                             await status.edit_text('download done · sending')
@@ -238,14 +246,47 @@ class _UploadNotice:
                 _progress_text(bytes_done, bytes_total, speed, eta).replace('DW | Download\n', ''))
 
 
-async def _send_video(bot, chat_id: int, path: Path, status, *, thread_id=None):
+class _PctNotice:
+    """Maps MTProto upload bytes to 90..100 for /via."""
+    def __init__(self, on_pct):
+        self.on_pct = on_pct
+    async def sending(self, *, bytes_done=0, bytes_total=None, **_):
+        if bytes_total:
+            await self.on_pct(90 + 10.0 * bytes_done / bytes_total)
+
+
+class _Percent:
+    """Edits one message with a bare monotonic integer, max one edit per 1.5 s."""
+    def __init__(self, msg, gap: float = 1.5):
+        self.msg, self.gap, self.shown, self.last = msg, gap, 0, 0.0
+    async def __call__(self, value):
+        value = max(self.shown, min(100, int(value)))
+        now = time.monotonic()
+        if value == self.shown or now - self.last < self.gap:
+            return
+        self.last = now
+        self.shown = value
+        with contextlib.suppress(TelegramError):
+            await self.msg.edit_text(str(value))
+
+
+async def _send_video(bot, chat_id: int, path: Path, status, *, thread_id=None,
+                      caption: str = '', reply_to=None, on_pct=None):
     """Envia uma única vez. Falhas ambíguas não são reenviadas automaticamente."""
     options = {'chat_id': chat_id}
     if thread_id is not None:
         options['message_thread_id'] = thread_id
     size = path.stat().st_size
     if size <= BOT_SINGLE_UPLOAD_LIMIT:
-        await status.edit_text('download sending video')
+        if on_pct is None:
+            await status.edit_text('download sending video')
+        else:
+            await on_pct(95)
+        if caption:
+            options['caption'] = caption
+        if reply_to is not None:
+            options['reply_to_message_id'] = reply_to
+            options['allow_sending_without_reply'] = True
         with path.open('rb') as stream:
             if path.suffix.lower() == '.mp4':
                 return await bot.send_video(video=stream, supports_streaming=True,
@@ -257,8 +298,8 @@ async def _send_video(bot, chat_id: int, path: Path, status, *, thread_id=None):
     item = MediaResult(path, 'video', 'Video', '', size)
     async with ResilientMTProtoSender(EphemeralMTProtoSender) as sender:
         # Sem legenda, sem mensagem adicional; vídeo é publicado no chat original.
-        return await sender.send(chat_id=chat_id, item=item, caption='',
-                                 notice=_UploadNotice(status), index=1, total=1,
+        return await sender.send(chat_id=chat_id, item=item, caption=caption,
+                                 notice=_PctNotice(on_pct) if on_pct else _UploadNotice(status), index=1, total=1,
                                  thread_id=thread_id)
 
 
@@ -335,4 +376,82 @@ def register(app, service):
                     with contextlib.suppress(TelegramError):
                         await notice.edit_text('DW | ' + message[:260])
         context.application.create_task(job(), name=f'mg52_dw_{chat.id}_{msg.message_id}')
+    async def via(update, context):
+        chat, user, msg = update.effective_chat, update.effective_user, update.effective_message
+        if not (chat and user and msg and chat.type in ('group', 'supergroup')):
+            return
+        if chat.id != service.voice.cfg.chat_id:
+            return
+        bot = msg.get_bot()
+        async def say(text):
+            with contextlib.suppress(TelegramError):
+                await bot.send_message(chat.id, text, reply_to_message_id=msg.message_id,
+                                       allow_sending_without_reply=True)
+        if os.getenv('MG52_DW_ADMIN_ONLY', '1') != '0':
+            try:
+                await service.require_admin(user.id, chat.id)
+            except (PermissionError, ValueError):
+                await say('admins only')
+                return
+        raw = context.args[0] if context.args else ''
+        if not raw and msg.reply_to_message:
+            words = (msg.reply_to_message.text or msg.reply_to_message.caption or '').split()
+            raw = next((w for w in words if w.startswith(('http://', 'https://'))), '')
+        try:
+            url = safe_link(raw)
+        except ValueError:
+            await say('/via link\n\nor reply to a message with a link')
+            return
+        now = time.monotonic()
+        _cleanup_old_recent(now)
+        key = (chat.id, user.id)
+        if now - _RECENT.get(key, -1e6) < 30:
+            await say('easy, wait a few seconds')
+            return
+        if _SLOT.locked():
+            await say('one download at a time\n\ntry again in a bit')
+            return
+        _RECENT[key] = now
+        try:
+            notice = await bot.send_message(chat.id, '0', reply_to_message_id=msg.message_id,
+                                            allow_sending_without_reply=True)
+        except TelegramError:
+            return
+        pct = _Percent(notice)
+        thread_id = getattr(msg, 'message_thread_id', None)
+
+        async def job():
+            async with _SLOT:
+                try:
+                    root = service.config.data_dir
+                    root.mkdir(parents=True, exist_ok=True)
+                    available = shutil.disk_usage(root).free
+                    if available < _MIN_FREE + 40*MiB:
+                        raise DownloadFailure('storage')
+                    budget = min(768*MiB, available-_MIN_FREE)
+                    with tempfile.TemporaryDirectory(prefix='link_delivery_via_', dir=str(root)) as tmp:
+                        path, _ = await _download(url, Path(tmp), max_bytes=budget, status=notice, on_pct=pct)
+                        await _send_video(context.bot, chat.id, path, notice, thread_id=thread_id,
+                                          caption='via behanc', reply_to=msg.message_id, on_pct=pct)
+                    with contextlib.suppress(TelegramError):
+                        await notice.delete()
+                    LOG.info('VIA | delivered | chat=%s | requester=%s', chat.id, user.id)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    LOG.warning('VIA failed | %s: %s', type(exc).__name__, str(exc)[:200])
+                    with contextlib.suppress(TelegramError):
+                        await notice.delete()
+                    why = str(exc).lower() if isinstance(exc, DownloadFailure) else ''
+                    if 'storage' in why:
+                        tail = 'not enough free space right now'
+                    elif '20 minutes' in why:
+                        tail = 'it is over 20 minutes'
+                    elif 'limit' in why or 'size' in why:
+                        tail = 'file is too big'
+                    else:
+                        tail = 'link might be private or dead'
+                    await say("couldn't grab that one\n\n" + tail)
+        context.application.create_task(job(), name=f'via_{chat.id}_{msg.message_id}')
     app.add_handler(CommandHandler('dw', dw))
+    app.add_handler(CommandHandler('via', via))
