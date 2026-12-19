@@ -506,7 +506,8 @@ def _register_inline(app, service):
             _PENDING[rid] = (url, now)
             res = [InlineQueryResultArticle(id=rid, title='download',
                    description=urlparse(url).hostname or url,
-                   input_message_content=InputTextMessageContent('0'), reply_markup=_MARKUP)]
+                   input_message_content=InputTextMessageContent('0'),
+                   reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton('via behanc', callback_data='via:go:' + rid)]]))]
         with contextlib.suppress(TelegramError):
             await q.answer(res, cache_time=0, is_personal=True)
 
@@ -514,10 +515,22 @@ def _register_inline(app, service):
         r = update.chosen_inline_result
         if not r or not r.inline_message_id:
             return
-        entry = _PENDING.pop(r.result_id, None)
+        LOG.info('VIA inline | chosen | requester=%s', r.from_user.id)
+        await start(context, r.result_id, r.from_user.id, r.inline_message_id)
+
+    async def on_go(update, context):
+        # Fallback start: works even when @BotFather inline feedback is off.
+        q = update.callback_query
+        with contextlib.suppress(TelegramError):
+            await q.answer()
+        if q.inline_message_id:
+            await start(context, q.data.split(':', 2)[2], q.from_user.id, q.inline_message_id)
+
+    async def start(context, rid, uid, iid):
+        entry = _PENDING.pop(rid, None)
         if not entry:
-            return
-        url, uid, iid, bot = entry[0], r.from_user.id, r.inline_message_id, context.bot
+            return  # already started (chosen and tap both arrive) or expired
+        url, bot = entry[0], context.bot
 
         async def fail(text=_FAIL):
             with contextlib.suppress(TelegramError):
@@ -588,6 +601,7 @@ def _register_inline(app, service):
     app.add_handler(InlineQueryHandler(on_query))
     app.add_handler(ChosenInlineResultHandler(on_chosen))
     app.add_handler(CallbackQueryHandler(on_noop, pattern=r'^via:noop$'))
+    app.add_handler(CallbackQueryHandler(on_go, pattern=r'^via:go:'), group=-2_000_000)
     prev = app.post_init
 
     async def post_init(app_):
