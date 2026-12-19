@@ -137,7 +137,7 @@ async def resolve_name(phrase, requester, max_duration):
     from .music_media import MusicError, source_query
     token=source_query(phrase)
     if not token.startswith('ytsearch1:'):
-        raise MusicError('O resolvedor de nomes não aceita URLs diretas.')
+        raise MusicError('Send a song name here, not a link.')
     name=phrase.strip()
     deadline=time.monotonic()+_setting('MG_PLAY_NAME_BUDGET',30,18,50)
     problems=[]
@@ -174,7 +174,7 @@ async def resolve_name(phrase, requester, max_duration):
             problems.append(provider+':'+type(exc).__name__)
             LOG.info('MG30 NAME | provider=%s | error=%s',provider,type(exc).__name__)
     LOG.info('MG30 NAME | unavailable | reasons=%s',problems[:6])
-    raise MusicError('Não foi possível encontrar uma faixa pública reproduzível por esse nome. Tente outro título ou aguarde a fonte responder.')
+    raise MusicError('That track could not be found. Try the artist name with the title, or send a YouTube or SoundCloud link.')
 
 
 def install_for_music(music):

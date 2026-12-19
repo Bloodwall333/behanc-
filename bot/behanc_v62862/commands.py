@@ -372,21 +372,24 @@ class Commands:
                 (chat.id, uid, update.effective_user.id, reason, int(time.time())))
             rows = await self.r.store.query('SELECT COUNT(*) AS total FROM warnings WHERE chat_id=? AND user_id=? AND active=1', (chat.id, uid))
             await self.r.store.audit(chat.id, update.effective_user.id, 'warning added', uid)
-        await self.r.say(update, card('warning recorded', html.escape(target.user.full_name) + ': ' + html.escape(reason) + '.',
-            str(rows[0]['total']) + ' active warnings.'))
+        from ..ui import text as T
+        total = int(rows[0]['total'])
+        await self.r.say(update, T.mod_action(target.user.full_name, 'warned', reason=reason,
+            count_=T.count(total, 'active warning'), nxt='Remove the latest one with /unwarn.'))
 
     async def cmd_unwarn(self, update, args):
         chat = await self.admin(update, 'can_restrict_members')
         uid, rest = await self.target(update, args)
         if rest:
-            raise PublicError('use unwarn user_id or reply with unwarn')
+            raise PublicError('Reply to the member with /unwarn, or send /unwarn and their ID')
         async with self.r.group_lock(chat.id):
             rows = await self.r.store.query('SELECT id FROM warnings WHERE chat_id=? AND user_id=? AND active=1 ORDER BY id DESC LIMIT 1', (chat.id, uid))
             if not rows:
                 raise PublicError('this member has no active warning here')
             await self.r.store.execute('UPDATE warnings SET active=0 WHERE id=? AND chat_id=?', (rows[0]['id'], chat.id))
             await self.r.store.audit(chat.id, update.effective_user.id, 'warning removed', uid)
-        await self.r.say(update, card('warning removed', 'the latest active warning was withdrawn.'))
+        from ..ui import text as T
+        await self.r.say(update, T.blocks('The latest warning was removed.', 'See what is left with /warnings.'))
 
     async def cmd_warnings(self, update, args):
         chat = self.group(update)
@@ -394,10 +397,14 @@ class Commands:
         if uid != update.effective_user.id:
             await self.admin(update)
         if rest:
-            raise PublicError('use warnings user_id or reply with warnings')
+            raise PublicError('Reply to the member with /warnings, or send /warnings and their ID')
         rows = await self.r.store.query('SELECT reason,at FROM warnings WHERE chat_id=? AND user_id=? AND active=1 ORDER BY id DESC LIMIT 20', (chat.id, uid))
-        text = '\n\n'.join(stamp(r['at']) + '\n' + html.escape(r['reason']) for r in rows)
-        await self.r.say(update, card('member warnings', text or 'no active warning in this group', 'latest 20 entries' if len(rows) == 20 else ''))
+        from ..ui import text as T
+        if not rows:
+            return await self.r.say(update, T.Raw('There are no active warnings here.'))
+        who = 'You have' if uid == update.effective_user.id else 'This member has'
+        await self.r.say(update, T.blocks(f'{who} {T.count(len(rows), "active warning")}' + (' (latest 20 shown).' if len(rows) == 20 else '.'),
+            T.bullets('Most recent first', [f'{stamp(r["at"])}, {r["reason"]}' for r in rows])))
 
     async def cmd_note(self, update, args):
         chat = self.group(update)

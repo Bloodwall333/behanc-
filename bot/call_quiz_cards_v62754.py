@@ -304,7 +304,7 @@ class CallQuizCards:
                 row = await asyncio.to_thread(resolve_username, self.gc_db_path, chat.id, first)
                 if row:
                     return Target(int(row['user_id']), _clean(row['name'] or 'member', 120), _clean(row['username'] or '', 120))
-                raise ValueError('Usuário não identificado no histórico local do grupo. Use reply.')
+                raise ValueError('I do not know that member yet. Reply to one of their messages instead.')
             if first.lstrip('-').isdigit():
                 uid = int(first)
                 return Target(uid, str(uid), '')

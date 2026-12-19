@@ -351,7 +351,7 @@ class MultiGroup:
             raise ValueError('that id is not a group')
         me=await self.s.bot.get_chat_member(chat_id,self.s.bot.id)
         if me.status not in ('administrator','creator'):
-            raise PermissionError('Adicione BEHANC como administrador do grupo.')
+            raise PermissionError('Make Behanc an admin of this group first.')
         return group
     async def callback(self,update,context):
         q=update.callback_query

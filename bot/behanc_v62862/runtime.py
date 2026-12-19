@@ -207,16 +207,17 @@ class Runtime:
         ref = None if isinstance(exc, PublicError) else self.index.capture(area, exc, getattr(chat, 'id', None))
         message = getattr(update, 'effective_message', None)
         callback = getattr(update, 'callback_query', None)
+        from ..ui.text import error as _err
         if isinstance(exc, PublicError):
-            text = str(exc)
+            text = _err(str(exc))
         elif isinstance(exc, PermissionError) or isinstance(exc, Forbidden):
-            text = 'this request needs additional permission.\nreference ' + ref
+            text = _err('I need more permissions for that', f'Ask an admin to check my rights. Ref {ref}')
         elif isinstance(exc, RetryAfter):
-            text = 'telegram is limiting requests. please wait before trying again.\nreference ' + ref
+            text = _err('Telegram is limiting requests right now', f'Try again in a minute. Ref {ref}')
         elif isinstance(exc, (TimedOut, NetworkError, TimeoutError)):
-            text = 'confirmation is unavailable. check the current state before repeating this request.\nreference ' + ref
+            text = _err('Telegram did not confirm that request', f'Check the result before trying again. Ref {ref}')
         else:
-            text = 'this request could not be completed.\nreference ' + ref
+            text = _err('That did not go through', f'Try again in a moment. Ref {ref}')
         ident = (getattr(chat, 'id', None), getattr(update, 'update_id', None), area)
         if ident in self._notified:
             return
@@ -226,9 +227,9 @@ class Runtime:
             self._notified = {k:v for k,v in self._notified.items() if now-v < 60}
         try:
             if callback:
-                await callback.answer(short(text, 180), show_alert=True)
+                await callback.answer(short(html.unescape(text), 180), show_alert=True)
             elif message and (self.command_name(update) in registered(self.app)):
-                await message.reply_text(text, do_quote=False)
+                await message.reply_text(text, parse_mode='HTML', do_quote=False)
         except (Exception,):
             # A failed notification is indexed but never retried; Telegram may
             # already have accepted a request whose acknowledgement was lost.

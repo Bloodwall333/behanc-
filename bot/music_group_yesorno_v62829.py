@@ -82,7 +82,7 @@ class GroupConfirmation:
                 return
             self.pending.pop(chat_id,None)
         try:
-            await msg.edit_text('Music · Confirmação expirada. A fila foi mantida.')
+            await msg.edit_text('That confirmation expired. The queue was kept.')
         except Exception:
             pass
 
@@ -123,7 +123,7 @@ class GroupConfirmation:
             except Exception:
                 allowed=False
         if not allowed:
-            await query.answer('Somente o solicitante ou um administrador pode decidir.',show_alert=True)
+            await query.answer('Only the requester or an admin can decide.',show_alert=True)
             return
         async with self.guard:
             state=self.pending.get(cid)

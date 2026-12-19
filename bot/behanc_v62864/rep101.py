@@ -367,7 +367,7 @@ class System:
         if name=='repstatus':
             target=await self.obj.target(update,args,self_default=True)
             points=await self.obj.db.call('rep101_points',chat.id,target)
-            txt=f'{points} reputation points. {next_cycle(points)-points} points needed for the next cycle.'
+            txt=f'{points} rep. {next_cycle(points)-points} more to reach the next cycle.'
             await self.obj.say(update,txt)
             raise ApplicationHandlerStop
         if name!='rep':return
@@ -379,7 +379,14 @@ class System:
         if target==user.id or not active or getattr(getattr(mem,'user',None),'is_bot',False):
             raise PublicError('give reputation to another human member in the group')
         accepted,points=await self.obj.db.call('rep101_vote',chat.id,day_at(),user.id,target,update.update_id)
-        if not accepted:raise PublicError('you already gave your daily reputation point in this group')
+        if not accepted:
+            from .store import TZ as _TZ
+            from datetime import datetime as _dt, timedelta as _td
+            _now=_dt.now(_TZ)
+            _w=(_dt.combine(_now.date()+_td(days=1),_dt.min.time(),_TZ)-_now).total_seconds()
+            from ..ui import text as T
+            await self.obj.say(update,T.cooldown(_w,'You already gave rep today.'))
+            raise ApplicationHandlerStop
         outcome=''
         if points>=10:
             try:outcome=await self.reconcile(chat.id,target,points)
@@ -387,19 +394,28 @@ class System:
                 LOG.warning('REP vote reconcile deferred %s',type(exc).__name__)
                 outcome='promotion pending verification'
         needed=next_cycle(points)-points
-        if points<10:
-            text=f"User's reputation increased, {needed} points needed to acquire tag. Reputation: {points}."
-        else:
-            text=f"User's reputation increased, {needed} points needed for the next reputation cycle. Reputation: {points}."
-            if points==10:
-                rights=await self.obj.db.call('rep101_rights',chat.id,target)
-                if rights and rights['source']=='manual':
-                    text+=' Existing administrator retained their original title.'
-                else:
-                    text += ' Administrator status with the rep tag: '+('acquired.' if outcome in ('cycle current','permissions updated') else 'pending verification.')
-            elif outcome=='permissions updated':text+=' New permissions unlocked.'
-            elif outcome not in ('cycle current','permissions updated'):
-                text+=' Permissions: '+outcome+'.'
+        from ..ui import text as T
+        from .store import TZ as _TZ
+        from datetime import datetime as _dt, timedelta as _td
+        _now=_dt.now(_TZ)
+        wait=(_dt.combine(_now.date()+_td(days=1),_dt.min.time(),_TZ)-_now).total_seconds()
+        who=getattr(getattr(mem,'user',None),'first_name',None) or 'them'
+        goal=('the rep tag' if points<10 else 'the next rep cycle')
+        extra=None
+        if points==10:
+            rights=await self.obj.db.call('rep101_rights',chat.id,target)
+            if rights and rights['source']=='manual':
+                extra='They were already an admin, so their title stays.'
+            else:
+                extra=('They are now an admin with the rep tag.' if outcome in ('cycle current','permissions updated')
+                       else 'Their admin tag is waiting for verification.')
+        elif points>10 and outcome=='permissions updated':
+            extra='New permissions unlocked.'
+        elif points>10 and outcome not in ('cycle current','permissions updated',''):
+            extra='Permissions: '+outcome+'.'
+        text=T.blocks(T.Raw(f'You gave rep to {T.b(who)}. They now have {T.num(points)} rep.'),
+                      T.lines(f'{T.count(needed,"more point")} to reach {goal}.', extra),
+                      f'Next rep in {T.span(wait)}.')
         await self.obj.say(update,text)
         raise ApplicationHandlerStop
 

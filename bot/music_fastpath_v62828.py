@@ -161,7 +161,7 @@ async def _detailed(url, requester, max_duration, seconds):
         '--skip-download','--socket-timeout','7','--retries','0','--',safe],seconds)
     rows=_flat_list(data)
     if not rows:
-        raise MusicError('A fonte não retornou os metadados da faixa.')
+        raise MusicError('The source did not return the track details. Try another link.')
     for row in rows:
         final=_url_from_entry(row,'YouTube' if 'youtu' in safe else 'SoundCloud') or safe
         track=_track(row,final,requester,max_duration)
@@ -221,7 +221,7 @@ async def _fast_lookup(query, requester, max_duration):
             reasons.append((provider,getattr(exc,'code',type(exc).__name__)))
             LOG.info('MG29 SEARCH | provider=%s | failed=%s',provider,reasons[-1][1])
     LOG.info('MG29 SEARCH | no_track | reasons=%s',reasons[:5])
-    raise MusicError('Nenhuma faixa pública disponível foi encontrada nesta tentativa. Tente outro nome ou link HTTPS.')
+    raise MusicError('That track could not be found. Try the artist name with the title, or send a YouTube or SoundCloud link.')
 
 
 def _cache_root(folder):

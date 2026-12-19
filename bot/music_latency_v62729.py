@@ -87,7 +87,7 @@ def install() -> bool:
             await asyncio.wait_for(semaphore.acquire(), queue_budget)
         except asyncio.TimeoutError as exc:
             LOG.warning('MG29 METADATA | overloaded=1 queue_wait_s=%d', queue_budget)
-            raise MusicError('A pesquisa musical está ocupada. Tente novamente em alguns segundos.') from exc
+            raise MusicError('Music search is busy. Try again in a few seconds.') from exc
         try:
             # Check again after waiting for another lookup; only successful tracks are cached.
             if key:
@@ -100,7 +100,7 @@ def install() -> bool:
             except asyncio.TimeoutError as exc:
                 LOG.warning('MG29 METADATA | deadline_s=%d | source=%s', budget,
                             'link' if key is None else 'name')
-                raise MusicError('A pesquisa demorou demais. Tente um link direto ou novamente mais tarde.') from exc
+                raise MusicError('The search took too long. Try a direct link or try again later.') from exc
             if key and cache_ttl:
                 cache[key] = (time.monotonic() + cache_ttl, result)
                 cache.move_to_end(key)

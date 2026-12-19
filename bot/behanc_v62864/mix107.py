@@ -324,7 +324,7 @@ class Controller:
             raise ApplicationHandlerStop
         if not self.obj.r.rate(('mix107', chat.id, user.id), 1, 8):
             raise ApplicationHandlerStop
-        notice = await update.effective_message.reply_text('Mix · preparando a primeira faixa.', do_quote=False)
+        notice = await update.effective_message.reply_text('Preparing the first track of the mix.', do_quote=False)
         item = MixSession(self, chat.id, user.id, url, notice)
         self.sessions[chat.id] = item
         try:

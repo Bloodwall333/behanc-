@@ -12,7 +12,7 @@ async def metadata(url, *, limit, maximum, timeout):
     global _WAITING
     from .music_media import MusicError
     if _WAITING >= 3:
-        raise MusicError('A consulta de playlists está ocupada. Tente após o pedido atual.')
+        raise MusicError('A playlist is already loading. Try again when it finishes.')
     _WAITING += 1
     try:
         async with asyncio.timeout(timeout):

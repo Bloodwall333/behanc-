@@ -242,13 +242,22 @@ class Runtime:
 
     async def add_track(self, update, track, message=None):
         actual,position=await self.music.enqueue(track,update.effective_chat.id)
-        text='Added to queue at position '+str(position)+': '+html.escape(track.title)+(
-            ' ('+duration(track.duration)+', '+html.escape(track.source.lower())+').')
+        text=self.queued_text(track,position,update.effective_user)
         if message is None:
             await self.say(update,text)
         else:
-            await message.edit_text(text,reply_markup=None)
+            await message.edit_text(text,parse_mode='HTML',reply_markup=None)
             await self.music.control.queue_notice(update.effective_chat.id,update.effective_user.id,actual,message)
+
+    def queued_text(self, track, position, user):
+        from ..ui.text import queued
+        m=self.s.music
+        ahead=list(getattr(m,'queue',()) or ())[:max(0,int(position or 0)-2)]
+        eta=sum(int(getattr(t,'duration',0) or 0) for t in ahead)
+        if getattr(m,'current',None) and position and position>1:
+            eta+=int(getattr(m.current,'duration',0) or 0)//2
+        return queued(track.title,getattr(track,'artist',None),position=position if m.current or position>1 else 0,
+                      eta=eta or None,requester=getattr(user,'first_name',None),length=track.duration)
 
     async def selected(self, update, context):
         q=update.callback_query
@@ -304,8 +313,7 @@ class Runtime:
                 await q.edit_message_text('Queue update could not be confirmed. Check queue before trying again.',reply_markup=None)
                 raise ApplicationHandlerStop
             session.state='done'
-            await q.edit_message_text('Added to queue at position '+str(position)+': '+html.escape(track.title)+
-                                      ' ('+duration(track.duration)+', '+html.escape(track.source.lower())+').',reply_markup=None)
+            await q.edit_message_text(self.queued_text(track,position,user),parse_mode='HTML',reply_markup=None)
             await self.music.control.queue_notice(chat.id,user.id,actual,q.message)
         raise ApplicationHandlerStop
 
@@ -364,7 +372,7 @@ class Runtime:
         m=self.s.music
         if name=='remove':
             if len(args)!=1 or not args[0].isdigit() or not 1<=int(args[0])<=len(m.queue):
-                raise PublicError('use remove 1 for the first pending track')
+                raise PublicError('Send /remove with the queue number, for example /remove 1')
             index=int(args[0])-1
             staff=await self.staff(chat.id,user.id)
             async with m.lock:
@@ -374,16 +382,19 @@ class Runtime:
                 if track.requester!=user.id and not staff:
                     raise PublicError('you can remove only your own pending tracks')
                 del m.queue[index]
-            await self.say(update,'Removed from queue: '+html.escape(track.title)+'.')
+            from ..ui.text import track as _track
+            await self.say(update,f'Removed {_track(track.title,getattr(track,"artist",None))} from the queue.')
             return
         track=m.current
         if not track:
-            raise PublicError('there is no active track')
+            raise PublicError('Nothing is playing right now')
         if name=='skip':
             if track.requester!=user.id and not await self.staff(chat.id,user.id):
                 raise PublicError('only the requester or a staff administrator can skip this track')
+            nxt=m.queue[0] if m.queue else None
             await m.skip()
-            await self.say(update,'Skipping the current track.')
+            from ..ui.text import skipped
+            await self.say(update,skipped(track.title,getattr(nxt,'title',None),getattr(nxt,'artist',None),getattr(nxt,'duration',None)))
 
     async def worker(self):
         while not self.closed:

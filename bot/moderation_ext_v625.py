@@ -6,6 +6,7 @@ Bot-managed delegation is separate from native Telegram administrator rights.
 """
 from __future__ import annotations
 
+from .ui import text as _T
 import asyncio
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
@@ -420,7 +421,7 @@ class ModerationExtension:
             LOG.exception('Moderation operation failed', exc_info=exc)
             reason = 'The operation could not be completed. Check bot permissions.'
         try:
-            await self._say(update, html.escape(reason[:350]))
+            await self._say(update, _T.error(reason[:350]))
         except TelegramError:
             LOG.warning('Moderation error notice failed', exc_info=True)
 
@@ -453,7 +454,7 @@ class ModerationExtension:
             uid, name, unused = await self._target(update, context.args or [])
             await self._safe_target(chat.id, uid)
             await self.s.bot.ban_chat_member(chat.id, uid, revoke_messages=False)
-            await self._say(update, f'{mention(uid,name)} Has Banned', reply_markup=markup(
+            await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'banned', nxt='Tap Unban to let them back in.'), reply_markup=markup(
                 button('Unban', success=True, callback_data=f'mgmod:unban:{uid}')))
         await self._execute(update, process)
 
@@ -467,7 +468,8 @@ class ModerationExtension:
             settings = self.config(chat.id)
             length = duration(rest[0], settings['mute_minutes']) if rest else settings['mute_minutes']
             await self._mute_user(chat.id, uid, length)
-            await self._say(update, f'{mention(uid,name)} muted', reply_markup=markup(
+            await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'muted', duration=_T.span(length*60),
+                                                  nxt=f'They can talk again in {_T.span(length*60)}.'), reply_markup=markup(
                 button('Unmute', success=True, callback_data=f'mgmod:unmute:{uid}')))
         await self._execute(update, process)
 
@@ -571,7 +573,7 @@ class ModerationExtension:
             # Clear only the managed /adm admin flag, never /g delegations.
             self._run('DELETE FROM managed WHERE chat_id=? AND user_id=?',
                       (chat.id, uid))
-            await self._say(update, f'{mention(uid, name)} Removed as admin')
+            await self._say(update, _T.mod_action(_T.Raw(mention(uid, name)), 'removed as admin'))
         await self._execute(update, process)
 
     async def grant(self, update, context):
@@ -826,7 +828,9 @@ class ModerationExtension:
                 if action=='mute' and getattr(me,'can_restrict_members',False):
                     await self._mute_user(chat.id,user.id,config['mute_minutes'])
                     await self.s.bot.send_message(chat.id,
-                        f'{mention(user.id, user.username or user.full_name)} muted',
+                        _T.mod_action(_T.Raw(mention(user.id, user.username or user.full_name)), 'muted',
+                                      duration=_T.span(config['mute_minutes']*60),
+                                      reason='links or forwards are not allowed here'),
                         parse_mode='HTML',
                         reply_markup=markup(button('Unmute',success=True,
                             callback_data=f'mgmod:unmute:{user.id}')))

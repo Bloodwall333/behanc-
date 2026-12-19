@@ -324,5 +324,5 @@ async def enqueue_compatible(music, query, requester, chat_id):
     from types import SimpleNamespace
     return SimpleNamespace(
         title=(title[:110] + f' | {added} faixas adicionadas'),
-        artist=(f'{skipped} ignoradas' if skipped else 'Playlist do YouTube'),
+        artist=(f'{skipped} skipped' if skipped else 'YouTube playlist'),
         source='YouTube playlist', duration=0), position

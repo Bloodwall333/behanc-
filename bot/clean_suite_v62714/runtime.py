@@ -175,7 +175,7 @@ def install(app,service,handlers):
             cid=chat.id
         else:
             cid=await service.db.selected_group(user.id)
-            if cid is None:raise ValueError('Selecione o grupo na DM usando /panel.')
+            if cid is None:raise ValueError('Pick the group first: open /panel in my DM.')
         await service.require_admin(user.id,cid)
         return cid
 

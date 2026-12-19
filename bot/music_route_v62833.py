@@ -239,7 +239,7 @@ async def _discover(query, requester, max_duration):
             errors.append(provider + ':' + str(getattr(exc, 'code', type(exc).__name__))[:32])
             LOG.warning('MG33 SEARCH | provider=%s | error=%s', provider, errors[-1])
     LOG.warning('MG33 SEARCH | failed | causes=%s', ','.join(errors[:8])[:175])
-    raise MusicError('Não encontrei uma faixa pública reproduzível por esse nome. A fonte pode estar indisponível; consulte /musicdiag e os registros MG33.')
+    raise MusicError('That track could not be found. Try the artist name with the title, or send a YouTube or SoundCloud link.')
 
 
 async def find_tracks(query, requester, max_duration):
@@ -314,7 +314,7 @@ async def play(music, query, requester, chat_id, enqueue_compatible):
             LOG.warning('MG33 ROUTE | command=play | rejected=%s', type(exc).__name__)
         finally:
             _CUR.reset(token)
-    raise last or MusicError('Nenhuma faixa encontrada pôde entrar na fila.')
+    raise last or MusicError('None of the tracks found could be added to the queue.')
 
 
 async def music(music, query, requester, chat_id, *, progress=None):

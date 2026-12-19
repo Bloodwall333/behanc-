@@ -119,7 +119,7 @@ async def enqueue(music, url, requester, chat_id):
         _check(music, chat_id)
         add = valid[:_capacity(music, requester)]
         if not add:
-            raise MusicError('A fila foi preenchida enquanto a playlist era consultada.')
+            raise MusicError('The queue filled up while the playlist was loading.')
         owner = getattr(music.s, 'call_owner', None)
         if owner:
             music._lease_generation = await owner.claim('music')

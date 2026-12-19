@@ -160,9 +160,9 @@ class MusicMedia:
             url = safe_meta_url(info.get('webpage_url') or info.get('original_url') or '')
             length = _track_seconds(info)
             if length == 0:
-                raise MusicError('Duração da música indisponível nos metadados. Envie outro link ou busque pelo nome.')
+                raise MusicError('The track length is unknown. Send another link or search by name.')
             if length > self.max_duration:
-                raise MusicError('Apenas músicas de 1 segundo até 10 minutos são aceitas.')
+                raise MusicError('Only tracks up to 10 minutes long can be played.')
             title = str(info.get('track') or info.get('title') or 'Untitled')[:160]
             artist = str(info.get('artist') or info.get('uploader') or info.get('creator') or 'Unknown artist')[:110]
             thumb = info.get('thumbnail') or ''

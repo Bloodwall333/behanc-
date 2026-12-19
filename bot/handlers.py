@@ -469,7 +469,7 @@ class Handlers:
             user,chat=update.effective_user,update.effective_chat
             owner = bool(user and user.id == OWNER_ID)
             if not owner and not await self.is_admin(update):
-                raise PermissionError('Somente administradores podem alterar a capa.')
+                raise PermissionError('Only group admins can change the cover.')
             scope=chat.id if chat.type in ('group','supergroup') else 0
             helper=self._help_publisher()
             arg=(context.args or ['status'])[0]

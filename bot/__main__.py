@@ -205,6 +205,8 @@ async def run(cfg):
     service.xp.install(app)
     from .insights_v77 import install as _install_insights  # /stats /streak /recap /status
     _install_insights(app, service)
+    from .extras_v79 import install as _install_extras  # /achievements /topmusic /onthisday
+    _install_extras(app, service)
     from .motion_v78 import install as _install_motion  # /rewind /compare /hours
     _install_motion(app, service)
     # MG_CLEAN_QUIZ_OCR_PANEL_62714

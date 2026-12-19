@@ -93,7 +93,7 @@ class PhilosophyControls:
                 if arg.casefold()=='set':
                     reply=getattr(msg,'reply_to_message',None)
                     photos=getattr(reply,'photo',None)
-                    if not photos:raise ValueError('Responda a uma fotografia com o comando.')
+                    if not photos:raise ValueError('Reply to a photo with this command.')
                     chosen=photos[-1]
                     if chosen.file_size and chosen.file_size>MAX_TRANSFER:
                         raise ValueError('Fotografia maior que 4 MB.')

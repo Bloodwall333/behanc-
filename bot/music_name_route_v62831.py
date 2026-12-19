@@ -170,7 +170,7 @@ async def _discover(name, duration_limit):
                 # Do not hammer this source again; another provider can still work.
                 continue
     LOG.warning('MG31 NAME_DISCOVER | no_valid_pages | causes=%s',','.join(errors)[:135])
-    raise MusicError('A pesquisa não encontrou uma página pública reproduzível. Consulte /musicdiag e o log MG31.')
+    raise MusicError('That track could not be found. Try the artist name with the title, or send a YouTube or SoundCloud link.')
 
 
 async def discover(name, duration_limit):
@@ -234,4 +234,4 @@ async def enqueue_approved(music, text, requester, chat_id, enqueue_original):
                 break
     if last_error:
         LOG.warning('MG31 PLAY_ROUTE | name candidates exhausted | last_error=%s',type(last_error).__name__)
-    raise MusicError('A busca encontrou vídeos, mas o provedor não conseguiu abrir uma faixa pública. Consulte o log MG31.')
+    raise MusicError('Results were found, but none could be opened. Try another title or link.')

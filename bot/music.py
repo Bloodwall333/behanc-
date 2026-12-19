@@ -135,6 +135,8 @@ class Music:
             _mg473_fresh(self, _mg473_epoch)
             self.queue.append(track)
             position = len(self.queue) + (1 if self.current else 0)
+            from .extras_v79 import note_play
+            note_play(self.s, chat_id, track)
             if self.current and self.state == 'playing':
                 LOG.info('MG34 QUEUE | append_only=1 | active=preserved | pending=%d',len(self.queue))
         return track, position

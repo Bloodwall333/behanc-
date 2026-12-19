@@ -428,7 +428,7 @@ class Converter:
                 return bytes(data)
 
     async def _cover_from_telegram(self, media) -> bytes:
-        if media is None or not getattr(media,'file_id',None):raise ValueError('Responda a uma fotografia JPEG')
+        if media is None or not getattr(media,'file_id',None):raise ValueError('Reply to a JPEG photo')
         sz=getattr(media,'file_size',None)
         if sz and sz>MAX_COVER_BYTES:raise ValueError('Imagem excede 6 MB')
         item=await self.bot.get_file(media.file_id)
@@ -436,7 +436,7 @@ class Converter:
             raise ValueError('Imagem excede 6 MB')
         raw=await item.download_as_bytearray(read_timeout=50,connect_timeout=15,pool_timeout=20)
         if len(raw)>MAX_COVER_BYTES:raise ValueError('Imagem excede 6 MB')
-        if not _jpeg_magic(raw):raise ValueError('Envie uma fotografia JPEG')
+        if not _jpeg_magic(raw):raise ValueError('Send a JPEG photo')
         return bytes(raw)
 
     async def _normalize_cover(self,job:Job,raw:bytes):

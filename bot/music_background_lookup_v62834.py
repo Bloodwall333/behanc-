@@ -23,7 +23,7 @@ async def metadata_command(args, *, timeout):
             start_new_session=True,
             env=dict(child_environment(), PYTHONPATH=str(Path(__file__).resolve().parent.parent)))
     except (OSError, FileNotFoundError) as exc:
-        raise MusicError('Não foi possível iniciar a pesquisa musical.') from exc
+        raise MusicError('Music search could not start. Try again in a moment.') from exc
     try:
         stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout)
     except (asyncio.TimeoutError, asyncio.CancelledError):
@@ -36,5 +36,5 @@ async def metadata_command(args, *, timeout):
     if proc.returncode:
         # Never include URLs with signatures/cookies in logs.
         LOG.warning('MG34 SEARCH | background_process_failed | rc=%d',proc.returncode)
-        raise MusicError('A fonte não respondeu à busca. Tente novamente ou use um link público.')
+        raise MusicError('The music source did not answer. Try again or send a public link.')
     return stdout

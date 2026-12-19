@@ -8,7 +8,8 @@ import logging
 LOG = logging.getLogger(__name__)
 RENDER_COMMANDS = frozenset({'w', 'd', 'im', 'gc', 'actv', 'msg', 'cw', 'qw', 'ship', 'q', 'profile',
                              'reps', 'integrity', 'philosophy', 'sphilosophy', 'top', 'stats', 'rank',
-                             'streak', 'recap', 'status', 'rewind', 'compare', 'hours'})
+                             'streak', 'recap', 'status', 'rewind', 'compare', 'hours',
+                             'achievements', 'topmusic'})
 _seen: dict[int, None] = {}  # recent update ids, insertion-ordered
 HOLDERS: dict[tuple, object] = {}  # (chat_id, command message_id) -> placeholder, for progress edits
 
