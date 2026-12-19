@@ -24,6 +24,12 @@ import time
 from telegram.ext import ExtBot
 from telegram.request import HTTPXRequest
 
+_BG_TASKS=set()
+def _keep_task(task):
+    # Hold a strong ref so the loop cannot drop the task mid-flight.
+    _BG_TASKS.add(task);task.add_done_callback(_BG_TASKS.discard);return task
+
+
 LOG = logging.getLogger('behanc.fastbot')
 
 
@@ -299,8 +305,7 @@ def install_invalidation(app) -> None:
                 await ExtBot.answer_callback_query(bot, qid)
             except Exception:
                 pass
-        asyncio.create_task(later(), name='cbq_ack')
-
+        _keep_task(asyncio.create_task(later(), name='cbq_ack'))
     app.add_handler(TypeHandler(Update, auto_ack, block=False), group=-3_000_001)
 
 

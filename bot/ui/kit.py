@@ -685,10 +685,10 @@ def owner_backdrop(img: Image.Image, raw, strength: float = 0.34, reach: float =
 # --------------------------------------------------------------------- encode
 
 
-def encode(img: Image.Image, fmt: str = "JPEG", quality: int = 90) -> bytes:
+def encode(img: Image.Image, fmt: str = "JPEG", quality: int = 82) -> bytes:
     buf = io.BytesIO()
     if fmt.upper() in ("JPG", "JPEG"):
-        img.convert("RGB").save(buf, "JPEG", quality=quality, subsampling=0)
+        img.convert("RGB").save(buf, "JPEG", quality=quality, subsampling=2, optimize=False)
     else:
         img.save(buf, "PNG", compress_level=1)
     return buf.getvalue()

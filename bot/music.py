@@ -426,8 +426,8 @@ class Music:
 
     async def _announce(self, track, large):
         text = (f'<b>Music · Now playing</b>\n\n'
-                f'<b>{escaped(track.title)}</b>\n'
-                f'{escaped(track.artist)}\n'
+                f'<b>{escaped(str(track.title or "")[:300])}</b>\n'
+                f'{escaped(str(track.artist or "")[:200])}\n'
                 f'Duration: {duration_label(self._play_duration(track))}\n'
                 f'Source: {escaped(track.source)}')
         try:

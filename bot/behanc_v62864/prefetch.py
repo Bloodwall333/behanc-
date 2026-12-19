@@ -15,6 +15,12 @@ import shutil
 import tempfile
 import time
 
+_BG_TASKS=set()
+def _keep_task(task):
+    # Hold a strong ref so the loop cannot drop the task mid-flight.
+    _BG_TASKS.add(task);task.add_done_callback(_BG_TASKS.discard);return task
+
+
 LOG = logging.getLogger('media_guard.music.faststart61')
 _INSTALLED = False
 
@@ -104,7 +110,7 @@ class Prefetch:
         if self.task and not self.task.done():
             return
         if self.item and self.item[0] != key:
-            asyncio.create_task(self._dispose(self.item), name='mg61_purge_stale_audio')
+            _keep_task(asyncio.create_task(self._dispose(self.item), name='mg61_purge_stale_audio'))
             self.item = None
         try:
             if not self._free_ok():

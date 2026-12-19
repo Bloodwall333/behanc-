@@ -8,6 +8,12 @@ import time
 from telegram import InlineKeyboardButton,InlineKeyboardMarkup
 from telegram.ext import CallbackQueryHandler
 
+_BG_TASKS=set()
+def _keep_task(task):
+    # Hold a strong ref so the loop cannot drop the task mid-flight.
+    _BG_TASKS.add(task);task.add_done_callback(_BG_TASKS.discard);return task
+
+
 LOG=logging.getLogger('media_guard.music.yesorno_62829')
 
 
@@ -63,7 +69,7 @@ class GroupConfirmation:
             state=self.pending.get(chat_id)
             if state and state['nonce']==nonce:
                 state['message_id']=msg.message_id
-            asyncio.create_task(self._expire(chat_id,nonce,msg),name='mg29_group_vote_expire')
+            _keep_task(asyncio.create_task(self._expire(chat_id,nonce,msg),name='mg29_group_vote_expire'))
             return True
         except asyncio.CancelledError:
             raise
