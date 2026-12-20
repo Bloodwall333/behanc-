@@ -44,6 +44,7 @@ class Transport:
         async def post(bot, endpoint, data, *args, **kwargs):
             if bot is not owner.bot:
                 return await original(bot, endpoint, data, *args, **kwargs)
+            _keep_reply_optional(data)
             for _, fn in tuple(owner.before):
                 data = fn(endpoint, data)
                 if inspect.isawaitable(data):
@@ -76,3 +77,27 @@ def get(bot):
         current.install()
         _state[id(bot)] = current
     return current
+
+
+def _keep_reply_optional(data):
+    """A reply must never fail because the user's message is gone (deleted command,
+    auto-clean): Telegram then answers 'Message to be replied not found'."""
+    if not isinstance(data, dict):
+        return
+    rp = data.get('reply_parameters')
+    if rp is None:
+        return
+    if isinstance(rp, dict):
+        rp.setdefault('allow_sending_without_reply', True)
+    elif getattr(rp, 'allow_sending_without_reply', None) in (None, False) or type(getattr(rp, 'allow_sending_without_reply', None)).__name__ == 'DefaultValue':
+        try:
+            from telegram import ReplyParameters
+            data['reply_parameters'] = ReplyParameters(
+                message_id=rp.message_id, chat_id=getattr(rp, 'chat_id', None),
+                allow_sending_without_reply=True, quote=getattr(rp, 'quote', None),
+                quote_parse_mode=getattr(rp, 'quote_parse_mode', None),
+                quote_entities=getattr(rp, 'quote_entities', None),
+                quote_position=getattr(rp, 'quote_position', None))
+        except Exception:
+            pass
+
