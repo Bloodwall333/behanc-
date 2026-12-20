@@ -384,7 +384,8 @@ class ChessMini:
         items=await asyncio.gather(*(one(*r) for r in rows))
         from bot.ui.chess_card import chess_top10
         raw=await asyncio.to_thread(chess_top10,items)
-        await msg.reply_photo(BytesIO(raw))
+        # Explicit timeouts: the default 5 s write window is too short for a 250 KB upload from the tablet.
+        await msg.reply_photo(BytesIO(raw),read_timeout=60,write_timeout=60,connect_timeout=20,pool_timeout=20)
         raise ApplicationHandlerStop
     async def close(self):
         if self._warmup_task and not self._warmup_task.done():
