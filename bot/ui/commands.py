@@ -108,6 +108,7 @@ COMMANDS: tuple[C, ...] = (
     C('write', 'Games', 'Written-answer reasoning quiz', False),
     C('riddle', 'Games', 'Logic riddle poll', False),
     C('chess', 'Games', 'Invite someone to a chess game', False),
+    C('css', 'Games', 'Top 10 chess ratings of the group', False),
     C('bet', 'Games', 'Bet virtual points against another member', False),
     C('betstats', 'Games', 'Bet match statistics', False),
     C('ttt', 'Games', 'Tic-tac-toe', False),

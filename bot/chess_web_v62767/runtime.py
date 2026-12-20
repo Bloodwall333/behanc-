@@ -92,6 +92,10 @@ class Store:
             await self.db.execute('INSERT INTO mini_chess_rating(chat,user,rating,games,updated) VALUES(?,?,?,1,?) '
                 'ON CONFLICT(chat,user) DO UPDATE SET rating=excluded.rating, games=games+1, updated=excluded.updated',(chat,uid,new,now))
         return dw,db
+    async def top(self,chat,limit=10):
+        await self.ready()
+        async with self.db.execute('SELECT user,rating,games FROM mini_chess_rating WHERE chat=? AND games>0 ORDER BY rating DESC, games DESC LIMIT ?',(chat,limit)) as cur:
+            return await cur.fetchall()
     async def close(self):
         if self.db:await self.db.close();self.db=None
 
@@ -362,6 +366,26 @@ class ChessMini:
             try:await self.notices.enqueue(game,text)
             except Exception:LOG.exception('Chess notice queue unavailable | room=%s',room)
         return outcome
+    async def css(self,update,context):
+        """/css: top-10 rating card for this group."""
+        chat=update.effective_chat;msg=update.effective_message
+        if not chat or not msg or chat.type not in ('group','supergroup'):return
+        rows=await self.store.top(chat.id)
+        from bot.profile_photos_v62842 import user_photo
+        async def one(uid,rating,games):
+            name=username=None;photo=None
+            try:
+                m=await asyncio.wait_for(self.bot.get_chat_member(chat.id,uid),4)
+                name=m.user.full_name;username=m.user.username
+            except Exception:pass
+            try:photo=await asyncio.wait_for(user_photo(self.service,uid),5)
+            except Exception:pass
+            return dict(name=name or 'deleted account',username=username,rating=rating,games=games,avatar=photo)
+        items=await asyncio.gather(*(one(*r) for r in rows))
+        from bot.ui.chess_card import chess_top10
+        raw=await asyncio.to_thread(chess_top10,items)
+        await msg.reply_photo(BytesIO(raw))
+        raise ApplicationHandlerStop
     async def close(self):
         if self._warmup_task and not self._warmup_task.done():
             self._warmup_task.cancel()
@@ -376,6 +400,7 @@ def install(app,service):
     feature=ChessMini(app,service)
     service.chess_web_v62767=feature
     app.add_handler(CommandHandler('chess',feature.command),group=-1)
+    app.add_handler(CommandHandler('css',feature.css),group=-1)
     app.add_handler(CommandHandler('start',feature.start_private),group=-1)
     # JobQueue is part of the existing Application, never a second poller.
     try:
