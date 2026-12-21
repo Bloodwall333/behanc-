@@ -118,14 +118,17 @@ def _rank(items, query, provider='YouTube'):
     return [(item,url) for _,__,item,url in scored]
 
 
-def _track(item, url, requester, max_duration):
+def _track(item, url, requester, max_duration, allow_unknown=False):
     from .music_media import Track
     from .web import public_url
     try:
         seconds = int(float(item.get('duration') or 0))
     except (ValueError, TypeError, OverflowError):
-        return None
-    if not 1 <= seconds <= max_duration:
+        seconds = 0
+    # A link the member pasted is trusted even when the extractor omits the
+    # duration (common on SoundCloud/YouTube without the JS player); only
+    # search results need a duration to rank them.
+    if seconds > max_duration or (seconds < 1 and not allow_unknown):
         return None
     title = str(item.get('track') or item.get('title') or 'Music')[:160]
     artist = str(item.get('artist') or item.get('channel') or item.get('uploader')
@@ -164,10 +167,10 @@ async def _detailed(url, requester, max_duration, seconds):
         raise MusicError("the source didn't return the track details\n\ntry another link")
     for row in rows:
         final=_url_from_entry(row,'YouTube' if 'youtu' in safe else 'SoundCloud') or safe
-        track=_track(row,final,requester,max_duration)
+        track=_track(row,final,requester,max_duration,allow_unknown=True)
         if track:
             return track
-    raise MusicError('this track has no valid duration or is longer than the limit')
+    raise MusicError(f'that one is too long\n\nmax is {max_duration//60}m per track')
 
 
 async def _fast_lookup(query, requester, max_duration):
