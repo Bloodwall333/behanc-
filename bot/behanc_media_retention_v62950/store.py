@@ -8,9 +8,9 @@ import time
 
 
 def _db(path):
-    conn = sqlite3.connect(str(path), timeout=5)
+    conn = sqlite3.connect(str(path), timeout=15)
     conn.row_factory = sqlite3.Row
-    conn.execute('PRAGMA busy_timeout=5000')
+    conn.execute('PRAGMA busy_timeout=15000')
     return conn
 
 
@@ -54,6 +54,12 @@ class Store:
                 if not conn.execute("SELECT 1 FROM meta WHERE key='legacy_import_v1'").fetchone():
                     self._migrate(conn)
                     conn.execute("INSERT INTO meta VALUES ('legacy_import_v1','1')")
+                if not conn.execute("SELECT 1 FROM meta WHERE key='age_retry_v2'").fetchone():
+                    # Older builds gave up on late jobs without asking Telegram: ask once.
+                    conn.execute("""UPDATE jobs SET status='pending',next_attempt=0,attempts=0
+                        WHERE status='failed' AND last_error='telegram_age_limit' """)
+                    conn.execute("INSERT INTO meta VALUES ('age_retry_v2','1')")
+                conn.execute("DELETE FROM jobs WHERE status='failed' AND created_at<?", (time.time() - 7 * 86400,))
                 return None
             if operation == 'config':
                 row=conn.execute('SELECT enabled,delay_seconds FROM settings WHERE chat=?',args).fetchone()
@@ -63,6 +69,10 @@ class Store:
                 conn.execute('''INSERT INTO settings VALUES (?,?,?,?) ON CONFLICT(chat)
                     DO UPDATE SET enabled=excluded.enabled,delay_seconds=excluded.delay_seconds,updated_at=excluded.updated_at''',
                     (chat,int(enabled),int(delay),int(time.time())))
+                if enabled:
+                    # The new timer also applies to media already waiting.
+                    conn.execute("""UPDATE jobs SET due=created_at+?,next_attempt=created_at+?
+                        WHERE chat=? AND status='pending' """,(int(delay),int(delay),chat))
                 return None
             if operation == 'enqueue':
                 chat,mid,kind,due,stamp=args
@@ -77,7 +87,18 @@ class Store:
                 return [dict(row) for row in conn.execute('''SELECT chat,mid,media_type,due,attempts,created_at
                     FROM jobs WHERE status='pending' AND next_attempt<=? ORDER BY next_attempt ASC LIMIT ?''',(now,limit))]
             if operation == 'complete':
-                conn.execute('DELETE FROM jobs WHERE chat=? AND mid=?',args)
+                chat,mids=args
+                conn.executemany('DELETE FROM jobs WHERE chat=? AND mid=?',[(chat,mid) for mid in mids])
+                return None
+            if operation == 'park':
+                # Everything due in this chat waits for the same reason.
+                chat,until,reason=args
+                conn.execute("""UPDATE jobs SET next_attempt=?,last_error=?
+                    WHERE chat=? AND status='pending' AND next_attempt<=?""",(until,reason[:120],chat,time.time()))
+                return None
+            if operation == 'release':
+                conn.execute("""UPDATE jobs SET next_attempt=0,last_error=''
+                    WHERE chat=? AND status='pending' AND last_error='no_delete_right' """,args)
                 return None
             if operation == 'retry':
                 chat,mid,attempts,next_try,error=args
@@ -91,8 +112,11 @@ class Store:
             if operation == 'stats':
                 chat,=args
                 pending=conn.execute("SELECT COUNT(*) FROM jobs WHERE chat=? AND status='pending'",(chat,)).fetchone()[0]
-                failed=conn.execute("SELECT COUNT(*) FROM jobs WHERE chat=? AND status='failed'",(chat,)).fetchone()[0]
-                return dict(pending=pending,failed=failed)
+                late=conn.execute("SELECT COUNT(*) FROM jobs WHERE chat=? AND status='pending' AND due<?",
+                                  (chat,time.time()-60)).fetchone()[0]
+                failed=dict(conn.execute("""SELECT last_error,COUNT(*) FROM jobs WHERE chat=? AND status='failed'
+                    GROUP BY last_error""",(chat,)).fetchall())
+                return dict(pending=pending,late=late,failed=failed)
         raise ValueError('Unknown store operation')
 
     def _migrate(self, conn):

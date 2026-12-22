@@ -11,7 +11,11 @@ import inspect
 import logging
 import time
 
+from .behanc_media_retention_v62950.runtime import media_type
+
 LOG = logging.getLogger('media_guard.own_media_retention')
+
+_SERVICE = None
 
 METHOD_TYPES = {
     'send_photo': 'photo',
@@ -40,6 +44,25 @@ def _in_group(message):
     return getattr(chat, 'type', None) in ('group', 'supergroup')
 
 
+async def _retention(service, chat_id):
+    """The /delc manager once /delc was used in this chat, else None (old panel settings apply)."""
+    manager = getattr(service, 'media_retention51', None)
+    if manager is None or not manager.runtime.allowed(chat_id):
+        return None
+    await manager.start()
+    return manager if await manager.store.call('config', chat_id) else None
+
+
+async def track_mtproto(chat_id, message, kind):
+    """Large files leave through the MTProto client, which the Bot API wrappers never see."""
+    try:
+        manager = await _retention(_SERVICE, chat_id) if _SERVICE is not None else None
+        if manager is not None and message is not None:
+            await manager.enqueue(int(chat_id), int(message.id), kind, time.time())
+    except Exception as exc:
+        LOG.warning('Failed to queue own upload | chat=%s | reason=%s', chat_id, type(exc).__name__)
+
+
 async def record_outgoing(service, result, *, hinted_type=None):
     """Record media only after the Bot API has confirmed delivery.
 
@@ -53,6 +76,7 @@ async def record_outgoing(service, result, *, hinted_type=None):
     recorded = 0
     settings_by_chat = {}
     exemption_by_chat = {}
+    retention_by_chat = {}
     for message in messages:
         if not _in_group(message):
             continue
@@ -66,6 +90,16 @@ async def record_outgoing(service, result, *, hinted_type=None):
         if kind is None:
             continue
         try:
+            if chat_id not in retention_by_chat:
+                retention_by_chat[chat_id] = await _retention(service, chat_id)
+            retention = retention_by_chat[chat_id]
+            if retention is not None:
+                # /delc writes its settings to the retention queue, so that queue decides.
+                if kind != 'document' or media_type(message):
+                    date = getattr(message, 'date', None)
+                    stamp = date.timestamp() if date is not None else time.time()
+                    recorded += bool(await retention.enqueue(chat_id, message_id, kind, stamp))
+                continue
             if chat_id not in settings_by_chat:
                 settings_by_chat[chat_id] = await service.db.group(chat_id)
             cfg = settings_by_chat[chat_id]
@@ -108,6 +142,8 @@ def install(service):
     than adding writable attributes to an ExtBot instance. Bound wrappers act
     only for this exact bot object, never for other instances.
     """
+    global _SERVICE
+    _SERVICE = service
     cls = type(service.bot)
     installed = 0
     for method_name, kind in METHOD_TYPES.items():
@@ -133,6 +169,21 @@ def install(service):
 
         setattr(cls, method_name, create_wrapper(original, kind, method_name))
         installed += 1
+    pin = getattr(cls, 'pin_chat_message', None)
+    if inspect.iscoroutinefunction(pin) and not getattr(pin, '__mg_self_media_62713__', False):
+        @functools.wraps(pin)
+        async def pin_and_keep(bot, chat_id, message_id, *args, **kwargs):
+            done = await pin(bot, chat_id, message_id, *args, **kwargs)
+            manager = getattr(service, 'media_retention51', None)
+            if bot is service.bot and manager is not None:
+                try:
+                    await manager.start()
+                    await manager.store.call('pin', int(chat_id), int(message_id))
+                except Exception as exc:
+                    LOG.warning('Pinned media stays queued | reason=%s', type(exc).__name__)
+            return done
+        pin_and_keep.__mg_self_media_62713__ = True
+        cls.pin_chat_message = pin_and_keep
     # MG_QUIZ_MEDIA_GUARD_v62759 | protect ONLY images linked to active quiz polls
     from .quiz_poll_media_guard_v62759 import install as install_quiz_photo_guard
     install_quiz_photo_guard(service)

@@ -23,6 +23,7 @@ from telegram.error import BadRequest, TelegramError
 
 from .handlers import safe_reply  # resolved only when handler is running, after import
 from .link_media import LinkMedia, MediaBatch, human_size, safe_link
+from .own_media_retention_v62713 import track_mtproto
 
 LOG = logging.getLogger("media_guard.large_download")
 MiB = 1024 * 1024
@@ -193,7 +194,8 @@ class EphemeralMTProtoSender:
         # their original bytes and are delivered as Telegram documents.
         if item.kind == 'video' and path.suffix.lower() == '.mp4':
             try:
-                await client.send_video(video=str(path), supports_streaming=True, **args)
+                sent = await client.send_video(video=str(path), supports_streaming=True, **args)
+                await track_mtproto(chat_id, sent, 'video')
                 return
             except Exception as exc:
                 detail = str(exc).upper()
@@ -203,7 +205,9 @@ class EphemeralMTProtoSender:
                     'VIDEO_CONTENT_TYPE_INVALID', 'VIDEO_FILE_INVALID', 'MEDIA_INVALID',
                     'VIDEO_INVALID', 'MEDIA_EMPTY', 'VIDEO_FORMAT_INVALID')):
                     raise
-        await client.send_document(document=str(path), file_name=path.name, **args)
+        sent = await client.send_document(document=str(path), file_name=path.name, **args)
+        if item.kind in ('video', 'animation', 'photo', 'image', 'audio'):
+            await track_mtproto(chat_id, sent, 'document')
 
 
 async def _bot_single(bot, chat_id, item, caption, options, *, thread_id=None):
