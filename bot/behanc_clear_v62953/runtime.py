@@ -63,10 +63,10 @@ class Controller:
 
     async def run(self, msg):
         if self._lock.locked():
-            await msg.reply_text('cleanup already running')
+            await msg.reply_text('already cleaning...')
             return
         if time.monotonic()-self._last_run<120:
-            await msg.reply_text('wait a moment before running it again')
+            await msg.reply_text('just did it... try again in 2 min')
             return
         async with self._lock:
             self._last_run=time.monotonic()
@@ -96,13 +96,13 @@ class Controller:
                 await stage(100)
                 released=max(0, after_free-before_free)
                 kb=released/1024
-                message=(f'freed · {kb:.1f} KB\n'
-                         f'loop lag before · {before_lag:.1f} ms\n'
-                         f'loop lag after · {after_lag:.1f} ms\n'
-                         f'temporary files removed · {result["removed"]}')
-                if active: message+='\nmedia cleanup postponed · playback or conversion running'
+                message=(f'freed {kb:.1f} KB\n\n'
+                         f'lag {before_lag:.1f} ms before, '
+                         f'{after_lag:.1f} ms after\n'
+                         f'temp files removed: {result["removed"]}')
+                if active: message+='\n\nleft the media alone, something is playing'
                 if result['skipped'] or result['failed']:
-                    message+=f'\nIgnorados: {result["skipped"]}; falhas: {result["failed"]}'
+                    message+=f'\nskipped {result["skipped"]}, failed {result["failed"]}'
                 await msg.reply_text(message)
                 LOG.info('CLEAR53 completed files=%d freed_kb=%.1f skipped=%d failed=%d',
                          result['removed'],kb,result['skipped'],result['failed'])
@@ -110,7 +110,7 @@ class Controller:
                 raise
             except (OSError,RuntimeError,ValueError) as exc:
                 LOG.warning('CLEAR53 failed type=%s',type(exc).__name__)
-                await msg.reply_text('cleanup stopped · see the local diagnostics')
+                await msg.reply_text("cleanup stopped halfway\n\nupd: it's in the logs")
 
 
 def install(upgrade):

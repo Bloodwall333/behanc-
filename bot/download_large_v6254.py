@@ -360,7 +360,7 @@ async def handle_download(handler, update, context):
         raise ValueError('Use /download followed by one public HTTPS media link.')
     url = safe_link(context.args[0])
     if not handler.s.gate.allow(('link_download', user.id), 1, 60):
-        raise ValueError('Please wait one minute before downloading another file.')
+        raise ValueError('easy... one download per minute')
     if not handler.s.gate.allow(('link_download_group', chat.id), 3, 60):
         raise ValueError('Group download limit reached (three requests per minute).')
     status = await safe_reply(msg, 'download · checking the link...')

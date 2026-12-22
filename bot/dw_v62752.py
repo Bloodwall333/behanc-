@@ -407,7 +407,7 @@ def register(app, service):
         _cleanup_old_recent(now)
         key = (chat.id, user.id)
         if now - _RECENT.get(key, -1e6) < 30:
-            await say('easy, wait a few seconds')
+            await say('easy... wait a few secs')
             return
         if _SLOT.locked():
             await say('one download at a time\ntry again in a bit')

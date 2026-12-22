@@ -416,10 +416,10 @@ class ModerationExtension:
             self._error_recent.clear()
         self._error_recent[key] = now
         if isinstance(exc, (BadRequest, Forbidden)):
-            reason = 'The bot lacks the required group permissions or cannot modify this member.'
+            reason = "telegram won't let me touch that member... check my admin rights"
         elif not isinstance(exc, (ValueError, PermissionError)):
             LOG.exception('Moderation operation failed', exc_info=exc)
-            reason = 'The operation could not be completed. Check bot permissions.'
+            reason = "that didn't go through\n\ncheck my admin rights and try again"
         try:
             await self._say(update, _T.error(reason[:350]))
         except TelegramError:
@@ -450,19 +450,19 @@ class ModerationExtension:
         async def process():
             chat, me = await self._operator(update, action='ban')
             if not getattr(me, 'can_restrict_members', False):
-                raise PermissionError('The bot needs Restrict members permission.')
+                raise PermissionError("i need the \"ban users\" admin right for that")
             uid, name, unused = await self._target(update, context.args or [])
             await self._safe_target(chat.id, uid)
             await self.s.bot.ban_chat_member(chat.id, uid, revoke_messages=False)
-            await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'banned', nxt='tap Unban to let them back in'), reply_markup=markup(
-                button('Unban', success=True, callback_data=f'mgmod:unban:{uid}')))
+            await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'banned', nxt='tap unban to let them back in'), reply_markup=markup(
+                button('unban', success=True, callback_data=f'mgmod:unban:{uid}')))
         await self._execute(update, process)
 
     async def mute(self, update, context):
         async def process():
             chat, me = await self._operator(update, action='mute')
             if not getattr(me, 'can_restrict_members', False):
-                raise PermissionError('The bot needs Restrict members permission.')
+                raise PermissionError("i need the \"ban users\" admin right for that")
             uid, name, rest = await self._target(update, context.args or [])
             await self._safe_target(chat.id, uid)
             settings = self.config(chat.id)
@@ -470,7 +470,7 @@ class ModerationExtension:
             await self._mute_user(chat.id, uid, length)
             await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'muted', duration=_T.span(length*60),
                                                   nxt=f'they can talk again in {_T.span(length*60)}.'), reply_markup=markup(
-                button('Unmute', success=True, callback_data=f'mgmod:unmute:{uid}')))
+                button('unmute', success=True, callback_data=f'mgmod:unmute:{uid}')))
         await self._execute(update, process)
 
     async def _mute_user(self, chat_id, uid, minutes):
@@ -490,7 +490,7 @@ class ModerationExtension:
             if chat.type != 'supergroup':
                 raise ValueError('Administrator promotion requires a supergroup.')
             if not getattr(me, 'can_promote_members', False):
-                raise PermissionError('The bot needs Add new administrators permission.')
+                raise PermissionError("i need the \"add new admins\" right for that")
             if not getattr(me, 'can_manage_video_chats', False):
                 raise PermissionError('The bot needs Manage video chats permission.')
             uid, name, rest = await self._target(update, context.args or [])
@@ -532,7 +532,7 @@ class ModerationExtension:
                 DO UPDATE SET is_tag_admin=1,flags=excluded.flags,
                               tag_title=excluded.tag_title''',
                 (chat.id, uid, ','.join(sorted(granted)), custom))
-            await self._say(update, f'{mention(uid,name)} Admin: {html.escape(custom)}')
+            await self._say(update, f'{mention(uid,name)} is an admin now · {html.escape(custom)}')
         await self._execute(update, process)
 
     async def unadmin(self, update, context):
@@ -545,31 +545,31 @@ class ModerationExtension:
         async def process():
             chat, me = await self._operator(update, owner_only=True)
             if chat.type != 'supergroup':
-                raise ValueError('Administrator demotion requires a supergroup.')
+                raise ValueError('only works in a supergroup')
             if not getattr(me, 'can_promote_members', False):
-                raise PermissionError('The bot needs Add new administrators permission.')
+                raise PermissionError("i need the \"add new admins\" right for that")
             uid, name, extra = await self._target(update, context.args or [])
             if extra:
-                raise ValueError('Use /unadm @username or reply with /unadm.')
+                raise ValueError('use /unadm @username, or reply with /unadm')
             from .handlers import OWNER_ID
             if uid in (self.s.bot.id, OWNER_ID, update.effective_user.id):
-                raise PermissionError('This account cannot be demoted by this command.')
+                raise PermissionError("can't take admin from that one")
             member = await self.s.bot.get_chat_member(chat.id, uid)
             if member.status == ChatMemberStatus.OWNER:
-                raise PermissionError('The group owner cannot be demoted.')
+                raise PermissionError("that's the owner... no")
             if member.status != ChatMemberStatus.ADMINISTRATOR:
-                raise ValueError('This user is not an administrator.')
+                raise ValueError("they're not an admin")
             row = self._row('SELECT is_tag_admin FROM managed WHERE chat_id=? AND user_id=?', (chat.id, uid))
             if row is None or not bool(row['is_tag_admin']):
-                raise PermissionError('This administrator was not promoted through /adm.')
+                raise PermissionError("they didn't get admin from /adm, so i can't take it")
             if not getattr(member, 'can_be_edited', False):
-                raise PermissionError('Telegram does not allow the bot to edit this administrator.')
+                raise PermissionError("telegram won't let me edit that admin")
             # Telegram Bot API: False for every admin right demotes the user.
             # Do not pass native admin rights from /g: those are bot-only rights.
             demoted = await self.s.bot.promote_chat_member(
                 chat_id=chat.id, user_id=uid, **limited_promote({}))
             if demoted is not True:
-                raise ValueError('Telegram did not confirm administrator demotion.')
+                raise ValueError("telegram didn't confirm it, check the admin list")
             # Clear only the managed /adm admin flag, never /g delegations.
             self._run('DELETE FROM managed WHERE chat_id=? AND user_id=?',
                       (chat.id, uid))
@@ -593,38 +593,38 @@ class ModerationExtension:
                     entry = access.setdefault(key, {'name': record['username'] or record['name'] or str(key),
                                                     'actions': []})
                     entry['actions'].append(record['action'])
-                lines = ['<b>Delegated staff</b>']
+                lines = ['who can do what:']
                 for uid, item in list(access.items())[:50]:
                     line = f'{mention(uid,item["name"])}: {html.escape(", ".join(item["actions"]))}'
                     if sum(len(x) + 1 for x in lines) + len(line) > 3600:
-                        lines.append('More delegated users are available in the database.')
+                        lines.append('...and more')
                         break
                     lines.append(line)
                 if len(lines) == 1:
-                    lines.append('No delegated permissions.')
+                    lines[:] = ['nobody has extra rights rn']
                 await self._say(update, '\n'.join(lines))
                 return
             if parts and parts[0].lower() == 'perms':
                 uid, name, remaining = await self._target(update, parts[1:])
                 if remaining:
-                    raise ValueError('Use /g perms @username.')
+                    raise ValueError('use /g perms @username')
                 rights = self.delegated_actions(chat.id, uid)
-                await self._say(update, f'{mention(uid,name)}: {html.escape(", ".join(rights) if rights else 'no delegated permissions')}')
+                await self._say(update, f'{mention(uid,name)}: {html.escape(", ".join(rights) if rights else 'no extra rights')}')
                 return
             if not parts or parts[0].lower() not in DELEGATED_ACTIONS:
-                raise ValueError('Use /g mute|ban|delete @username, /g list or /g perms @username.')
+                raise ValueError('use /g mute|ban|delete @username, /g list or /g perms @username')
             action = parts.pop(0).lower()
             uid, name, extra = await self._target(update, parts)
             if extra:
-                raise ValueError('Unexpected arguments. Use /g action @username.')
+                raise ValueError('too many words, use /g action @username')
             from .handlers import OWNER_ID
             if uid in (self.s.bot.id, OWNER_ID, update.effective_user.id):
-                raise PermissionError('This user cannot receive delegated permissions.')
+                raise PermissionError("can't give rights to that one")
             member = await self.s.bot.get_chat_member(chat.id, uid)
             if member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.BANNED, ChatMemberStatus.LEFT):
-                raise PermissionError('The target must be a group member.')
+                raise PermissionError("they're not in the group")
             self.set_delegation(chat.id, uid, action, update.effective_user.id)
-            await self._say(update, f'{mention(uid,name)} Granted: {action.title()}')
+            await self._say(update, f'{mention(uid,name)} can {action} now')
         await self._execute(update, process)
 
     async def ungrant(self, update, context):
@@ -637,15 +637,15 @@ class ModerationExtension:
                 action = args.pop(0).lower()
             uid, name, extra = await self._target(update, args)
             if extra:
-                raise ValueError('Unexpected arguments. Use /ung [action] @username.')
+                raise ValueError('too many words, use /ung [action] @username')
             old = self.delegated_actions(chat.id, uid)
             if not old:
-                raise ValueError('This user has no delegated permissions.')
+                raise ValueError('they have no extra rights')
             if action is not None and action not in old:
-                raise ValueError('This permission was not granted.')
+                raise ValueError("they don't have that right")
             self.remove_delegation(chat.id, uid, action)
-            label = action.title() if action else 'All'
-            await self._say(update, f'{mention(uid,name)} Revoked: {label}')
+            label = action or ', '.join(old)
+            await self._say(update, f"{mention(uid,name)} can't {label} anymore")
         await self._execute(update, process)
 
     async def remove_message(self, update, context):
@@ -718,24 +718,24 @@ class ModerationExtension:
                 value=int(val) if key=='mute_minutes' and val.isdecimal() else val
                 async with self._lock:
                     self.set_rule(chat.id,key,value)
-                    await q.answer('Updated.')
+                    await q.answer('done')
                     await q.edit_message_text(self._panel_text(chat.id), parse_mode='HTML',
                                               reply_markup=self._panel_buttons(chat.id))
             elif action[1]=='done':
-                await q.answer('Saved.')
+                await q.answer('saved')
                 await q.edit_message_reply_markup(reply_markup=None)
             elif action[1] in ('unban','unmute'):
                 if len(action)!=3 or not action[2].isdecimal():
                     raise ValueError('Invalid target.')
                 if not getattr(me, 'can_restrict_members',False):
-                    raise PermissionError('Bot needs Restrict members permission.')
+                    raise PermissionError("i need the \"ban users\" admin right for that")
                 uid=int(action[2])
                 async with self._lock:
                     if action[1]=='unban':
                         member=await self.s.bot.get_chat_member(chat.id,uid)
                         if member.status == ChatMemberStatus.BANNED:
                             await self.s.bot.unban_chat_member(chat.id,uid,only_if_banned=True)
-                        label='No more banned'
+                        label='unbanned'
                     else:
                         member=await self.s.bot.get_chat_member(chat.id,uid)
                         if member.status == ChatMemberStatus.RESTRICTED:
@@ -743,8 +743,8 @@ class ModerationExtension:
                             await self.s.bot.restrict_chat_member(chat.id,uid,
                                     restore_permissions(info),
                                     use_independent_chat_permissions=True)
-                        label='No more muted'
-                    await q.answer('Updated.')
+                        label='unmuted'
+                    await q.answer('done')
                     await q.edit_message_reply_markup(reply_markup=markup(
                         button(label, callback_data='mgmod:noop', success=True)))
             else:
@@ -753,7 +753,7 @@ class ModerationExtension:
             await q.answer(str(exc)[:180], show_alert=True)
         except Exception:
             LOG.exception('Moderation callback failed')
-            await q.answer('action failed\n\ncheck group permissions',show_alert=True)
+            await q.answer("that didn't go through, check my admin rights",show_alert=True)
         finally:
             raise ApplicationHandlerStop()
 
@@ -832,7 +832,7 @@ class ModerationExtension:
                                       duration=_T.span(config['mute_minutes']*60),
                                       reason="links or forwards aren't allowed here"),
                         parse_mode='HTML',
-                        reply_markup=markup(button('Unmute',success=True,
+                        reply_markup=markup(button('unmute',success=True,
                             callback_data=f'mgmod:unmute:{user.id}')))
                 elif flag_link:
                     await self._notice(chat.id,user.id,'link')

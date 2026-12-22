@@ -161,7 +161,7 @@ class Commands:
             raise PublicError('local state is unavailable. check storage and the local runtime log before repeating this request')
         limit = 4 if name in ('help', 'note', 'rules') else 1
         if not self.r.rate((update.effective_chat.id, update.effective_user.id, name), limit, 8):
-            raise PublicError('please wait a few seconds before repeating this request')
+            raise PublicError('easy... wait a few secs and try again')
         fn = getattr(self, 'cmd_' + ('access' if name == 'modules' else name))
         await fn(update, args)
         raise ApplicationHandlerStop
@@ -639,7 +639,7 @@ class Commands:
         if list(context.args or []) != ['status']:
             return
         if not self.r.rate(('music_status', update.effective_chat.id, update.effective_user.id), 1, 8):
-            raise PublicError('please wait a few seconds before repeating this request')
+            raise PublicError('easy... wait a few secs and try again')
         await self.music_overview(update, [], queue=False)
         raise ApplicationHandlerStop
 

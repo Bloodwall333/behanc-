@@ -643,12 +643,10 @@ class Handlers:
     async def antidelete(self, update, context):
         cid = await self.admin_group(update)
         args = [x.lower() for x in context.args]
-        private = update.effective_chat.type == 'private'
         if not args or args[0] in ('list','status'):
             rows = await self.s.db.query('SELECT user_id FROM media_exemptions WHERE chat_id=? AND enabled=1 ORDER BY user_id LIMIT 100', (cid,))
-            heading = 'PROTECTED MEDIA USERS' if private else 'المستخدمون المحميون من حذف الوسائط'
-            text = '\n'.join(f"<code>{row['user_id']}</code>" for row in rows) or ('None.' if private else 'لا يوجد مستخدمون محميون.')
-            return await safe_reply(update.effective_message, f'<b>{heading}</b>\n\n{text}',parse_mode='HTML')
+            text = 'media of these ids stays:\n' + '\n'.join(f"<code>{row['user_id']}</code>" for row in rows) if rows else 'nobody is protected from auto delete'
+            return await safe_reply(update.effective_message, text, parse_mode='HTML')
         if len(args) > 2 or not re.fullmatch(r'[1-9]\d{0,18}',args[0]) or int(args[0]) > 2**63-1:
             raise ValueError('Use /antidelete USER_ID on, /antidelete USER_ID off, or /antidelete list.')
         user_id = int(args[0])
@@ -663,10 +661,9 @@ class Handlers:
                     raise ValueError('This ID does not belong to a current group member.')
             canceled = await self.s.db.set_exemption(cid,user_id,enabled,update.effective_user.id)
         logging.getLogger('media_guard').info('Isenção de exclusão %s | usuário protegido=%s | grupo=%s | administrador=%s | tarefas canceladas=%s', 'ativada' if enabled else 'removida', user_id,cid,update.effective_user.id,canceled)
-        if private:
-            text = f"ANTI-DELETE: {'ON' if enabled else 'OFF'} | User ID: {user_id} | Pending jobs canceled: {canceled}"
-        else:
-            text = f"حماية الوسائط: {'مفعّلة' if enabled else 'متوقفة'}\nالمستخدم: <code>{user_id}</code>\nمهام الحذف الملغاة: {canceled}"
+        text = f"auto delete {'skips' if enabled else 'applies to'} <code>{user_id}</code> now"
+        if canceled:
+            text += f', {canceled} waiting deletions dropped'
         await safe_reply(update.effective_message, text,parse_mode='HTML')
 
     async def content_panel(self, cfg, section='general'):
@@ -840,7 +837,7 @@ class Handlers:
             raise ValueError('Use /download https://public.example/video or image link.')
         url = safe_link(context.args[0])
         if not self.s.gate.allow(('link_download', user.id), 1, 60):
-            raise ValueError('Please wait one minute before downloading another file.')
+            raise ValueError('easy... one download per minute')
         if not self.s.gate.allow(('link_download_group', chat.id), 3, 60):
             raise ValueError('Group download limit reached (three requests per minute).')
         status = await safe_reply(msg, 'download · checking\nchecking the link and file size...')

@@ -90,7 +90,7 @@ class Board:
         try:
             rows=await self.obj.db.call('reps111_top',chat.id)
             if not rows:
-                await msg.reply_text('no reputation points yet',do_quote=False)
+                await msg.reply_text('nobody has rep yet...\n\nreply to someone with /rep',do_quote=False)
                 raise ApplicationHandlerStop
             await asyncio.gather(*(self._refresh(chat.id,row) for row in rows),
                                  *(self._avatar(row) for row in rows))
@@ -100,7 +100,7 @@ class Board:
         except ApplicationHandlerStop:raise
         except Exception:
             LOG.exception('REPS leaderboard render failed')
-            try:await msg.reply_text('reputation ranking temporarily unavailable',do_quote=False)
+            try:await msg.reply_text("couldn't draw the rep top\n\nupd: try again in a bit",do_quote=False)
             except Exception:pass
         raise ApplicationHandlerStop
 

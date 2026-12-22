@@ -312,7 +312,7 @@ class Maintenance:
         name = self.r.command_name(update)
         args = list(context.args or [])
         if not self.r.rate(('maintenance_command', name, update.effective_user.id), 1, 5):
-            raise PublicError('please wait a few seconds before repeating this request')
+            raise PublicError('easy... wait a few secs and try again')
         action = args[0].lower() if args else 'status'
         if len(args) > 1 or (name == 'storage' and args) or action not in ('status','scan','now','on','off'):
             raise PublicError('use storage or cleanup status, scan, now, on or off')
