@@ -33,6 +33,7 @@ def test_link_lookup_keeps_the_callers_deadline_and_never_restarts(monkeypatch):
     assert seen == [40]
 
 
-def test_configured_track_limit_is_not_silently_cut_to_ten_minutes():
+def test_configured_track_limit_is_not_silently_cut_to_ten_minutes(monkeypatch):
+    monkeypatch.setenv('MUSIC_MAX_DURATION_SECONDS', '1200')
     from bot.music_media import MusicMedia
     assert MusicMedia(None, max_duration=1200).max_duration == 1200
