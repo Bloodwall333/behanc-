@@ -66,6 +66,8 @@ class Moderation:
         kind = detect_media(message)
         if not kind:
             return
+        if await self._delc_owns(chat.id):
+            return
         async with self.s.locks[chat.id]:
             cfg = await self.s.db.group(chat.id)
             if not cfg or not cfg["active"] or not cfg["enabled"] or kind not in cfg["media"]:
@@ -78,6 +80,15 @@ class Moderation:
                 # Do not persist the same expected age failure as a noisy incident.
                 return
             await self.s.db.enqueue(chat.id,message.message_id,kind,created,created+cfg["delay_seconds"],message.message_thread_id,sender_user_id=sender_id)
+
+    async def _delc_owns(self, chat_id):
+        """Once /delc was used here its queue is the only timer; two queues ignored '/delc off'."""
+        from .own_media_retention_v62713 import _retention
+        try:
+            return await _retention(self.s, chat_id) is not None
+        except Exception as exc:
+            LOG.debug('retention queue not readable: %s', type(exc).__name__)
+            return False
 
     async def delete_one(self, row):
         """Telegram-confirmed, idempotent result; only retry transient failures.
@@ -105,6 +116,10 @@ class Moderation:
                                         (chat_id, row["message_id"]))
                 return
             if row["kind"] == "media":
+                if await self._delc_owns(chat_id):
+                    await self.s.db.execute("DELETE FROM pending WHERE chat_id=? AND message_id=?",
+                                            (chat_id, row["message_id"]))
+                    return
                 if not cfg["enabled"] or not cfg["active"] or row["media_type"] not in cfg["media"]:
                     return
                 if await self.s.db.is_exempt(chat_id, row.get("sender_user_id")):

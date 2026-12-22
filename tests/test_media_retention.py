@@ -227,3 +227,15 @@ def test_new_timer_applies_to_waiting_media(tmp_path):
 def test_document_kinds():
     assert media_type(NS(document=NS(mime_type=None, file_name='IMG.JPG'))) == 'document'
     assert media_type(NS(document=NS(mime_type='application/pdf', file_name='a.pdf'))) is None
+
+
+def test_old_panel_queue_stands_down_once_delc_is_used(tmp_path):
+    async def go():
+        from bot.moderation import Moderation
+        m = manager(tmp_path)
+        legacy = Moderation(m.runtime.s)
+        await m.start()
+        assert not await legacy._delc_owns(CHAT)
+        await m.store.call('set', CHAT, False, 60)
+        assert await legacy._delc_owns(CHAT)
+    run(go())
