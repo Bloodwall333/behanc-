@@ -20,6 +20,7 @@ import threading
 
 from .call_media import ffmpeg_commands, local_media, probe_media, video_dimensions, verify_video_frames
 from .voice import VoiceSettings, flood_seconds
+from .voice_process import READ_ONLY
 
 PROTOCOL = sys.stdout
 MAX_REQUEST = 16384
@@ -48,7 +49,7 @@ def error_event(exc):
     permanent = name in {'AuthKeyUnregistered', 'AuthKeyDuplicated', 'SessionRevoked',
         'SessionExpired', 'UserDeactivated', 'UserDeactivatedBan', 'ApiIdInvalid',
         'DependencyMismatch', 'SessionAuthenticationRequired'}
-    return dict(error_type=name, retry_after=300 if name == 'SessionLeaseBusy' else flood_seconds(exc) or 0,
+    return dict(error_type=name, retry_after=60 if name == 'SessionLeaseBusy' else flood_seconds(exc) or 0,
                 permanent=permanent)
 
 
@@ -98,16 +99,23 @@ async def open_authenticated_session(client):
 
 
 @contextmanager
-def session_lease(settings, directory=None):
+def session_lease(settings, directory=None, wait=0):
+    """One process per session. After a bot restart the previous worker may need a
+    few seconds to leave the call; `wait` seconds are granted before giving up."""
     directory = Path(directory or Path.home() / '.cache' / 'media_guard_sessions')
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     identity = hashlib.sha256((str(settings.api_id) + ':' + settings.session_string).encode()).hexdigest()
     fd = os.open(directory / f'{identity}.lock', os.O_RDWR | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0), 0o600)
     try:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise SessionLeaseBusy('Another process already owns this MTProto session.') from None
+        deadline = time.monotonic() + wait
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise SessionLeaseBusy('Another process already owns this MTProto session.') from None
+                time.sleep(.5)
         yield
     finally:
         os.close(fd)
@@ -268,10 +276,16 @@ class NativeEngine:
         emit(event='stage', name='pyrogram.import')
         logging.info('VOICE STARTUP | pyrogram.import | begin')
         from pyrogram import Client
+        from pyrogram.session import Session
+        # The library drops the connection and starts over when the handshake
+        # takes 2 s, which on a slow link means it may never finish.
+        Session.START_TIMEOUT = max(15, Session.START_TIMEOUT)
         logging.info('VOICE STARTUP | pyrogram.import | done in %.2fs', time.monotonic()-import_started)
         emit(event='stage', name='pytgcalls.import')
         from pytgcalls import PyTgCalls
-        from pytgcalls.types import ChatUpdate, StreamEnded
+        from pytgcalls.pytgcalls_session import PyTgCallsSession
+        from pytgcalls.types import ChatUpdate, GroupCallParticipant, StreamEnded, UpdatedGroupCallParticipant
+        PyTgCallsSession.notice_displayed = True  # skips two GitHub version checks during the start
         self.client = Client('media_guard_voice', api_id=self.cfg.api_id, api_hash=self.cfg.api_hash,
                              session_string=self.cfg.session_string, in_memory=True)
         # MG41_RUNTIME_SHIP: drain updates before storage.close.
@@ -301,7 +315,12 @@ class NativeEngine:
             elif isinstance(event, ChatUpdate) and event.status & ChatUpdate.Status.LEFT_CALL:
                 self.connected = False
                 emit(event='disconnected')
+            elif (isinstance(event, UpdatedGroupCallParticipant)
+                    and event.participant.user_id == getattr(self.client.me, 'id', None)
+                    and event.action in (GroupCallParticipant.Action.KICKED, GroupCallParticipant.Action.LEFT)):
+                await self._call_lost('left')  # Telegram dropped this account from the call
         self.calls.on_update()(update)
+        self._watch_connection()
         # MG29_MUSIC_GROUP_FAST_62829: passive MTProto call-participant events; no call-stack modifications.
         from .music_group_yesorno_v62829 import install_worker as _install_group_raw29
         _install_group_raw29(self.client,self.cfg,emit)
@@ -309,6 +328,53 @@ class NativeEngine:
         versions.update(tgcrypto=_tgcrypto_active(), python=platform.python_version(), machine=platform.machine(),
                         gil_enabled=getattr(sys, '_is_gil_enabled', lambda: True)())
         return versions
+
+    def _watch_connection(self):
+        """PyTgCalls only clears its caches when the audio connection of a running
+        call dies, without any event: the bot kept 'playing' into the void."""
+        original = self.calls._handle_connection_changed
+
+        async def changed(chat_id, info):
+            joining = chat_id in self.calls._wait_connect  # the library retries a join itself
+            await original(chat_id, info)
+            state = getattr(getattr(info, 'state', None), 'name', '')
+            if chat_id == self.cfg.chat_id and not joining and state in ('TIMEOUT', 'FAILED', 'CLOSED'):
+                await self._call_lost(state.lower())
+        self.calls._handle_connection_changed = changed
+
+    async def _call_lost(self, reason):
+        cid = self.cfg.chat_id
+        if not self.connected or cid in self.calls._wait_connect:
+            return
+        if cid in await self.calls._binding.calls():
+            if reason in ('closed', 'left'):
+                return  # an older connection of a call that is already running again
+            await self._drop_native_call()
+        # Otherwise the rejoin is mistaken for a kick: same account, new source.
+        cache = getattr(getattr(getattr(self.calls, '_app', None), '_bind_client', None), '_cache', None)
+        cache = getattr(cache, '_call_participants_cache', None)
+        if cache is not None:
+            cache.pop(cid)
+        self.connected, self.profile = False, {}
+        logging.warning('VOICE CONNECTION | lost=%s', reason)
+        emit(event='disconnected', reason='connection_' + reason)
+
+    async def _drop_native_call(self):
+        try:
+            await self.calls._binding.stop(self.cfg.chat_id)
+        except Exception:
+            pass  # already gone
+
+    async def _play(self, stream):
+        """calls.play() joins when needed. An unanswered join must end here: the
+        supervisor would otherwise kill this process, and starting it is slow."""
+        try:
+            await asyncio.wait_for(self.calls.play(self.cfg.chat_id, stream), 100)
+        except asyncio.TimeoutError:
+            await self._drop_native_call()
+            self.connected, self.profile = False, {}
+            emit(event='disconnected', reason='join_timeout')
+            raise
 
     async def _mg55_participants(self):
         """Read-only, bounded snapshot; never touches playback or the RPC queue."""
@@ -395,7 +461,7 @@ class NativeEngine:
             if not self.connected or op == 'silence':
                 from pytgcalls.types import ExternalMedia, MediaStream
                 from pytgcalls.types.raw import AudioParameters
-                await self.calls.play(cid, MediaStream(ExternalMedia.AUDIO, AudioParameters(bitrate=48000, channels=2)))
+                await self._play(MediaStream(ExternalMedia.AUDIO, AudioParameters(bitrate=48000, channels=2)))
                 self.connected, self.profile = True, {}
         elif op in ('play_audio', 'play_video'):
             self._mg73_stage = 'resolve_media'
@@ -495,7 +561,7 @@ class NativeEngine:
             self._stream_start_time = time.monotonic()
             self._mg73_stage = 'native_play'
             try:
-                await self.calls.play(cid, stream)
+                await self._play(stream)
                 _mg56_unmute = await unmute_native_audio(self.calls, cid, timeout=2.0)
                 logging.info('MG56 AUDIO | source_pcm=%s | native_unmute=%s | has_audio=%s',
                              _mg56_pcm['status'], _mg56_unmute, has_audio)
@@ -592,7 +658,7 @@ class NativeEngine:
                     return {'joined': None, 'detail': 'join_as_unknown'}
                 if isinstance(peer, (int, str)):
                     peer = await self.client.resolve_peer(peer)
-                input_call = await self.calls._app.get_input_call(cid)
+                input_call = await asyncio.wait_for(self.calls._app.get_input_call(cid), 10)
                 if input_call is None:
                     return {'joined': False, 'detail': 'telegram_call_missing'}
                 from pyrogram.raw.functions.phone import GetGroupParticipants
@@ -655,7 +721,7 @@ class NativeEngine:
             await self.calls.change_volume_call(cid, volume)
         elif op == 'leave':
             if self.connected:
-                await self.calls.leave_call(cid)
+                await asyncio.wait_for(self.calls.leave_call(cid), 30)
             self.connected, self.profile = False, {}
         else:
             raise ValueError('Unknown call operation.')
@@ -713,6 +779,12 @@ async def worker():
     except (AttributeError, OSError):
         pass
     try:
+        # Android lets an app raise its audio threads; elsewhere this is refused.
+        # Inherited by the native threads and the FFmpeg decoders.
+        os.setpriority(os.PRIO_PROCESS, 0, -10)
+    except OSError:
+        pass
+    try:
         faulthandler.enable(file=sys.stderr, all_threads=True, c_stack=True)
     except TypeError:  # c_stack was added in Python 3.14.
         faulthandler.enable(file=sys.stderr, all_threads=True)
@@ -729,7 +801,8 @@ async def worker():
                           boot.get('video_preflight'))
     meter = ResourceMeter()
 
-    with session_lease(settings), session_lease(settings, Path(boot['data_dir']) / 'voice_runtime' / 'session_leases'):
+    with session_lease(settings, wait=30), session_lease(
+            settings, Path(boot['data_dir']) / 'voice_runtime' / 'session_leases', wait=30):
         health = IndependentHealth(engine, meter)
 
         async def tick_loop():
@@ -741,14 +814,13 @@ async def worker():
         # Start native-independent pulses *before* slow Pyrogram imports.
         health.start()
         loop_tick_task = asyncio.create_task(tick_loop())
+        queries = set()
         try:
             versions = await engine.start()
             emit(event='ready', versions=versions)
             participant_task = asyncio.create_task(_mg55_snapshot_loop(engine))
-            while raw := await reader.readline():
-                request = json.loads(raw)
-                if not isinstance(request, dict) or type(request.get('id')) is not int:
-                    raise ValueError('Invalid private call command.')
+
+            async def handle(request):
                 try:
                     value = await engine.execute(request)
                     emit(event='result', id=request['id'], ok=True, value=value, connected=engine.connected)
@@ -766,9 +838,22 @@ async def worker():
                     if details['retry_after']:
                         engine.flood_until = time.monotonic() + details['retry_after']
                     emit(event='result', id=request['id'], ok=False, **details)
-                    if details['permanent']:
-                        return 78
+                    return details['permanent']
+
+            while raw := await reader.readline():
+                request = json.loads(raw)
+                if not isinstance(request, dict) or type(request.get('id')) is not int:
+                    raise ValueError('Invalid private call command.')
+                if request.get('op') in READ_ONLY:
+                    # A slow status query never holds up play, pause or skip.
+                    task = asyncio.create_task(handle(request))
+                    queries.add(task)
+                    task.add_done_callback(queries.discard)
+                elif await handle(request):
+                    return 78
         finally:
+            for task in queries:
+                task.cancel()
             if 'participant_task' in locals():
                 participant_task.cancel()
                 await asyncio.gather(participant_task, return_exceptions=True)

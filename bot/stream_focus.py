@@ -1,11 +1,11 @@
-"""Stream focus: while /screen is on air, everything else yields the CPU.
+"""Stream focus: while /screen or music is on air, everything else yields the CPU.
 
 On a tablet the call encodes video in software. Any other heavy process the
 bot starts at the same time (FFmpeg for a /play prefetch, yt-dlp for another
 command, Whisper, a converter) competes with that encoder and the picture
 stutters for everyone in the call.
 
-While the screen is preparing, connecting, live or recovering:
+While the screen is preparing, connecting, live or recovering, or a song plays:
 
 * every child process the bot starts gets nice +15, unless it belongs to the
   screen itself or is the voice worker. Nothing is blocked or cancelled; it
@@ -37,7 +37,7 @@ def active() -> bool:
 
 def _protected(args) -> bool:
     text = ' '.join(map(str, args)) if isinstance(args, (list, tuple)) else str(args)
-    return 'voice_worker' in text or 'behanc' in text and '-m' in text
+    return 'voice_worker' in text or '-m behanc' in text  # not the install folder's name
 
 
 def _lower(pid: int) -> None:
@@ -58,6 +58,15 @@ def _install_spawn_hook() -> None:
                 _lower(self.pid)
 
     subprocess.Popen.__init__ = init
+    spawn = asyncio.create_subprocess_exec
+
+    async def create(*args, **kwargs):  # uvloop starts processes without subprocess.Popen
+        process = await spawn(*args, **kwargs)
+        if _focus[0] and not screen_context.get() and not _protected(args):
+            _lower(process.pid)
+        return process
+
+    asyncio.create_subprocess_exec = create
 
 
 def _mark_screen(screen) -> None:
@@ -84,14 +93,14 @@ async def _watch(service) -> None:
     while True:
         screen = getattr(service, 'screen', None)
         state = getattr(screen, '_state', 'idle')
-        on = state in ON_AIR
+        on = state in ON_AIR or getattr(getattr(service, 'music', None), 'state', '') == 'playing'
         if on != _focus[0]:
             _focus[0] = on
             LOG.info('Stream focus %s · state=%s', 'on' if on else 'off', state,
-                     extra={'tui': True} if on else {})
+                     extra={'tui': True} if state in ON_AIR else {})
             shown = console.get()
             if shown is not None:
-                shown.set('tela', 'ao vivo' if on else None)
+                shown.set('tela', 'ao vivo' if state in ON_AIR else None)
         await asyncio.sleep(1.0)
 
 

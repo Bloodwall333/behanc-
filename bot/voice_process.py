@@ -19,6 +19,10 @@ from .network_safety import child_environment
 LOG = logging.getLogger('media_guard.voice.supervisor')
 
 
+# Status queries: they run beside playback commands and may fail alone.
+READ_ONLY = frozenset({'participants', 'presence', 'probe', 'probe_video'})
+
+
 class WorkerUnavailable(RuntimeError):
     def __init__(self, message, retry_after=30):
         super().__init__(message)
@@ -474,6 +478,10 @@ class VoiceProcessDriver:
         return await native_rpc(self, op, values)
 
     async def _behanc_rpc_transaction(self, op, **values):
+        if op in READ_ONLY:
+            if not self.alive or self._ready is None or not self._ready.done():
+                raise WorkerUnavailable('Call engine is not running.')
+            return await self._query(op, values)
         async with self._request_lock:
             if self.budget.wait:
                 raise WorkerUnavailable('Call operations are cooling down; Telegram limits are preserved.',
@@ -518,6 +526,20 @@ class VoiceProcessDriver:
                 raise WorkerUnavailable('Call engine request failed; safely stopped.') from None
             finally:
                 self._pending.pop(request_id, None)
+
+    async def _query(self, op, values):
+        self._serial += 1
+        request_id = self._serial
+        future = asyncio.get_running_loop().create_future()
+        self._pending[request_id] = future
+        try:
+            self.proc.stdin.write(json.dumps(dict(values, id=request_id, op=op)).encode() + b'\n')
+            await self.proc.stdin.drain()
+            return await asyncio.wait_for(future, self.rpc_timeout)
+        except (asyncio.TimeoutError, BrokenPipeError, ConnectionResetError):
+            raise WorkerUnavailable('Call status query failed.') from None
+        finally:
+            self._pending.pop(request_id, None)
 
     async def join(self, chat_id):
         return await self._rpc('join', chat_id=chat_id)

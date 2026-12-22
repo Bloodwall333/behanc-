@@ -156,7 +156,9 @@ def install(Driver, Screen):
                     await wait_or_done(original_task, 8)
                     continue
                 # Timer/seek behavior remains owned by the original monitor.
-                await wait_or_done(original_task, interval)
+                # Once Telegram shows the track, asking every few seconds only
+                # competes with the stream for the same connection.
+                await wait_or_done(original_task, 60 if stage == 'ADVERTISED' else interval)
             return await original_task
         finally:
             if not original_task.done():

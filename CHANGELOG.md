@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.1 · música e chamada
+
+- /play com link: título e autor vêm do oEmbed (um pedido pequeno) e o download começa direto, sem abrir um yt-dlp só para ler dados. Aceita youtu.be com ?si=, m./music., shorts, live, embed, http://, sem https, link no meio do texto, on.soundcloud.com e links privados do SoundCloud. A duração vem do arquivo.
+- Download retomável em internet instável: continua de onde parou, espera entre tentativas, nunca deixa buraco na música; o prazo voltou de 90 s para 180 s. A próxima música é baixada devagar, com uma conexão, enquanto outra toca.
+- Queda da conexão da chamada agora é percebida: o bot volta para a call e retoma a música no mesmo ponto, quantas vezes for preciso. O /screen volta sem reiniciar o motor de voz.
+- Motor MTProto: sem as duas consultas ao GitHub na partida, aperto de mão com 15 s em vez de 2 s, consultas de status não travam nem derrubam mais play, pause e skip.
+- Enquanto há música ou vídeo, os outros processos do bot cedem a CPU.
+
 ## 8.0 (branch behanc-8)
 
 - /help volta a ser uma página do Telegraph (índice por categoria, montado da tabela única bot/ui/commands.py). No chat: uma linha curta, prévia com visualização instantânea e botão "open". A página só é republicada quando a tabela ou a capa mudam; a lista solta só aparece se o Telegraph falhar.

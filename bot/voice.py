@@ -137,6 +137,13 @@ class VoiceController:
             self.state = 'engine_disconnected'
             self._idle_verifier.reset(now)
             self.resume_at = max(now + 45, self.flood_until)
+        if (not self.connected and mode in ('manual', 'auto') and isinstance(self.driver, VoiceProcessDriver)
+                and self.driver.connected):
+            # A play command already rejoined the call: nothing left to join.
+            self.connected, self.state = True, 'connected'
+            self.joined_at, self.retry, self.error = now, 30, ''
+            self._idle_verifier.reset(now)
+            _v32.mark_join(self, now)
         if mode == 'off':
             if self.connected:
                 try: await self.driver.leave(self.cfg.chat_id)
@@ -233,7 +240,7 @@ class VoiceController:
             requested = max(0, int(getattr(exc, 'retry_after', 0) or 0))
             self.resume_at = now + max(self.retry, flood or 0, requested)
             if not requested:
-                self.retry = min(1800, self.retry*2)
+                self.retry = min(300, self.retry*2)
             if isinstance(exc, WorkerUnavailable):
                 LOGGER.warning('Voice retry deferred | reason=%s | retry_in=%.0fs',
                                type(exc).__name__, max(0, self.resume_at-now))

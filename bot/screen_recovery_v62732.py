@@ -138,11 +138,17 @@ def install(Screen):
                     # generation, then restore the full video Stream.
                     if not hasattr(driver, 'recycle_video'):
                         raise
-                    if not self._recoveries:
-                        await driver.recycle_video('mg32_native_disconnect')
-                    # On later attempts the existing Screen recovery routine
-                    # already recycles the worker; never do it twice.
-                    await self._regenerate_video('native_disconnect')
+                    # play_video joins again by itself. The worker is healthy, and
+                    # restarting it takes over a minute on the tablet, so that is
+                    # left to the second attempt (Screen recovery recycles it).
+                    try:
+                        await self._regenerate_video('native_disconnect')
+                    except (asyncio.CancelledError, LinkMediaError):
+                        raise
+                    except Exception as error:
+                        if self._recoveries >= self._recovery_limit:
+                            raise
+                        LOG.warning('%s | rejoin_failed=%s', MARK, type(error).__name__)
                     continue
                 # Reconnected during the grace period. Continue monitoring
                 # rather than invoking silence or seeking unnecessarily.

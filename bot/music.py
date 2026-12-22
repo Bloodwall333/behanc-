@@ -76,7 +76,7 @@ class Music:
         from .audio_continuity_v62770 import AudioOnlyGuard
         self._mg70_audio_guard = AudioOnlyGuard()
         # Existing voice supervisor may need 45s+ to negotiate rejoin.
-        self._voice_grace_seconds = self._env_int('MG_MUSIC_VOICE_GRACE_SECONDS', 80, 3, 150)
+        self._voice_grace_seconds = self._env_int('MG_MUSIC_VOICE_GRACE_SECONDS', 150, 3, 300)
         # MG34_QUEUE_AUDIO_CONTINUITY: read-only audio feed observation.
         self._mg34_audio_sample = None
         self._mg34_missing_since = 0.0
@@ -576,10 +576,13 @@ class Music:
                         self.last_error = 'Call engine disconnected beyond recovery window.'
                         LOG.warning('MG30 AUDIO | call_lost_timeout | grace=%ss', self._voice_grace_seconds)
                         self._request_skip = True
+                elif self._voice_missing_since and self.current and self.state == 'paused':
+                    pass  # back in the call, still paused: /resume restarts the song where it was
                 else:
                     if self._voice_missing_since and self.current and self.state == 'playing':
                         gap = time.monotonic() - self._voice_missing_since
                         if connection_needs_restart(self, gap):
+                            self._audio_recover_attempts = 0  # the one-replay limit is for broken files
                             self._audio_resume_pending = True
                             self._mg51_recover_reason = 'confirmed_connection_outage'
                             self._audio_recover_after = max(self._audio_recover_after,
@@ -642,7 +645,8 @@ class Music:
                         self._recover_audio(self.current), name='mg30_audio_recovery')
                 if self._request_skip and self.current:
                     await self._finish()
-                if self.current and self.state == 'playing' and self._elapsed() >= self._play_duration(self.current):
+                if (self.current and self.state == 'playing' and not self._voice_missing_since
+                        and self._elapsed() >= self._play_duration(self.current)):
                     await self._finish()
                 if not self.current and self.queue:
                     budget = getattr(self.s.voice.driver, 'budget', None)
