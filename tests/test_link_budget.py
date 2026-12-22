@@ -31,3 +31,8 @@ def test_link_lookup_keeps_the_callers_deadline_and_never_restarts(monkeypatch):
         asyncio.run(reliability.reliable_command(
             ['--dump-single-json', '--', 'https://www.youtube.com/watch?v=Fv8N1k05SYY'], timeout=40))
     assert seen == [40]
+
+
+def test_configured_track_limit_is_not_silently_cut_to_ten_minutes():
+    from bot.music_media import MusicMedia
+    assert MusicMedia(None, max_duration=1200).max_duration == 1200

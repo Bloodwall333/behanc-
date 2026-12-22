@@ -181,7 +181,7 @@ def refused(out, max_duration):
 class MusicMedia:
     def __init__(self, web, *, max_duration=1200, max_mb=45):
         self.web = web
-        self.max_duration = min(600, max(1, int(max_duration)))
+        self.max_duration = max(1, int(max_duration))  # Music already bounds the env value to 1-120 min
         self.max_bytes = max_mb * 1024 * 1024
         self._downloads = asyncio.Semaphore(2)
 
