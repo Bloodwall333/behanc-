@@ -191,7 +191,9 @@ class Database:
         await self.execute("INSERT OR IGNORE INTO pending(chat_id,message_id,media_type,created_at,due_at,thread_id,kind,sender_user_id) VALUES(?,?,?,?,?,?,?,?)",(chat_id,message_id,media_type,created_at,due_at,thread_id,kind,sender_user_id))
 
     async def due(self, limit=80):
-        return await self.query("SELECT p.* FROM pending p JOIN groups g ON g.chat_id=p.chat_id WHERE p.due_at<=? AND p.next_attempt<=? AND g.active=1 AND g.chat_id=(SELECT chat_id FROM behanc_group_scope_v62836 WHERE slot='active') AND (p.kind!='media' OR g.enabled=1) ORDER BY p.due_at LIMIT ?",(time.time(),time.time(),limit))
+        # The scope table was made by an old migration only; without it this query failed on every tick.
+        from .group_isolation_v62836 import current_group
+        return await self.query("SELECT p.* FROM pending p JOIN groups g ON g.chat_id=p.chat_id WHERE p.due_at<=? AND p.next_attempt<=? AND g.active=1 AND g.chat_id=? AND (p.kind!='media' OR g.enabled=1) ORDER BY p.due_at LIMIT ?",(time.time(),time.time(),current_group(),limit))
 
     async def is_exempt(self, chat_id, user_id):
         if user_id is None: return False
