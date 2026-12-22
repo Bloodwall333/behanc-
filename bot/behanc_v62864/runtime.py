@@ -252,12 +252,15 @@ class Runtime:
 
     def queued_text(self, track, position, user):
         from ..ui.text import queued
+        from ..music_telegraph_v6140 import names
+        self.music.remember(getattr(user,'id',0),getattr(user,'first_name',None))
+        title,artist=names(track)
         m=self.s.music
         ahead=list(getattr(m,'queue',()) or ())[:max(0,int(position or 0)-2)]
         eta=sum(int(getattr(t,'duration',0) or 0) for t in ahead)
         if getattr(m,'current',None) and position and position>1:
             eta+=int(getattr(m.current,'duration',0) or 0)//2
-        return queued(track.title,getattr(track,'artist',None),position=position if m.current or position>1 else 0,
+        return queued(title,artist,position=position if m.current or position>1 else 0,
                       eta=eta or None,requester=getattr(user,'first_name',None),length=track.duration)
 
     async def selected(self, update, context):

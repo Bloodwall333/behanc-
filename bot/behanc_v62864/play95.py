@@ -19,7 +19,7 @@ import time
 import unicodedata
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
-from telegram.error import BadRequest, Forbidden, RetryAfter
+from telegram.error import BadRequest, Forbidden, RetryAfter, TelegramError
 
 LOG = logging.getLogger('behanc.play95')
 TIMED = re.compile(r'^\[(\d{1,3}):(\d{2}(?:\.\d{1,3})?)\]\s*(.+?)\s*$')
@@ -227,16 +227,16 @@ def _lyric_body(track, lyrics, elapsed, lead=1.35):
         pidx = _panel_index(panels, lines, elapsed, lead)
         start, end = panels[pidx]
         title = _html_cut(str(track.title), 240)
-        out = ['<b>Lyrics</b>  ·  <i>' + title + '</i>']
+        out = ['lyrics · ' + title]
         out.append('<code>'+_stamp(lines[start][0])+' — '+_stamp(lines[end-1][0])+'</code>')
         out.append('')
         for stamp, word in lines[start:end]:
             out.append('<code>'+_stamp(stamp)+'</code>  '+_html_cut(word, 160))
         if end<len(lines):
-            out.extend(('', '<i>A seguir</i>  <code>'+_stamp(lines[end][0])+'</code>  '+_html_cut(lines[end][1],350)))
+            out.extend(('', 'next  <code>'+_stamp(lines[end][0])+'</code>  '+_html_cut(lines[end][1],350)))
         # This tuple index identifies a whole panel, not each individual line.
         return '\n'.join(out), pidx
-    return 'Lyrics · '+_html_cut(str(track.title),240)+'\n\n'+_html_cut(plain,3500), -1
+    return 'lyrics · '+_html_cut(str(track.title),240)+'\n\n'+_html_cut(plain,3500), -1
 
 
 @dataclass
@@ -364,9 +364,9 @@ class PlayControl:
             return InlineKeyboardMarkup([[InlineKeyboardButton('track',callback_data='b95:t:'+token,style='primary')]])
         return InlineKeyboardMarkup([[InlineKeyboardButton('lyrics',callback_data='b95:l:'+token,style='success')]])
 
-    @staticmethod
-    def _track_html(url):
-        return '<a href="'+html.escape(url,quote=True)+'">Track</a>'
+    def _track_html(self,track,url):
+        from ..music_telegraph_v6140 import message
+        return message(track,url,*self.integration.context(track))
 
     @staticmethod
     def _preview(url):
@@ -403,10 +403,9 @@ class PlayControl:
         if self.music.current is not track or self.closed:return None
         self.prefetch(track)
         url=track.url
-        # Only the literal word Track appears below the banner.
         token=secrets.token_hex(6)
         msg=await self.bot.send_message(
-            self.music.chat_id,self._track_html(url),parse_mode='HTML',
+            self.music.chat_id,self._track_html(track,url),parse_mode='HTML',
             link_preview_options=self._preview(url),
             reply_markup=self._keyboard(token),
         )
@@ -429,12 +428,12 @@ class PlayControl:
                 return False
             try:
                 await self.bot.edit_message_text(chat_id=card.chat,message_id=card.message_id,
-                    text=self._track_html(url),parse_mode='HTML',
+                    text=self._track_html(track,url),parse_mode='HTML',
                     link_preview_options=self._preview(url),
                     reply_markup=self._keyboard(card.token))
                 return True
-            except (BadRequest,Forbidden,RetryAfter) as exc:
-                LOG.debug('Telegraph card edit unavailable (%s)',type(exc).__name__)
+            except TelegramError as exc:
+                LOG.info('Telegraph card edit unavailable (%s)',type(exc).__name__)
                 return False
 
     async def finished(self,track):
@@ -558,7 +557,7 @@ class PlayControl:
             card=self.card
             if not card or card.token!=token or not self._is_current(card,q):card=None
         if not card:
-            await q.answer('this track is no longer active',show_alert=True)
+            await q.answer('that song is over',show_alert=True)
             return
         if cmd=='l':
             lyrics=self._get(card.track)
@@ -571,18 +570,18 @@ class PlayControl:
             if cached and cached[0]>time.monotonic():
                 status=self.lyrics_status.get(key,'missing')
                 notice={
-                    'missing':'No verified lyrics found for this track.',
-                    'instrumental':'Instrumental track: no sung lyrics available.',
-                    'network':'Lyrics service unavailable. Try again shortly.',
-                    'rate':'Lyrics provider rate limited. Try again later.'
-                }.get(status,'Lyrics unavailable. Try again shortly.')
+                    'missing':"couldn't find lyrics for this one",
+                    'instrumental':'instrumental, nothing to sing here',
+                    'network':"the lyrics site isn't answering, try again in a bit",
+                    'rate':'the lyrics site wants a break, try again later'
+                }.get(status,'no lyrics rn, try again in a bit')
                 await q.answer(notice,show_alert=True)
                 return
             self.prefetch(card.track)
             if card.token not in self.lyrics_waiters:
                 self.lyrics_waiters.add(card.token)
                 self.spawn(self._await_and_show(card),'play97_deliver_lyrics_when_ready')
-            await q.answer('searching for lyrics\n\nthe Track card will update automatically',show_alert=False)
+            await q.answer('looking for the lyrics, they show up here on their own',show_alert=False)
             return
         await q.answer()
         # Serialize Track/Lyrics transitions with the timed updates.
@@ -592,7 +591,7 @@ class PlayControl:
                 card.mode='track';card.mode_epoch+=1
             try:
                 await self.bot.edit_message_text(chat_id=card.chat,message_id=card.message_id,
-                    text=self._track_html(card.page_url),parse_mode='HTML',
+                    text=self._track_html(card.track,card.page_url),parse_mode='HTML',
                     link_preview_options=self._preview(card.page_url),
                     reply_markup=self._keyboard(card.token,'track'))
             except (BadRequest,Forbidden,RetryAfter) as exc:

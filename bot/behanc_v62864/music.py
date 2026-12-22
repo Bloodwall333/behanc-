@@ -15,6 +15,7 @@ import time
 import textwrap
 from urllib.parse import parse_qs, urlsplit
 from .search import SELECTED, canonical
+from ..music_telegraph_v6140 import page as telegraph_page
 from .pins import TrackPins
 from .play95 import PlayControl
 
@@ -94,6 +95,7 @@ class Music:
         self.drivers = set()
         self.page_lock = asyncio.Lock()
         self.pages = {}
+        self.names = {}          # user id -> first name, filled when they ask for a song
         self.last_page = 0.0
         self.pins=TrackPins(runtime,self.m,self.task)
         self.control=PlayControl(self)
@@ -334,9 +336,31 @@ class Music:
                 self.r.index.capture('music.cover_candidate', type(exc).__name__, self.m.chat_id)
         return await asyncio.to_thread(neutral_cover), ''
 
+    def context(self, track):
+        """(requester name when known, next queued track): no request, never waits."""
+        queue = getattr(self.m,'queue',None)
+        return self.names.get(track.requester,''), queue[0] if queue else None
+
+    async def asked_by(self, track):
+        """The requester's name, also after a restart or for a mix; '' when Telegram can't say."""
+        uid = int(track.requester or 0)
+        if uid > 0 and uid not in self.names:
+            from ..native_avatar_v62881 import real_name
+            name, _ = await real_name(self.r.bot,self.m.chat_id,uid)
+            if name not in ('member','deleted account'):
+                self.remember(uid,name)
+        return self.names.get(uid,'')
+
+    def remember(self, uid, name):
+        if uid and name:
+            self.names[int(uid)] = str(name)[:64]
+            while len(self.names) > 256:
+                self.names.pop(next(iter(self.names)))
+
     async def page(self, track):
-        key = (track.url,track.title,track.artist,track.duration)
         async with self.page_lock:
+            requester, up_next = await self.asked_by(track), self.context(track)[1]
+            key = (track.url,track.title,track.duration,requester,getattr(up_next,'url',None))
             cached = self.pages.get(key)
             if cached and time.monotonic()-cached[0] < 3600:
                 return cached[1]
@@ -367,25 +391,16 @@ class Music:
                 return ''
             self.last_page = time.monotonic()
             pub = self.r.s.xp.publisher
-            content = [
-                {'tag':'figure','children':[{'tag':'img','attrs':{'src':image_url}}]},
-                {'tag':'h3','children':[str(track.title)[:160]]},
-                {'tag':'p','children':[str(track.artist)[:110]]},
-                {'tag':'p','children':['Source: '+track.source]},
-                {'tag':'p','children':[str(track.duration)+' seconds']},
-                {'tag':'p','children':[{'tag':'a','attrs':{'href':track.url},'children':['Original track']}]},
-            ]
             def has_cover(nodes):
                 if not isinstance(nodes,list):
                     return False
                 return any(isinstance(n,dict) and (
                     n.get('tag')=='img' and n.get('attrs',{}).get('src')==image_url or
                     has_cover(n.get('children'))) for n in nodes)
-            async with asyncio.timeout(12):
+            async with asyncio.timeout(45):
                 token = await pub.access_token()
-                result = await pub.request('createPage', {'access_token':token,
-                    'title':str(track.title)[:180],'content':json.dumps(content,ensure_ascii=False),
-                    'return_content':'true'})
+                result = await pub.request('createPage', {'access_token':token,'return_content':'true',
+                    **telegraph_page(track,image_url,requester,up_next)})
                 page_url = result.get('url','')
                 parsed = urlsplit(page_url)
                 if (parsed.scheme!='https' or parsed.hostname!='telegra.ph' or parsed.username
@@ -428,7 +443,7 @@ class Music:
         except Exception as exc:
             # Never send a second status/error message. The first Track card
             # remains usable with its original YouTube/SoundCloud URL.
-            self.r.index.capture('play95.telegraph',exc,self.m.chat_id)
+            LOG.info('music page skipped, the card keeps the source link | %s: %s',type(exc).__name__,exc)
 
     async def close(self):
         self.closed = True

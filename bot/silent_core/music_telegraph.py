@@ -148,33 +148,8 @@ def build_nodes(track, data, duration, cover):
     url = _trusted_cover_url(cover)
     if not url:
         raise ValueError('song artwork unavailable')
-    title = _clean(data.title, 160) or 'Unknown track'
-    artist = _clean(data.artist, 120) or 'Unknown artist'
-    nodes = [
-        {'tag': 'figure', 'children': [
-            {'tag': 'img', 'attrs': {'src': url}},
-            {'tag': 'figcaption', 'children': ['BEHANC · Music']}
-        ]},
-        {'tag': 'h3', 'children': [title]},
-        {'tag': 'p', 'children': [{'tag': 'strong', 'children': ['Artist · ']}, artist]},
-        {'tag': 'hr'},
-    ]
-    for label, value in (
-        ('Duration', duration), ('Album', getattr(track, 'album', None)),
-        ('Genre', getattr(track, 'genre', None)),
-        ('Source', getattr(track, 'source', None)),
-    ):
-        value = _clean(value, 120)
-        if value:
-            nodes.append({'tag': 'p', 'children': [
-                {'tag': 'strong', 'children': [label + ' · ']}, value
-            ]})
-    original = _trusted_link(getattr(track, 'url', None) or getattr(track, 'webpage_url', None))
-    if original:
-        nodes.append({'tag': 'p', 'children': [{
-            'tag': 'a', 'attrs': {'href': original}, 'children': ['Original source']
-        }]})
-    return nodes
+    from ..music_telegraph_v6140 import page
+    return json.loads(page(track, url)['content'])
 
 
 def _has_cover(nodes):
@@ -190,7 +165,7 @@ async def _create_page(announcer, track, data, duration):
     from bot.behanc_musictools.telegraph import TelegraphCards
     directory = getattr(getattr(announcer.service, 'config', None), 'data_dir', None)
     if directory is None:
-        LOG.warning('music telegraph skipped reason=no_data_dir')
+        LOG.info('music telegraph skipped reason=no_data_dir')
         return None
     cards = getattr(announcer, '_music_telegraph_cards', None)
     if cards is None:
@@ -202,18 +177,17 @@ async def _create_page(announcer, track, data, duration):
             limits=httpx.Limits(max_connections=2, max_keepalive_connections=1)) as client:
             cover = await resolve_cover(client, data, track)
             if not cover:
-                LOG.warning('music telegraph skipped reason=cover_unavailable source=%s',
+                LOG.info('music telegraph skipped reason=cover_unavailable source=%s',
                             _clean(getattr(track, 'source', None), 32))
                 return None
             nodes = build_nodes(track, data, duration, cover)
             token = await cards._account(client)
             if not token:
-                LOG.warning('music telegraph skipped reason=account_unavailable')
+                LOG.info('music telegraph skipped reason=account_unavailable')
                 return None
-            title = (_clean(data.title, 115) + ' · ' + _clean(data.artist, 95)).strip(' ·')
             response = await client.post(API + '/createPage', data={
-                'access_token': token, 'title': (title or 'BEHANC Music')[:220],
-                'author_name': 'BEHANC', 'content': json.dumps(nodes, ensure_ascii=False),
+                'access_token': token, 'title': _clean(data.title, 160) or 'music',
+                'author_name': _clean(data.artist, 110), 'content': json.dumps(nodes, ensure_ascii=False),
                 'return_content': 'true',
             })
             response.raise_for_status()
@@ -221,22 +195,22 @@ async def _create_page(announcer, track, data, duration):
                 return None
             payload = response.json()
             if not isinstance(payload, dict) or not payload.get('ok'):
-                LOG.warning('music telegraph create failed kind=api_rejected')
+                LOG.info('music telegraph create failed kind=api_rejected')
                 return None
             result = payload.get('result') or {}
             link = result.get('url')
             if not isinstance(link, str) or not re.fullmatch(
                     r'https://telegra\.ph/[A-Za-z0-9_%./-]{1,280}', link):
-                LOG.warning('music telegraph create failed kind=invalid_page_url')
+                LOG.info('music telegraph create failed kind=invalid_page_url')
                 return None
             content = result.get('content')
             if content is not None and not _has_cover(content):
-                LOG.warning('music telegraph create failed kind=cover_not_persisted')
+                LOG.info('music telegraph create failed kind=cover_not_persisted')
                 return None
             LOG.info('music telegraph page created artwork=yes')
             return link
     except (httpx.HTTPError, OSError, ValueError, TypeError, KeyError) as exc:
-        LOG.warning('music telegraph create failed kind=%s', type(exc).__name__)
+        LOG.info('music telegraph create failed kind=%s', type(exc).__name__)
         return None
 
 
@@ -248,7 +222,7 @@ async def _send_page(bot, chat_id, link, keyboard):
     """
     if not re.fullmatch(r'https://telegra\.ph/[A-Za-z0-9_%./-]{1,280}', link):
         raise ValueError('invalid Telegraph URL')
-    label = '<a href="' + html.escape(link, quote=True) + '">♫</a>'
+    label = '<a href="' + html.escape(link, quote=True) + '">now playing</a>'
     return await bot.send_message(
         chat_id=chat_id, text=label, parse_mode='HTML',
         link_preview_options=LinkPreviewOptions(
@@ -260,15 +234,10 @@ async def _send_page(bot, chat_id, link, keyboard):
 
 # MG47_PLAY_EPOCH: reliable visible fallback when Telegraph cannot publish.
 async def _mg47_send_fallback(bot, chat_id, data, duration, page, keyboard):
-    import html
-    title = html.escape(_clean(data.title, 140) or 'Unknown track')
-    artist = html.escape(_clean(data.artist, 110) or 'Unknown artist')
-    duration = html.escape(_clean(duration, 20))
-    text = '<b>Music · Now playing</b>\n' + title + '\n' + artist
-    if duration:
-        text += '\nDuration: ' + duration
+    from ..ui.text import now_playing
+    text = now_playing(_clean(data.title, 140), _clean(data.artist, 110), length=data.duration_seconds or None)
     if page:
-        text += '\nTelegraph: ' + html.escape(page)
+        text += '\n\n' + html.escape(page)
     return await bot.send_message(chat_id=chat_id, text=text, parse_mode='HTML',
                                   reply_markup=keyboard, read_timeout=22,
                                   write_timeout=22, connect_timeout=8)
@@ -310,7 +279,7 @@ async def announce_music(announcer, track):
                 while len(cache) > 20:
                     cache.popitem(last=False)
         if not page:
-            LOG.warning('MG47 Telegraph page unavailable: send one visible music notice instead')
+            LOG.info('MG47 Telegraph page unavailable: send one visible music notice instead')
         if getattr(music, 'current', track) is not track or getattr(music, '_request_skip', False):
             return None
         ident = secrets.token_hex(5)
@@ -352,7 +321,7 @@ async def announce_music(announcer, track):
             if getattr(music, 'current', track) is track and not getattr(music, '_request_skip', False):
                 await announcer._pin_card(chat_id, sent.message_id)
         except Exception as exc:
-            LOG.warning('music telegraph pin failed kind=%s', type(exc).__name__)
+            LOG.info('music telegraph pin failed kind=%s', type(exc).__name__)
         LOG.info('MG47 music notice sent chat=%s message=%s page=%s route=6.29.47',
                  chat_id, sent.message_id, bool(page))
         return sent
