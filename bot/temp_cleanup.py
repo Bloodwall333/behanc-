@@ -138,13 +138,13 @@ def sweep(data_dir, log_dir=None, tmp_dir=None, *, busy=False, max_age=3600, now
             got = _remove(path)
             deleted += bool(got) or not path.exists()
             freed += got
-    # Avatar disk cache: drop entries past their 24 h TTL, then cap the count.
+    # Avatar disk cache: old copies stand in when Telegram is unreachable; 30 days, 1500 files (~45 MB).
     avatars = data / 'cache' / 'avatars'
     if avatars.is_dir() and not avatars.is_symlink():
         files = sorted((p for p in avatars.iterdir() if p.is_file() and not p.is_symlink()),
                        key=lambda p: p.stat().st_mtime)
         for i, p in enumerate(files):
-            if p.stat().st_mtime < now - 86400 or i < len(files) - 600:
+            if p.stat().st_mtime < now - 30 * 86400 or i < len(files) - 1500:
                 freed += _remove(p)
                 deleted += 1
     if log_dir is not None:

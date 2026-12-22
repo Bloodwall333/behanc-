@@ -60,14 +60,14 @@ def _local(ts):
 async def _group_photo(bot, chat_id):
     try:
         from .native_avatar_v62881 import photo_bytes
-        return await asyncio.wait_for(photo_bytes(bot, chat_id, is_group=True), 6)
+        return await photo_bytes(bot, chat_id, is_group=True)
     except Exception:
         return None
 
 
 async def _user_photo(service, uid):
     try:
-        return await asyncio.wait_for(service.xp.avatar(uid), 6)
+        return await service.xp.avatar(uid)
     except Exception:
         return None
 

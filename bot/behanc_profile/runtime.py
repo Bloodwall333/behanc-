@@ -10,6 +10,7 @@ from telegram.ext import ApplicationHandlerStop, CommandHandler
 from telegram.error import BadRequest, TimedOut, NetworkError
 from ..behanc_maintenance.delivery import send_with_recovery, install as install_delivery
 
+from ..native_avatar_v62881 import user_photo_from_service
 from .renderer import Profile, render
 
 LOG=logging.getLogger('behanc.profile')
@@ -76,40 +77,6 @@ async def resolve(update,context):
     return None
 
 
-async def avatar_bytes(bot, user_id, chat_photo=None):
-    """Try profile photo list first, then ChatFullInfo.photo; fail closed.
-
-    The Bot API cannot bypass a user's photo privacy restrictions.
-    """
-    ids=[]
-    try:
-        photos=await asyncio.wait_for(bot.get_user_profile_photos(user_id,limit=1),timeout=6)
-        for group in (getattr(photos,'photos',None) or ())[:1]:
-            for image in sorted(group,key=lambda p:getattr(p,'width',0)*getattr(p,'height',0),reverse=True):
-                if getattr(image,'file_size',0) and image.file_size>8_000_000:
-                    continue
-                if getattr(image,'file_id',None):ids.append(image.file_id)
-    except asyncio.CancelledError:raise
-    except Exception as exc:
-        LOG.info('profile photo_list_unavailable kind=%s',type(exc).__name__)
-    # get_chat(user_id) may return a visible ChatFullInfo.photo even when
-    # get_user_profile_photos() yields an empty list.
-    for field in ('big_file_id','small_file_id'):
-        value=getattr(chat_photo,field,None)
-        if value and value not in ids:ids.append(value)
-    for file_id in ids[:5]:
-        try:
-            f=await asyncio.wait_for(bot.get_file(file_id),timeout=8)
-            raw=bytes(await asyncio.wait_for(f.download_as_bytearray(),timeout=16))
-            if 128 <= len(raw) <= 8_000_000:
-                return raw
-        except asyncio.CancelledError:raise
-        except Exception as exc:
-            LOG.info('profile photo_fetch_unavailable kind=%s',type(exc).__name__)
-    LOG.info('profile photo_not_accessible user_id=%s candidates=%s',user_id,len(ids))
-    return None
-
-
 async def get_bio(bot, user_id):
     try:
         info=await asyncio.wait_for(bot.get_chat(user_id),timeout=6)
@@ -166,8 +133,8 @@ class Runtime:
                 await self._notice(update,context,'could not load that profile · reply to a message with /profile')
                 return
             uid=user.id
-            bio,uname,chat_photo=await get_bio(context.bot,uid)
-            av=await avatar_bytes(context.bot,uid,chat_photo)
+            bio,uname,_=await get_bio(context.bot,uid)
+            av=await user_photo_from_service(self.service,uid)
             uname=getattr(user,'username',None) or uname
             first=getattr(user,'first_name',None) or ''
             last=getattr(user,'last_name',None) or ''

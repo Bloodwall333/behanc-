@@ -309,7 +309,7 @@ class WebChess:
         if not isinstance(target,int) or target<=0:return web.Response(status=404)
         try:
             from ..native_avatar_v62881 import user_photo_from_service
-            raw=await asyncio.wait_for(user_photo_from_service(self.feature.service,target),timeout=12)
+            raw=await asyncio.wait_for(user_photo_from_service(self.feature.service,target),timeout=16)
         except Exception:
             raw=None
         if not raw:return web.Response(status=404,headers={'Cache-Control':'private, max-age=300'})

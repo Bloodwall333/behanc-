@@ -68,7 +68,7 @@ async def current_daily(service,chat_id,user_id):
             row=await cursor.fetchone()
     return int(row[0]) if row else 0,True
 
-async def activity_photos(service,uid,cid,budget=3):
+async def activity_photos(service,uid,cid,budget=16):
     from .profile_photos_v62842 import photo_for_bot,user_photo
     tasks=[asyncio.create_task(user_photo(service,uid)),
            asyncio.create_task(photo_for_bot(service.bot,cid,is_group=True))]

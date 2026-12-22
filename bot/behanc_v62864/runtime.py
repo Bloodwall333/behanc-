@@ -355,8 +355,8 @@ class Runtime:
             if speaker is not None:
                 try:
                     from ..mg114_photos import photo_bytes
-                    avatar = await asyncio.wait_for(photo_bytes(self.r.bot, int(speaker.id),
-                        is_group=getattr(reply, 'from_user', None) is None), timeout=2.5)
+                    avatar = await photo_bytes(self.r.bot, int(speaker.id),
+                        is_group=getattr(reply, 'from_user', None) is None)
                 except Exception:
                     avatar = None
             handle = getattr(speaker, 'username', None)

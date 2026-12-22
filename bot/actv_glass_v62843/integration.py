@@ -29,7 +29,7 @@ async def photos(controller,uid,cid):
         calls=[photo_for_bot(controller.s.bot,uid),photo_for_bot(controller.s.bot,cid,is_group=True)]
     tasks=[asyncio.create_task(call) for call in calls]
     try:
-        done,_=await asyncio.wait(tasks,timeout=3)
+        done,_=await asyncio.wait(tasks,timeout=16)
         return tuple(t.result() if t in done and not t.cancelled() and t.exception() is None else None for t in tasks)
     finally:
         for task in tasks:

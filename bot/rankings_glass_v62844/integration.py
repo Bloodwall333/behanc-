@@ -50,16 +50,16 @@ async def gc_rows(controller,cid):
             'WHERE chat_id=? AND messages>0 ORDER BY messages DESC,user_id ASC LIMIT 3',(int(cid),)) as cursor:
             return [dict(row) for row in await cursor.fetchall()]
 
-async def enrich(controller,rows,bot,cid,budget=6):
+async def enrich(controller,rows,bot,cid,budget=16):
     from ..native_avatar_v62881 import real_name
-    photos={};result=[dict(row) for row in rows];photo_gate=asyncio.Semaphore(6)
+    photos={};result=[dict(row) for row in rows]
     async def identity(row):
         name,username=await real_name(bot,cid,int(row['user_id']),row.get('name'),row.get('username'))
         row.update(name=name,username=username)
     async def photo(row):
         uid=int(row['user_id'])
         try:
-            async with photo_gate:photos[uid]=await asyncio.wait_for(controller.avatar(uid),timeout=4)
+            photos[uid]=await controller.avatar(uid)
         except asyncio.CancelledError:raise
         except Exception:photos[uid]=None
     tasks=[asyncio.create_task(fn(row)) for row in result for fn in (identity,photo)]
@@ -112,7 +112,7 @@ async def command(controller,update,context,kind):
                 rows=prepare_xp(records,xp_engine)
             else:rows=await gc_rows(controller,chat.id)
             if not rows:return await notice(context.bot,chat,msg,'No recorded ranking members in this group yet.')
-            rows,avatars=await enrich(controller,rows,context.bot,chat.id,budget=6)
+            rows,avatars=await enrich(controller,rows,context.bot,chat.id,budget=16)
             loop=asyncio.get_running_loop()
             if kind=='w':
                 backdrop=None

@@ -10,11 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-from telegram.error import TelegramError
 from telegram.ext import ApplicationHandlerStop, CommandHandler
 
 LOG = logging.getLogger('media_guard.call_quiz_cards_v62754')
-MAX_AVATAR = 2_000_000
 POLL_SECONDS = 60
 GRACE_SECONDS = 150
 
@@ -237,7 +235,6 @@ class CallQuizCards:
         self.quiz_db_path = service.config.data_dir / 'quiz_cognitive.sqlite3'
         self.gc_db_path = service.config.data_dir / 'gc' / 'messages.sqlite3'
         self.store = StatsStore(self.data_path)
-        self.photo_cache: dict[int, tuple[float, bytes | None]] = {}
         self.render_slots = asyncio.Semaphore(1)
         self._task = None
         self._last_sample = None
@@ -271,25 +268,8 @@ class CallQuizCards:
             await asyncio.sleep(8)
 
     async def _photo(self, user_id: int):
-        now = time.monotonic()
-        cached = self.photo_cache.get(int(user_id))
-        if cached and cached[0] > now:
-            return cached[1]
-        raw = None
-        try:
-            photos = await asyncio.wait_for(self.s.bot.get_user_profile_photos(int(user_id), limit=1), timeout=4)
-            if photos.photos:
-                file = await asyncio.wait_for(self.s.bot.get_file(photos.photos[0][-1].file_id), timeout=5)
-                if file.file_size is None or file.file_size <= MAX_AVATAR:
-                    data = await asyncio.wait_for(file.download_as_bytearray(), timeout=8)
-                    if len(data) <= MAX_AVATAR:
-                        raw = bytes(data)
-        except (TelegramError, asyncio.TimeoutError, OSError):
-            raw = None
-        if len(self.photo_cache) > 120:
-            self.photo_cache = {k: v for k, v in self.photo_cache.items() if v[0] > now}
-        self.photo_cache[int(user_id)] = (now + (300 if raw else 60), raw)
-        return raw
+        from .native_avatar_v62881 import user_photo_from_service
+        return await user_photo_from_service(self.s, user_id)
 
     async def _resolve_target(self, update, context) -> Target:
         msg = update.effective_message

@@ -53,7 +53,7 @@ async def notify_level_up(controller,row):
         above_raw, below_raw = await _xp_neighbors(db,cid,uid)
         above, below = await asyncio.gather(_enrich_neighbor(db,above_raw),_enrich_neighbor(db,below_raw))
         rows = [{'user_id':uid}]+[{'user_id':x['user_id']} for x in (above,below) if x]
-        portraits = await ranking_photos424(controller,rows,budget=2.5)
+        portraits = await ranking_photos424(controller,rows)
         center_avatar = portraits.get(uid)
         above_avatar = portraits.get(above['user_id']) if above else None
         below_avatar = portraits.get(below['user_id']) if below else None

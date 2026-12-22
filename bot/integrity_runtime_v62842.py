@@ -10,7 +10,6 @@ from pathlib import Path
 import queue
 import time
 from .incident_core_v62842 import GROUP,IncidentStore,incident,owner_from,caption
-from .profile_photos_v62842 import loader
 
 SUPPRESS=contextvars.ContextVar('be42_suppress_alert',default=False)
 LOG=logging.getLogger('media_guard.be42_alerts')
@@ -144,7 +143,7 @@ class Reporter:
         finally:SUPPRESS.reset(token)
 
     async def run(self):
-        first=True;next_audit=time.monotonic()+60;next_prune=time.monotonic()+1800
+        first=True;next_audit=time.monotonic()+60
         while True:
             try:
                 await self.drain()
@@ -157,8 +156,6 @@ class Reporter:
                         report=await audit(self.s.gc.db.conn,GROUP,day_for(time.time()))
                     if not report['aggregate_match'] or not report['incremental_match']:
                         self.submit(incident('gc.integrity',cause='counter',error_class='CounterEvidenceMismatch'))
-                if time.monotonic()>=next_prune:
-                    next_prune=time.monotonic()+1800;loader(self.s).prune()
             except asyncio.CancelledError:raise
             except Exception as exc:
                 # A failing spool must never recurse into itself or stop polling.
@@ -176,7 +173,6 @@ class Reporter:
             self.task.cancel();await asyncio.gather(self.task,return_exceptions=True)
         try:await self.drain()
         except Exception:pass
-        await loader(self.s).close()
 
 def install(service,app):
     if getattr(service,'integrity42',None):return service.integrity42

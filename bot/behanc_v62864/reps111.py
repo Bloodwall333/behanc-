@@ -76,7 +76,7 @@ class Board:
         """Best-effort profile photo; initials are drawn when it is missing."""
         try:
             from ..mg114_photos import photo_bytes
-            row['avatar']=await asyncio.wait_for(photo_bytes(self.bot,int(row['user'])),timeout=2.5)
+            row['avatar']=await photo_bytes(self.bot,int(row['user']))
         except Exception:
             row['avatar']=None
 

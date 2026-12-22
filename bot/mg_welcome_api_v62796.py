@@ -661,18 +661,8 @@ class Welcome96:
         return image
 
     async def _avatar_uncached(self, user):
-        try:
-            photos = await asyncio.wait_for(self.service.bot.get_user_profile_photos(user.id,limit=1),12)
-            if not photos.photos: return placeholder()
-            entry = photos.photos[0][-1]
-            if entry.file_size and entry.file_size > MAX_AVATAR: return placeholder()
-            media_file = await asyncio.wait_for(self.service.bot.get_file(entry.file_id),12)
-            if media_file.file_size and media_file.file_size > MAX_AVATAR: return placeholder()
-            data = bytes(await asyncio.wait_for(media_file.download_as_bytearray(),18))
-            return data if 0 < len(data) <= MAX_AVATAR and (data.startswith(b'\xff\xd8\xff') or data.startswith(b'\x89PNG\r\n\x1a\n')) else placeholder()
-        except (TelegramError, asyncio.TimeoutError, ValueError, OSError, TypeError) as exc:
-            LOG.warning('WELCOME96 stage=avatar fallback=yes reason=%s',type(exc).__name__)
-            return placeholder()
+        from .native_avatar_v62881 import photo_bytes
+        return await photo_bytes(self.service.bot, user.id, wait=45) or placeholder()
 
     @staticmethod
     def api_error(response):

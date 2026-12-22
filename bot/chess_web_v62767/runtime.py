@@ -378,7 +378,7 @@ class ChessMini:
                 m=await asyncio.wait_for(self.bot.get_chat_member(chat.id,uid),4)
                 name=m.user.full_name;username=m.user.username
             except Exception:pass
-            try:photo=await asyncio.wait_for(user_photo(self.service,uid),5)
+            try:photo=await user_photo(self.service,uid)
             except Exception:pass
             return dict(name=name or 'deleted account',username=username,rating=rating,games=games,avatar=photo)
         items=await asyncio.gather(*(one(*r) for r in rows))
