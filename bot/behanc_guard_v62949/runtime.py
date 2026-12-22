@@ -198,7 +198,7 @@ def install(upgrade):
         upgrade.close=close_guard
         obj.original_close=original_close
         upgrade.guard49=obj
-        LOG.warning('BEHANC security49 installed strict_plain_text=1 ban_acl_separate=1 last_reply=1')
+        LOG.debug('BEHANC security49 installed strict_plain_text=1 ban_acl_separate=1 last_reply=1')
     except BaseException:
         obj.remove()
         raise

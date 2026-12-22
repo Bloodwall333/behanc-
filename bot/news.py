@@ -6,6 +6,7 @@ import hashlib
 import html
 import json
 import ipaddress
+import logging
 import re
 import time
 import unicodedata
@@ -146,6 +147,10 @@ class News:
             pause = (3600 if 'redirected without a Location header' in str(exc)
                      else min(1800, 60 * 2 ** (failures - 1)))
             self._feed_retry_after[url] = time.monotonic() + pause
+            # One miss is normal on a home line; the third in a row is worth one warning.
+            if failures != 3:
+                logging.getLogger('media_guard.news').info('feed skipped | %s | %s | try %d', name, type(exc).__name__, failures)
+                return cached.get('articles', [])
             await self.s.errors.record('rss_fetch', RuntimeError(f'{name}: {type(exc).__name__}: {exc}'))
             return cached.get('articles', [])
 

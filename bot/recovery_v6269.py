@@ -10,6 +10,7 @@ import importlib.util
 import logging
 import os
 import random
+import re
 import time
 from urllib.parse import urlsplit
 
@@ -35,7 +36,9 @@ def is_feed(url):
 def is_valid_feed(raw):
     if not isinstance(raw, (bytes, bytearray)) or not raw or len(raw) > 3_000_000:
         return False
-    if b'<!DOCTYPE' in raw.upper():
+    # A DTD is only legal before the root element. NASA's articles quote "<!DOCTYPE html" inside CDATA.
+    root_at = re.search(rb'<(?:[\w.-]+:)?(?:rss|feed|rdf)[\s>]', raw, re.I)
+    if b'<!DOCTYPE' in raw[:root_at.start() if root_at else None].upper():
         return False
     try:
         from defusedxml import ElementTree as ET
@@ -69,7 +72,9 @@ class FeedGuard:
             answer = await self.delegate(url, *args, **kwargs)
             raw = answer[0]
             status = answer[2]
-            if not 200 <= int(status) < 300 or not await asyncio.to_thread(is_valid_feed, raw):
+            if int(status) == 304:           # unchanged since the last read: a success without a body
+                pass
+            elif not 200 <= int(status) < 300 or not await asyncio.to_thread(is_valid_feed, raw):
                 raise ValueError('RSS source returned invalid XML or unexpected HTTP status')
         except asyncio.CancelledError:
             raise
@@ -81,7 +86,7 @@ class FeedGuard:
             delay += random.uniform(0, min(30, delay / 5))
             self.open_until[key] = self.clock() + delay
             if count == 1 or self.clock() - self.last_log[key] >= 180:
-                LOG.warning('RSS SOURCE | provider=%s | category=%s | failures=%d | cooldown=%.0fs',
+                LOG.debug('RSS SOURCE | provider=%s | category=%s | failures=%d | cooldown=%.0fs',
                             urlsplit(str(url)).hostname, type(exc).__name__, count, delay)
                 self.last_log[key] = self.clock()
             raise

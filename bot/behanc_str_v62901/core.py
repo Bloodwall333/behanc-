@@ -695,7 +695,7 @@ class Converter:
                     getattr(getattr(cb,'__wrapped__',None),'__name__','')=='bare'):
                     found.append(handler)
         if len(found)!=1:
-            LOG.warning('STR29 | barless guard SAFE SKIP: bare handler unresolved (%s)',len(found))
+            LOG.debug('STR29 | barless guard SAFE SKIP: bare handler unresolved (%s)',len(found))
             return
         handler=found[0]
         original=handler.callback
