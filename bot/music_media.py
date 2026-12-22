@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import tempfile
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -137,6 +138,46 @@ class Track:
     requester: int = 0
 
 
+def learn_duration(track, probe):
+    """The file is the truth: a pasted link is queued with duration 0, and a
+    provider may announce more than it delivers. In place, because the player
+    compares tracks by identity."""
+    seconds = _safe_seconds((probe.get('format') or {}).get('duration'))
+    if seconds:
+        object.__setattr__(track, 'duration', seconds)
+    return track.duration
+
+
+# Set while a song is already playing in the call: that download yields to it.
+BACKGROUND = ContextVar('music_background_download', default=False)
+
+
+def download_args(max_duration, max_bytes):
+    """yt-dlp limits and resume policy shared by every audio download.
+
+    A lost fragment aborts the attempt instead of leaving a hole in the song,
+    and the partial file stays on disk, so the next attempt continues it."""
+    args = ['--ignore-config', '--no-playlist', '--no-warnings', '--no-mtime', '--continue',
+            '--socket-timeout', '20', '--retries', '10', '--fragment-retries', '10',
+            '--retry-sleep', 'http:exp=1:20', '--retry-sleep', 'fragment:exp=1:20',
+            '--abort-on-unavailable-fragments',
+            '--match-filters', f'!is_live & duration<=?{int(max_duration)}',
+            '--max-filesize', f'{max_bytes // (1024 * 1024)}M', '-f', 'bestaudio/best']
+    if BACKGROUND.get():
+        return args + ['--limit-rate', '600K']
+    return args + ['--concurrent-fragments', '4']
+
+
+def refused(out, max_duration):
+    """yt-dlp exits 0 when a limit rejects the track; turn that into an error."""
+    from .music_reliability_v577 import MusicProviderError
+    if b'does not pass filter' in out:
+        return MusicProviderError('TOO_LONG', f'that one is live or too long, max is {max_duration // 60}m per track')
+    if b'larger than max-filesize' in out:
+        return MusicProviderError('TOO_LARGE', 'that file is too big')
+    return None
+
+
 class MusicMedia:
     def __init__(self, web, *, max_duration=1200, max_mb=45):
         self.web = web
@@ -149,7 +190,7 @@ class MusicMedia:
         try:
             raw = await command(['--ignore-config', '--no-playlist', '--no-warnings',
                                  '--dump-single-json', '--skip-download', '--socket-timeout', '15',
-                                 '--', source], timeout=15)
+                                 '--', source], timeout=75)
         except asyncio.TimeoutError as exc:
             raise MusicError('music search timed out') from exc
         try:
@@ -184,16 +225,13 @@ class MusicMedia:
         folder.mkdir(parents=True, exist_ok=True)
         async with self._downloads:
             try:
-                await command(['--ignore-config', '--no-playlist', '--no-warnings',
-                               '--no-progress', '--socket-timeout', '16',
-                               '--retries', '2', '--fragment-retries', '2',
-                               '--max-filesize', f'{self.max_bytes // (1024*1024)}M',
-                               '-f', 'bestaudio/best', '--no-mtime',
-                               '--concurrent-fragments', '4',
-                               '-o', 'voice.%(ext)s', '--', safe_meta_url(track.url)],
-                              timeout=90, cwd=folder)
+                out = await command([*download_args(self.max_duration, self.max_bytes), '--no-progress',
+                                     '-o', 'voice.%(ext)s', '--', safe_meta_url(track.url)],
+                                    timeout=180, cwd=folder)
             except asyncio.TimeoutError as exc:
                 raise MusicError('native audio download timed out') from exc
+            if error := refused(out, self.max_duration):
+                raise error
             candidates = [item for item in folder.glob('voice.*')
                           if item.suffix.lower() in ('.m4a', '.mp4', '.webm', '.opus', '.ogg',
                                                      '.mp3', '.aac', '.flac', '.wav') and item.is_file()]
@@ -204,6 +242,8 @@ class MusicMedia:
             data = await probe_media(candidates[0])
             if not any(item.get('codec_type') == 'audio' for item in data.get('streams', [])):
                 raise MusicError("native media file doesn't contain an audio stream")
+            if learn_duration(track, data) > self.max_duration + 5:
+                raise refused(b'does not pass filter', self.max_duration)
             return candidates[0]
 
     async def download(self, track: Track, folder: Path):
@@ -211,20 +251,21 @@ class MusicMedia:
         folder.mkdir(parents=True, exist_ok=True)
         async with self._downloads:
             try:
-                await command(['--ignore-config', '--no-playlist', '--no-warnings', '--no-progress',
-                               '--socket-timeout', '20', '--retries', '2', '--fragment-retries', '2',
-                               '--max-filesize', f'{self.max_bytes // (1024*1024)}M',
-                               '-f', 'bestaudio/best', '-x', '--audio-format', 'mp3',
-                               '--audio-quality', '160K', '--no-mtime',
-                               '-o', 'track.%(ext)s', '--', safe_meta_url(track.url)],
-                              timeout=200, cwd=folder)
+                out = await command([*download_args(self.max_duration, self.max_bytes), '--no-progress',
+                                     '-x', '--audio-format', 'mp3', '--audio-quality', '160K',
+                                     '-o', 'track.%(ext)s', '--', safe_meta_url(track.url)],
+                                    timeout=200, cwd=folder)
             except asyncio.TimeoutError as exc:
                 raise MusicError('audio download timed out') from exc
+            if error := refused(out, self.max_duration):
+                raise error
             files = list(folder.glob('track.mp3'))
             if not files or not files[0].is_file() or files[0].stat().st_size == 0:
                 raise MusicError("the provider didn't supply a usable MP3 file")
             if files[0].stat().st_size > self.max_bytes:
                 raise MusicError('the audio exceeds the safe Telegram upload limit')
+            from .call_media import probe_media
+            learn_duration(track, await probe_media(files[0]))
             return files[0]
 
     async def artwork(self, track: Track, folder: Path):

@@ -148,7 +148,8 @@ class Music:
         return max(0.0, self._played + end - self._started)
 
     def _play_duration(self, track):
-        return min(track.duration, self._limit) if self._limit else track.duration
+        length = track.duration if track.duration > 0 else self.media.max_duration  # unknown: the file's EOF ends it
+        return min(length, self._limit) if self._limit else length
 
     async def set_limit(self, seconds):
         if not 0 <= seconds <= 7200:
@@ -175,12 +176,17 @@ class Music:
                     except (asyncio.CancelledError, Exception):
                         next_state = 'retry_on_play'
         return (f'Music · {self.state.title()}\n{self.current.title} — {self.current.artist}\n'
-                f'{duration_label(self._elapsed())} / {duration_label(self._play_duration(self.current))}\n'
+                f'{duration_label(self._elapsed())}{self._length_text(self.current, " / {}", self._play_duration(self.current))}\n'
                 f'Queued: {len(self.queue)} | Next: {next_state} | Source: {self.current.source}')
+
+    @staticmethod
+    def _length_text(track, form, seconds=None):
+        """Nothing at all while the length of a pasted link is still unknown."""
+        return form.format(duration_label(seconds or track.duration)) if track.duration > 0 else ''
 
     def queue_text(self):
         rows = [self.status(), '', 'Up next']
-        rows.extend(f'{idx}. {track.title[:70]} — {track.artist[:45]} ({duration_label(track.duration)})'
+        rows.extend(f'{idx}. {track.title[:70]} — {track.artist[:45]}{self._length_text(track, " ({})")}'
                     for idx, track in enumerate(list(self.queue)[:15], 1))
         return '\n'.join(rows + ([] if self.queue else ['Queue empty.']))[:3900]
 
@@ -231,6 +237,10 @@ class Music:
         if self._request_skip or not self._audio_file:
             return
         now = time.monotonic()
+        if self.current.duration <= 0:
+            # Neither the page nor the file said how long it is: this is the end.
+            self._request_skip = True
+            return
         if now - self._started < 12:
             LOG.info('MG51 AUDIO | stale_native_eof_ignored | age=%.1fs', now-self._started)
             return
@@ -284,6 +294,8 @@ class Music:
 
     async def _prime_next(self, track, folder):
         try:
+            from .music_media import BACKGROUND
+            BACKGROUND.set(True)  # this task only: a song is playing right now
             file = Path(await self._download_next_media(track, folder))
             if not file.is_file() or file.stat().st_size <= 0:
                 raise MusicError('prefetched media file is empty or missing')
@@ -334,11 +346,14 @@ class Music:
         task, folder = self._next_prefetch_task, self._next_prefetch_folder
         self._next_prefetch_task = self._next_prefetch_track = self._next_prefetch_folder = None
         try:
-            # A slow prefetch must never hold the next track hostage.
-            file = await asyncio.wait_for(task, 60)
+            # Already under way with its own deadline: finishing it is always
+            # sooner than starting the same download again.
+            file = await task
             if file is not None and file.is_file() and file.stat().st_size > 0:
                 return folder, file
         except asyncio.CancelledError:
+            await asyncio.gather(task, return_exceptions=True)
+            await asyncio.to_thread(shutil.rmtree, folder, True)
             raise
         except Exception as exc:
             LOG.warning('MUSIC PREFETCH | consume_failed=%s', type(exc).__name__)
@@ -524,10 +539,14 @@ class Music:
                 return
             self.last_error = type(exc).__name__ + ': ' + str(exc)[:180]
             self.state = 'error'
-            await self.s.errors.record('music_playback', exc, self.chat_id)
+            reason = 'try another source or track'
+            if isinstance(exc, MusicProviderError):
+                reason = str(exc).partition('] ')[2] or reason
+            if getattr(exc, 'code', '') not in ('TOO_LONG', 'TOO_LARGE'):
+                await self.s.errors.record('music_playback', exc, self.chat_id)
             try:
                 await self.s.bot.send_message(self.chat_id,
-                    f'skipped {escaped(track.title)}\n\ntry another source or track', parse_mode='HTML')
+                    f'skipped {escaped(track.title)}\n\n{escaped(reason)}', parse_mode='HTML')
             except Exception:
                 pass
             self._request_skip = True

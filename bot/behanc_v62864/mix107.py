@@ -161,7 +161,7 @@ class MixSession:
         cap = max(13, min(configured, 1000))
         args = [sys.executable, '-m', 'bot.download_worker',
                 '--ignore-config', '--yes-playlist', '--flat-playlist', '--lazy-playlist', '--skip-download',
-                '--dump-json', '--no-warnings', '--socket-timeout', '10',
+                '--dump-json', '--no-warnings', '--socket-timeout', '20',
                 '--retries', '1', '--playlist-end', str(cap), '--', self.url]
         env = dict(child_environment(), PYTHONPATH=str(Path(__file__).resolve().parents[2]))
         try:
@@ -178,7 +178,7 @@ class MixSession:
             start = time.monotonic()
             while not self.closed and self.discovered < cap and time.monotonic() - start < 180:
                 try:
-                    line = await asyncio.wait_for(proc.stdout.readline(), timeout=22 if self.discovered == 0 else 15)
+                    line = await asyncio.wait_for(proc.stdout.readline(), timeout=75 if self.discovered == 0 else 30)
                 except asyncio.TimeoutError:
                     LOG.warning('MIX107 metadata timeout after %s entries', self.discovered)
                     break
@@ -215,7 +215,7 @@ class MixSession:
         # Flat lists may omit duration. Resolve only the ONE track about to
         # enter the queue; never resolve the entire 300-track inventory.
         try:
-            return await asyncio.wait_for(self.ctl.obj.s.music.media.lookup(track.url, self.requester), timeout=24)
+            return await asyncio.wait_for(self.ctl.obj.s.music.media.lookup(track.url, self.requester), timeout=75)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -312,8 +312,8 @@ class Controller:
         obj.r.s.music.stop = on_stop
 
     async def play(self, update, context):
-        args = list(getattr(context, 'args', None) or ())
-        url = mix_url(' '.join(args).strip()) if len(args) == 1 else None
+        from ..music_links import clean
+        url = mix_url(clean(' '.join(getattr(context, 'args', None) or ())))
         if not url:
             return await self.previous(update, context)
         from telegram.ext import ApplicationHandlerStop
@@ -353,8 +353,8 @@ def install(obj):
     # install a preceding mix-only handler, leaving all non-mix /play requests
     # to the current implementation without duplicate dispatch.
     async def mix_command(update, context):
-        args = list(getattr(context, 'args', None) or ())
-        if len(args) == 1 and mix_url(args[0]):
+        from ..music_links import clean
+        if mix_url(clean(' '.join(getattr(context, 'args', None) or ()))):
             return await inst.play(update, context)
         return None
     h = CommandHandler('play', mix_command)

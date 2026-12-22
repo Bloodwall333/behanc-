@@ -774,8 +774,9 @@ class Handlers:
                 or not user or msg.sender_chat):
             raise ValueError('Use music commands in the configured group with your own account.')
         name = msg.text.split()[0].split('@')[0][1:].lower()
-        query = ' '.join(context.args).strip()
-        if not query:
+        from .music_links import clean
+        link = clean(' '.join(context.args).strip())
+        if not link:
             raise ValueError(f'Use /{name} song name, YouTube URL or SoundCloud URL.')
         cid = chat.id
         self.s.music.check_group(cid, voice=(name == 'play'))
@@ -787,6 +788,8 @@ class Handlers:
 
         async def work():
             try:
+                from .behanc_v62864.soundcloud98 import resolve_shortlink
+                query = await resolve_shortlink(link)
                 if name == 'play':
                     from .media_suite_v62722 import enqueue_compatible  # MG_MEDIA_SUITE_V62722
                     # MG30_PLAY_NAME_RESOLVER: bind on the live instance, after legacy wrappers.
@@ -798,7 +801,7 @@ class Handlers:
                     from .music_route_v62833 import play as _play33
                     track, position = await _play33(self.s.music, query, user.id, cid, enqueue_compatible)
                     output = (f'Music · Queued #{position}\n{track.title} — {track.artist}\n'
-                              f'{track.source} | {track.duration // 60}:{track.duration % 60:02}')
+                              + track.source + (f' | {track.duration // 60}:{track.duration % 60:02}' if track.duration else ''))
                 else:
                     from .music_route_v62833 import music as _music33
                     track = await _music33(self.s.music, query, user.id, cid, progress=status)

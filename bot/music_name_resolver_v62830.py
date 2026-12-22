@@ -124,7 +124,7 @@ async def _details(url, provider, requester, max_duration, seconds):
     from .music_media import safe_meta_url
     safe_meta_url(url)
     raw=await _command(['--ignore-config','--no-playlist','--no-warnings','--dump-single-json',
-        '--skip-download','--socket-timeout','6','--retries','0','--',url],seconds)
+        '--skip-download','--socket-timeout','15','--retries','1','--',url],seconds)
     for row in _entries(raw):
         canonical=_candidate(row,provider) or url
         track=_meta_to_track(row,canonical,provider,requester,max_duration)
@@ -136,18 +136,18 @@ async def resolve_name(phrase, requester, max_duration):
     """Discover several candidates. Return only URLs the native downloader approves."""
     from .music_media import MusicError, source_query
     token=source_query(phrase)
-    if not token.startswith('ytsearch1:'):
+    if not token.startswith('ytsearch'):
         raise MusicError('send a song name here, not a link')
     name=phrase.strip()
-    deadline=time.monotonic()+_setting('MG_PLAY_NAME_BUDGET',30,18,50)
+    deadline=time.monotonic()+_setting('MG_PLAY_NAME_BUDGET',75,18,90)
     problems=[]
-    for provider,prefix,search_cap in (('YouTube','ytsearch7:',14),('SoundCloud','scsearch5:',11)):
+    for provider,prefix,search_cap in (('YouTube','ytsearch7:',40),('SoundCloud','scsearch5:',40)):
         remaining=deadline-time.monotonic()
         if remaining<4:break
         try:
             raw=await _command(['--ignore-config','--flat-playlist','--no-warnings',
-                '--dump-single-json','--skip-download','--socket-timeout','6',
-                '--retries','0','--',prefix+name],min(search_cap,remaining-1))
+                '--dump-single-json','--skip-download','--socket-timeout','15',
+                '--retries','1','--',prefix+name],min(search_cap,remaining-1))
             candidates=_ranking(_entries(raw),name,provider)
             if not candidates:
                 problems.append(provider+':empty')
@@ -162,7 +162,7 @@ async def resolve_name(phrase, requester, max_duration):
                 remaining=deadline-time.monotonic()
                 if remaining<4:break
                 try:
-                    track=await _details(url,provider,requester,max_duration,min(10,remaining-1))
+                    track=await _details(url,provider,requester,max_duration,min(40,remaining-1))
                     if track:
                         LOG.info('MG30 NAME | provider=%s | detailed=1',provider)
                         return track
@@ -195,7 +195,7 @@ def install_for_music(music):
 
     async def lookup(self, query, requester=0):
         kind=source_query(query)
-        if not kind.startswith('ytsearch1:'):
+        if not kind.startswith('ytsearch'):
             return await original(query,requester)  # explicit URL exactly as before
         key=kind.casefold()
         now=time.monotonic()

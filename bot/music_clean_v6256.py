@@ -19,7 +19,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .music_media import MusicError, duration_label, filename_text, safe_meta_url
+from .music_media import (MusicError, download_args, duration_label, filename_text,
+                          learn_duration, refused, safe_meta_url)
 from .network_safety import child_environment
 from .web import public_url
 from .workload import media_slot
@@ -99,16 +100,14 @@ class QuietStatus:
                 LOG.debug('Music status update skipped: %s', type(exc).__name__)
 
 
-def _music_args(track, max_mb):
+def _music_args(track, media):
     # Same format/bitrate as the original /music implementation. No quality loss.
     return [
-        '--ignore-config', '--no-playlist', '--no-warnings', '--newline',
+        *download_args(media.max_duration, media.max_bytes), '--newline',
         '--progress-template', 'download:' + PROGRESS_PREFIX +
         '%(progress.downloaded_bytes)s|%(progress.total_bytes)s|'
         '%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s',
-        '--socket-timeout', '20', '--retries', '2', '--fragment-retries', '2',
-        '--max-filesize', f'{max_mb}M', '-f', 'bestaudio/best',
-        '-x', '--audio-format', 'mp3', '--audio-quality', '160K', '--no-mtime',
+        '-x', '--audio-format', 'mp3', '--audio-quality', '160K',
         '-o', 'track.%(ext)s', '--', safe_meta_url(track.url),
     ]
 
@@ -117,8 +116,7 @@ async def tracked_download(media, track, folder: Path, status: QuietStatus):
     folder.mkdir(parents=True, exist_ok=True)
     if folder.is_symlink():
         raise MusicError('unsafe destination folder')
-    max_mb = max(1, media.max_bytes // (1024 * 1024))
-    argv = [sys.executable, '-m', 'bot.download_worker', *_music_args(track, max_mb)]
+    argv = [sys.executable, '-m', 'bot.download_worker', *_music_args(track, media)]
     async with media._downloads:
         try:
             proc = await asyncio.create_subprocess_exec(
@@ -155,12 +153,16 @@ async def tracked_download(media, track, folder: Path, status: QuietStatus):
         if rc:
             LOG.warning('Music downloader refused track; exit=%s diagnostic=%s', rc, ' | '.join(errors[-2:])[:160])
             raise MusicError("couldn't download that track\n\ntry another public source")
+        if error := refused('\n'.join(errors).encode(), media.max_duration):
+            raise MusicError(str(error).partition('] ')[2])
         candidates = list(folder.glob('track.mp3'))
         if len(candidates) != 1 or candidates[0].is_symlink() or not candidates[0].is_file():
             raise MusicError("the audio provider didn't produce a valid MP3")
         size = candidates[0].stat().st_size
         if size <= 0 or size > media.max_bytes:
             raise MusicError('the MP3 exceeds the configured Telegram size limit')
+        from .call_media import probe_media
+        learn_duration(track, await probe_media(candidates[0]))
         return candidates[0]
 
 
@@ -181,7 +183,7 @@ async def publish_cover(service, track, chat_id):
         content.extend([
             node('h3', str(track.title)[:180]),
             node('p', 'Artist: ' + str(track.artist)[:140]),
-            node('p', 'Duration: ' + duration_label(track.duration)),
+            *([node('p', 'Duration: ' + duration_label(track.duration))] if track.duration else []),
             node('p', 'Source: ' + str(track.source)[:70]),
         ])
         token = await publisher.access_token()
@@ -243,7 +245,7 @@ async def send_clean_music(music, query, user_id, chat_id, *, progress=None):
                 await music.s.bot.send_audio(
                     chat_id, audio, thumbnail=thumbnail,
                     title=track.title[:64], performer=track.artist[:64],
-                    duration=track.duration,
+                    duration=track.duration or None,
                     filename=filename_text(track.title) + '.mp3',
                     caption=f'{track.source} · {duration_label(track.duration)}',
                     read_timeout=120, write_timeout=180,

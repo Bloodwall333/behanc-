@@ -230,9 +230,9 @@ async def robust_feed(self):
                 if key not in refreshed and not _is_busy(exc):
                     refreshed.add(key)
                     try:
-                        fresh=await asyncio.wait_for(music.media.lookup(key,self.requester),timeout=25)
+                        fresh=await asyncio.wait_for(music.media.lookup(key,self.requester),timeout=75)
                         if (fresh is not None and getattr(fresh,'url',None)==key
-                            and 1<=fresh.duration<=music.media.max_duration):
+                            and 0<=fresh.duration<=music.media.max_duration):
                             self.pending[0]=fresh
                             await asyncio.sleep(.2)
                             continue

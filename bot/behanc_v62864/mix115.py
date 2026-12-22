@@ -74,8 +74,8 @@ async def _feed(self):
                     recovered.add(key)
                     try:
                         fresh = await asyncio.wait_for(
-                            music.media.lookup(track.url, self.requester), timeout=24)
-                        if fresh is not None and fresh.url == track.url and 1 <= fresh.duration <= music.media.max_duration:
+                            music.media.lookup(track.url, self.requester), timeout=75)
+                        if fresh is not None and fresh.url == track.url and 0 <= fresh.duration <= music.media.max_duration:
                             self.pending[0] = fresh
                             LOG.info('MIX115 metadata refreshed for rejected item')
                             await asyncio.sleep(.25)

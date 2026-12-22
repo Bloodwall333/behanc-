@@ -172,7 +172,7 @@ async def _invoke(args, seconds):
     # MG34: isolated LOW-PRIORITY metadata process. The native call stream
     # retains normal scheduling priority while a second user searches.
     from .music_background_lookup_v62834 import metadata_command
-    seconds = max(3, min(30, int(seconds)))
+    seconds = max(3, min(75, int(seconds)))
     return await asyncio.wait_for(metadata_command(args, timeout=seconds), timeout=seconds + 2)
 
 
@@ -180,7 +180,7 @@ async def _details(page, provider, requester, max_duration, timeout):
     # Keep original page URL; yt-dlp detailed metadata may expose an internal
     # CDN in original_url or url which must NOT be fed to MusicMedia.download.
     raw = await _invoke(['--ignore-config', '--no-playlist', '--dump-single-json',
-        '--skip-download', '--socket-timeout', '7', '--retries', '0', '--', page], timeout)
+        '--skip-download', '--socket-timeout', '15', '--retries', '1', '--', page], timeout)
     for rec in _parse(raw):
         t = _track(rec, page, provider, requester, max_duration)
         if t:
@@ -191,15 +191,15 @@ async def _details(page, provider, requester, max_duration, timeout):
 async def _discover(query, requester, max_duration):
     from .music_media import MusicError
     errors = []
-    deadline = time.monotonic() + _setting('MG33_NAME_TOTAL_BUDGET', 34, 20, 55)
+    deadline = time.monotonic() + _setting('MG33_NAME_TOTAL_BUDGET', 75, 20, 90)
     for provider, prefix, seconds in (
-        ('YouTube', 'ytsearch6:', 14), ('SoundCloud', 'scsearch5:', 12)):
+        ('YouTube', 'ytsearch6:', 40), ('SoundCloud', 'scsearch5:', 40)):
         remaining = deadline - time.monotonic()
         if remaining < 3:
             break
         try:
             raw = await _invoke(['--ignore-config', '--flat-playlist', '--dump-single-json',
-                '--skip-download', '--socket-timeout', '7', '--retries', '0',
+                '--skip-download', '--socket-timeout', '15', '--retries', '1',
                 '--', prefix + query], min(seconds, remaining - 1))
             ranked = _rank(_parse(raw), query, provider)
             if not ranked:
@@ -224,7 +224,7 @@ async def _discover(query, requester, max_duration):
                     break
                 try:
                     result = await _details(page, provider, requester, max_duration,
-                                            min(11, remaining - 1))
+                                            min(40, remaining - 1))
                     if result:
                         LOG.info('MG33 SEARCH | command=both | provider=%s | detailed=1', provider)
                         return [result]

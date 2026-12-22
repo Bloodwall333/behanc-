@@ -137,7 +137,8 @@ class BoundedMusicQueue:
             # the original /play URL handler in later PTB groups can run.
             # OPS86 erroneously raised ApplicationHandlerStop unconditionally,
             # silently blocking these legacy handlers.
-            if not query or '://' in query or query.startswith('//'):
+            from .music_links import canonical
+            if not query or '://' in query or query.startswith('//') or canonical(query):
                 LOG.debug('OPS90 PLAY | legacy handler pass-through')
                 return
             outcome = self.submit(callback, update, context)

@@ -212,7 +212,8 @@ class Runtime:
 
     async def play(self, update, context):
         self.group(update,voice=True)
-        query = ' '.join(context.args or []).strip()
+        from ..music_links import clean
+        query = clean(' '.join(context.args or []).strip())
         if not query or '://' in query or query.startswith('//'):
             return
         if len(query)>240 or '\x00' in query or '\n' in query:
@@ -287,7 +288,7 @@ class Runtime:
                 await q.answer('this selection has already been handled',show_alert=True)
                 raise ApplicationHandlerStop
             session.state='validating'
-            session.expires=time.monotonic()+45
+            session.expires=time.monotonic()+120
             # A slow callback acknowledgement must not hold the visible edit.
             self.music.task(acknowledge(),'behanc65_choice_ack')
             try:

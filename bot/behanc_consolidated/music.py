@@ -179,7 +179,7 @@ async def drain_music_files(music):
     music._behanc_audio_retired = []
     for folder in pending:
         path = Path(folder)
-        if path.is_symlink() or path.resolve().parent != root or not re.fullmatch(r'music_[a-zA-Z0-9_]{8}', path.name):
+        if path.is_symlink() or path.resolve().parent != root or not re.fullmatch(r'music_(?:next_)?[a-zA-Z0-9_]{8}', path.name):
             continue
         # Called only after a successful silence/replacement ACK. Neither a
         # timeout nor a cancelled transaction grants this release boundary.

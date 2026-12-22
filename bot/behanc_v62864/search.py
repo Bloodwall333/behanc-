@@ -13,30 +13,11 @@ from urllib.parse import parse_qs, urlsplit
 
 SELECTED = ContextVar('behanc64_selected_track', default=None)
 YT_ID = re.compile(r'[A-Za-z0-9_-]{11}')
-SLUG = re.compile(r'/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/?')
 
 
 def canonical(value):
-    if not isinstance(value, str) or len(value) > 2000:
-        return None
-    try:
-        p = urlsplit(value)
-        if p.scheme != 'https' or p.username or p.password or p.port not in (None, 443):
-            return None
-        host = (p.hostname or '').lower()
-        if host in ('youtube.com', 'www.youtube.com', 'music.youtube.com', 'm.youtube.com'):
-            vid = (parse_qs(p.query).get('v') or [''])[0] if p.path == '/watch' else (
-                p.path.strip('/').split('/')[-1] if p.path.startswith(('/shorts/', '/live/')) else '')
-            return 'https://www.youtube.com/watch?v=' + vid if YT_ID.fullmatch(vid) else None
-        if host == 'youtu.be':
-            vid = p.path.strip('/')
-            return 'https://www.youtube.com/watch?v=' + vid if YT_ID.fullmatch(vid) else None
-        if host in ('soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com') and SLUG.fullmatch(p.path):
-            if p.path.strip('/').split('/')[1] not in ('sets','likes','tracks','reposts','albums'):
-                return 'https://soundcloud.com' + p.path.rstrip('/')
-    except ValueError:
-        return None
-    return None
+    from ..music_links import track_page
+    return track_page(value) if isinstance(value, str) and '://' in value else None
 
 
 def candidates(raw, source, maximum):
@@ -115,7 +96,7 @@ class Search:
     async def command(self, args, timeout):
         from ..music_media import command
         return await command(['--ignore-config','--no-playlist','--no-warnings',
-            '--skip-download','--socket-timeout','5','--retries','0',*args], timeout=timeout)
+            '--skip-download','--socket-timeout','15','--retries','1',*args], timeout=timeout)
 
     @staticmethod
     def _fingerprint(row):
@@ -146,14 +127,14 @@ class Search:
                 raise ValueError('Music search is busy. Please try again shortly.')
             async def lookup():
                 async with self.limit:
-                    stop = time.monotonic() + 24
+                    stop = time.monotonic() + 70  # includes a cold Python start on the tablet
                     for source, prefix in (('YouTube','ytsearch6:'), ('SoundCloud','scsearch6:')):
                         remaining = int(stop-time.monotonic())
                         if remaining < 3:
                             break
                         try:
                             raw = await self.command(['--flat-playlist','--dump-single-json',
-                                '--',prefix+query], min(12, remaining))
+                                '--',prefix+query], min(40, remaining))
                             results = candidates(raw, source, maximum)
                         except asyncio.CancelledError:
                             raise
@@ -198,13 +179,13 @@ class Search:
         if cached and cached[0]>time.monotonic():
             self.details.move_to_end(key)
             return replace(cached[1],requester=requester)
-        async with asyncio.timeout(20):
+        async with asyncio.timeout(75):
             async with self.detail_limit:
                 # Recheck after waiting for the shared metadata budget.
                 cached=self.details.get(key)
                 if cached and cached[0]>time.monotonic():
                     return replace(cached[1],requester=requester)
-                raw = await self.command(['--dump-single-json','--',page], 15)
+                raw = await self.command(['--dump-single-json','--',page], 45)
         info = json.loads(raw)
         found = candidates(raw, candidate['source'], maximum)
         if not found or canonical(found[0]['url']) != canonical(candidate['url']):

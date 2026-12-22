@@ -105,11 +105,19 @@ def _version_ok(cmd: str, min_major: int, min_minor: int = 0) -> bool:
         return False
     try:
         output = subprocess.run([exe, '--version'], capture_output=True, text=True,
-                                timeout=3, check=False).stdout.strip()
-    except (OSError, subprocess.TimeoutExpired):
+                                timeout=20, check=False).stdout.strip()
+    except OSError:
         return False
     match = re.search(r'(\d+)\.(\d+)', output)
     return bool(match and tuple(map(int, match.groups())) >= (min_major, min_minor))
+
+
+def _has_runtime(cmd: str, major: int, minor: int = 0) -> bool:
+    try:
+        return _version_ok(cmd, major, minor)
+    except subprocess.TimeoutExpired:
+        # Installed but slow to answer (busy tablet): yt-dlp does its own check.
+        return True  # not cached: lru_cache stores results, never exceptions
 
 
 def runtime_args(provider: str) -> list[str]:
@@ -122,9 +130,9 @@ def runtime_args(provider: str) -> list[str]:
     if prefer not in ('auto', 'node', 'deno'):
         LOG.warning('Ignoring invalid MUSIC_JS_RUNTIME setting')
         prefer = 'auto'
-    if prefer in ('auto', 'deno') and _version_ok('deno', 2, 3):
+    if prefer in ('auto', 'deno') and _has_runtime('deno', 2, 3):
         return []  # Deno is enabled by default in yt-dlp.
-    if prefer in ('auto', 'node') and _version_ok('node', 22):
+    if prefer in ('auto', 'node') and _has_runtime('node', 22):
         return ['--js-runtimes', 'node']
     return []
 
@@ -147,16 +155,6 @@ def _kill(proc):
     except (ProcessLookupError, PermissionError):
         try: proc.kill()
         except ProcessLookupError: pass
-
-
-def _cleanup_retry(cwd: Path | None):
-    """Discard partial files from a failed transfer, not any other user data."""
-    if not cwd:
-        return
-    path = Path(cwd)
-    for item in path.iterdir():
-        if item.is_file() and (item.name.startswith('voice.') or item.name.startswith('track.')):
-            item.unlink(missing_ok=True)
 
 
 async def reliable_command(args: list[str], *, timeout: int, cwd: Path | None = None) -> bytes:
@@ -198,8 +196,8 @@ async def reliable_command(args: list[str], *, timeout: int, cwd: Path | None = 
             await proc.communicate()
             error = MusicProviderError('TIMEOUT', 'Music provider did not respond within the time limit. Try later.')
             # A lookup that ran out of time is slow, not broken: starting over loses the work done.
+            # A download keeps its partial file: the second attempt continues it.
             if attempt + 1 < attempts and not metadata_lookup:
-                _cleanup_retry(cwd)
                 await asyncio.sleep(0.8)
                 continue
             LOG.warning('MG_LATENCY_62728_MUSIC metadata=%s timeout_sec=%.2f provider=%s',
@@ -218,7 +216,6 @@ async def reliable_command(args: list[str], *, timeout: int, cwd: Path | None = 
             _PROVIDER_COOLDOWNS[provider] = time.monotonic() + _BLOCK_SECONDS[failure.code]
         if not failure.retryable or attempt + 1 >= attempts:
             raise failure
-        _cleanup_retry(cwd)
         await asyncio.sleep(0.8 + random.random() * 0.6)
     raise MusicProviderError('SOURCE_ERROR', 'Music provider did not complete the request.')
 

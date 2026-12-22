@@ -76,7 +76,7 @@ def prepare_reliability(reliability):
             return values
         if _ejs_available() or not _version_supports_ejs():
             return values
-        if not (reliability._version_ok('deno', 2, 3) or reliability._version_ok('node', 22)):
+        if not (reliability._has_runtime('deno', 2, 3) or reliability._has_runtime('node', 22)):
             return values
         if '--remote-components' in values:
             return values

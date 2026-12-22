@@ -11,7 +11,8 @@ beautifulsoup4>=4.12,<5
 langdetect==1.0.9
 
 # Recommended video search backend; requires separately installed FFmpeg.
-yt-dlp>=2025.1.1
+# [default] brings the matching yt-dlp-ejs scripts YouTube needs.
+yt-dlp[default]>=2025.11.12
 
 # Album-cover generation and embedded ID3 metadata for music playback.
 Pillow>=11,<13

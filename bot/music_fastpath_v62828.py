@@ -161,7 +161,7 @@ async def _detailed(url, requester, max_duration, seconds):
     safe=_canonical(url)
     data=await _call([
         '--ignore-config','--no-playlist','--no-warnings','--dump-single-json',
-        '--skip-download','--socket-timeout','7','--retries','0','--',safe],seconds)
+        '--skip-download','--socket-timeout','20','--retries','1','--',safe],seconds)
     rows=_flat_list(data)
     if not rows:
         raise MusicError("the source didn't return the track details\n\ntry another link")
@@ -173,19 +173,23 @@ async def _detailed(url, requester, max_duration, seconds):
     raise MusicError(f'that one is too long\n\nmax is {max_duration//60}m per track')
 
 
-async def _fast_lookup(query, requester, max_duration):
+async def _fast_lookup(query, requester, max_duration, web=None):
     from .music_media import MusicError,source_query
     source=source_query(query)
-    if not source.startswith('ytsearch1:'):
+    if not source.startswith('ytsearch'):
+        from .music_links import describe
+        track=await describe(web,source,requester)
+        if track is not None:
+            return track
         return await _detailed(source,requester,max_duration,
-                               _number('MG_PLAY_URL_TIMEOUT',40,10,90))
+                               _number('MG_PLAY_URL_TIMEOUT',75,10,90))
 
     name=query.strip()
-    deadline=time.monotonic()+_number('MG_PLAY_NAME_BUDGET',24,14,40)
+    deadline=time.monotonic()+_number('MG_PLAY_NAME_BUDGET',75,14,90)
     reasons=[]
     for provider,search_str,cap in (
-        ('YouTube','ytsearch5:'+name,10),
-        ('SoundCloud','scsearch5:'+name,9),
+        ('YouTube','ytsearch5:'+name,40),
+        ('SoundCloud','scsearch5:'+name,40),
     ):
         remaining=deadline-time.monotonic()
         if remaining<2.0:
@@ -193,7 +197,7 @@ async def _fast_lookup(query, requester, max_duration):
         try:
             raw=await _call([
                 '--ignore-config','--flat-playlist','--no-warnings',
-                '--dump-single-json','--skip-download','--socket-timeout','6',
+                '--dump-single-json','--skip-download','--socket-timeout','15',
                 '--retries','0','--',search_str],min(cap,remaining-0.5))
             candidates=_rank(_flat_list(raw),name,provider)
             # Accept known-duration flat results without any second request.
@@ -208,7 +212,7 @@ async def _fast_lookup(query, requester, max_duration):
                 if remaining < 4.0:
                     break
                 try:
-                    track=await _detailed(url,requester,max_duration,min(8,remaining-0.5))
+                    track=await _detailed(url,requester,max_duration,min(40,remaining-0.5))
                     LOG.info('MG29 SEARCH | provider=%s | detailed=1',provider)
                     return track
                 except asyncio.CancelledError:
@@ -277,9 +281,11 @@ def _find_cache(root,key,max_bytes):
     return None
 
 
-async def _verify(path):
+async def _verify(path,track):
     from .call_media import probe_media
+    from .music_media import learn_duration
     data=await probe_media(path)
+    learn_duration(track,data)
     return any(x.get('codec_type')=='audio' for x in data.get('streams',[]))
 
 
@@ -298,12 +304,12 @@ def install():
 
     async def lookup(self,query,requester=0):
         key=source_query(query)
-        cache_key=key.casefold() if key.startswith('ytsearch1:') else key
+        cache_key=key.casefold() if key.startswith('ytsearch') else key
         now=time.monotonic()
         value=cache.get(cache_key)
         if value and value[0]>now:
             cache.move_to_end(cache_key)
-            if 1<=value[1].duration<=self.max_duration:
+            if 0<=value[1].duration<=self.max_duration:
                 return replace(value[1],requester=requester)
         if value:
             cache.pop(cache_key,None)
@@ -312,8 +318,8 @@ def install():
             if job is None:
                 async def resolve():
                     async with sem:
-                        item=await _fast_lookup(query,0,self.max_duration)
-                    if not 1<=item.duration<=self.max_duration:
+                        item=await _fast_lookup(query,0,self.max_duration,getattr(self,'web',None))
+                    if not 0<=item.duration<=self.max_duration:  # 0: learned from the file
                         raise MusicError('track outside configured duration limit')
                     cache[cache_key]=(time.monotonic()+300,item)
                     cache.move_to_end(cache_key)
@@ -351,7 +357,7 @@ def install():
                 folder.mkdir(parents=True,exist_ok=True)
                 try:
                     await asyncio.to_thread(shutil.copyfile,saved,target)
-                    if await _verify(target):
+                    if await _verify(target,track):
                         LOG.info('MG28 AUDIO CACHE | hit | extension=%s',saved.suffix)
                         return target
                 except asyncio.CancelledError:

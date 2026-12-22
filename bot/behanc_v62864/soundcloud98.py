@@ -79,8 +79,8 @@ async def resolve_shortlink(raw: str) -> str:
     import httpx
     current=raw
     try:
-        async with asyncio.timeout(8.5):
-            async with httpx.AsyncClient(timeout=httpx.Timeout(5.0,connect=3.0),
+        async with asyncio.timeout(30):
+            async with httpx.AsyncClient(timeout=httpx.Timeout(15.0,connect=12.0),
                                          follow_redirects=False,trust_env=True) as client:
                 for _ in range(5):
                     destination=canonical_target(current)
