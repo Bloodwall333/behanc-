@@ -172,9 +172,9 @@ async def reliable_command(args: list[str], *, timeout: int, cwd: Path | None = 
     metadata_lookup = '--dump-single-json' in args
     if metadata_lookup:
         try:
-            metadata_budget = int(os.getenv('MG_MUSIC_METADATA_TIMEOUT', '15'))
+            metadata_budget = int(os.getenv('MG_MUSIC_METADATA_TIMEOUT', '90'))
         except ValueError:
-            metadata_budget = 15
+            metadata_budget = 90
         # Callers' own deadlines win; the env value is only a ceiling.
         timeout = max(8, min(int(timeout), metadata_budget))
     attempts = 2
@@ -197,7 +197,8 @@ async def reliable_command(args: list[str], *, timeout: int, cwd: Path | None = 
             _kill(proc)
             await proc.communicate()
             error = MusicProviderError('TIMEOUT', 'Music provider did not respond within the time limit. Try later.')
-            if attempt + 1 < attempts:
+            # A lookup that ran out of time is slow, not broken: starting over loses the work done.
+            if attempt + 1 < attempts and not metadata_lookup:
                 _cleanup_retry(cwd)
                 await asyncio.sleep(0.8)
                 continue
