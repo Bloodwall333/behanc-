@@ -2,6 +2,7 @@
 
 ## 8.2 · permissões de staff, /cw e /qw
 
+- Causa do "/m pede staff" para quem recebeu /g mute: uma trava antiga barrava quem tem a tag de reputação (admin só no nome) antes de a permissão ser lida. Corrigido, inclusive nos botões; botões de jogos, quiz e /screen também voltaram para essas pessoas.
 - Uma regra só decide quem pode moderar (bot/moderation_rights.py), usada pelos comandos, pelos botões e pela trava de banimento. /k era recusado para todo mundo, até para o dono; agora vale para o dono, o criador, admins com "banir usuários" e quem recebeu /g ban. /g mute nunca libera banimento.
 - /g aceita mute, ban, warn, delete e staff (todos), em qualquer ordem e vários de uma vez. /warn, /unwarn e /warnings valem para quem recebeu a permissão. /ung vale na hora.
 - Novos: /mute, /ban (iguais a /m e /k), /unmute, /unban e /kick. A recusa diz qual permissão falta e como o dono dá.

@@ -23,6 +23,10 @@ NATIVE = {'mute': 'can_restrict_members', 'ban': 'can_restrict_members', 'warn':
 # Warning is the mildest tool: whoever may mute or ban may also warn.
 COVERED_BY = {'mute': ('mute',), 'ban': ('ban',), 'warn': ('warn', 'mute', 'ban'), 'delete': ('delete',)}
 BOT_NEEDS = {'can_restrict_members': 'ban users', 'can_delete_messages': 'delete messages'}
+# These commands ask Rights themselves and explain a refusal. Older gates that only know
+# Telegram administrators must let them through, or a /g right is refused before it is read.
+SELF_CHECKED = frozenset({'k', 'ban', 'kick', 'unban', 'm', 'mute', 'unmute', 'rm', 'warn', 'unwarn', 'warnings',
+                          'g', 'ung', 'mod', 'z'})
 ADMIN = ('administrator', 'creator', 'owner')
 CREATOR = ('creator', 'owner')
 

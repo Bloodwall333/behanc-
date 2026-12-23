@@ -131,7 +131,7 @@ async def test_a_service_that_keeps_failing_rests_and_comes_back():
 async def test_reputation_tag_holders_keep_the_member_commands():
     from bot.behanc_v62864.runtime import PUBLIC, Runtime
     from telegram.ext import ApplicationHandlerStop
-    assert {'gc', 'stats', 'streak', 'chess', 'css'} <= PUBLIC and not {'rules', 'warn', 'delc'} & PUBLIC
+    assert {'gc', 'stats', 'streak', 'chess', 'css'} <= PUBLIC and not {'rules', 'delc'} & PUBLIC
     said, asked = [], []
 
     async def get_chat_member(chat, uid):
@@ -200,3 +200,14 @@ async def test_call_time_waits_out_a_flood():
     e.client, e._call_members = NS(is_connected=True), members
     assert (await e._mg55_participants())[1] == 'FloodWait'
     assert (await e._mg55_participants()) == (None, 'flood_wait') and len(calls) == 1
+
+
+async def test_a_delegate_is_never_told_the_command_is_for_admins():
+    assert await settle(guard(names=('m', 'ban')), '/m') == []
+
+
+async def test_notices_leave_room_for_real_answers():
+    import time
+    g = guard()
+    told = [bool(await settle(g, '/w', uid=uid, before=time.monotonic())) for uid in range(10, 20)]
+    assert sum(told) == answers.NOTICES_PER_MINUTE

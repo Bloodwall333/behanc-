@@ -36,6 +36,7 @@ case "${1:-start}" in
     trap 'exit 0' INT TERM
     mkdir -p "$ROOT/logs"
     rm -f -- "$STOP_FLAG"
+    printf '%s' "$$" > "$ROOT/logs/.launcher"
     [[ -t 1 ]] && printf '\033[2J\033[3J\033[H'   # tela limpa uma vez; depois de um religar o log anterior fica visível
     failures=0
     while true; do
@@ -57,6 +58,10 @@ case "${1:-start}" in
       (( delay > 60 )) && delay=60
       printf '\033[97m›  Behanc parou (código %s) · religando em %ss\033[0m\n' "$code" "$delay"
       sleep "$delay"
+      # `behanc stop` during the wait, or a newer launcher after `behanc restart`:
+      # waking up here would start a second bot next to it.
+      if [[ "$(cat "$ROOT/logs/.launcher" 2>/dev/null)" != "$$" ]]; then exit 0; fi
+      if [[ -e "$STOP_FLAG" ]]; then rm -f -- "$STOP_FLAG"; exit 0; fi
     done ;;
   restart)
     "$0" stop >/dev/null 2>&1 || true

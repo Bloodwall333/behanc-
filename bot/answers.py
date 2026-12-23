@@ -24,6 +24,7 @@ _hidden: ContextVar = ContextVar('behanc_answer_hidden', default=False)
 MAX_AGE = 120        # a command older than this came from the offline backlog
 RECENT = {'ship': 31, 'integrity': 61}   # shared cooldowns longer than the usual 15 s
 NOTICE_GAP = 8
+NOTICES_PER_MINUTE = 4   # per group: they share the 18 messages a minute with the real answers
 
 # One picture or prompt per group and cooldown: silence here means "just posted".
 COOLDOWN = frozenset({'w', 'd', 'gc', 'messages', 'im', 'actv', 'msg', 'who', 'meow', 'ship', 'cw', 'qw', 'css',
@@ -155,6 +156,8 @@ class Answers:
         now, key = time.monotonic(), (chat.id, user.id, name)
         if now - self.told.get(key, -1e9) < NOTICE_GAP:
             return
+        if sum(now - at < 60 for (where, *_), at in self.told.items() if where == chat.id) >= NOTICES_PER_MINUTE:
+            return
         self.told.pop(key, None)
         self.told[key] = now
         self._trim(self.told, 512)
@@ -166,8 +169,11 @@ class Answers:
     async def reason(self, update, name, last):
         from .behanc_v62862.capabilities import ADMIN, is_admin
         from .handlers import OWNER_ID
+        from .moderation_rights import SELF_CHECKED
         from .ui.commands import COMMANDS
         chat, user = update.effective_chat, update.effective_user
+        if name in SELF_CHECKED:   # refused seconds ago with the real reason; a /g right needs no admin
+            return None
         owner = user.id == OWNER_ID
         row = next((c for c in COMMANDS if c.name == name), None)
         if not owner and (name in PRIVATE_TOOLS or (row and row.category == 'Owner')):

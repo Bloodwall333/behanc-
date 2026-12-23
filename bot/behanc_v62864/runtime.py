@@ -28,6 +28,7 @@ DESCS = {
     'remove':'remove a pending track',
     'q':'create a green glass quote card',
 }
+from ..moderation_rights import SELF_CHECKED
 from ..ui.commands import COMMANDS as _COMMANDS
 REMOVED = frozenset({'np','song','cover','fav','favs','unfav','replay',
                      'afk','reps','repboard'})
@@ -67,7 +68,7 @@ PUBLIC = frozenset({
 # moderation_rights decides these: a badge-only administrator has no Telegram right to
 # ban or delete, so only a /g right lets them through. Refusing them here made
 # "/g mute" worthless for everyone who carries the reputation tag.
-BY_RIGHTS = frozenset({'m','mute','unmute','k','ban','unban','kick','rm','warn','unwarn','warnings'})
+BY_RIGHTS = SELF_CHECKED
 # Buttons whose handler checks the presser itself or that any member may press.
 SAFE_BUTTONS = ('b64s:','b95:','mgmod:','g:','qc:','bw87:','bc75:s:','mg20:','mg29:','via:','bpc28:','sc:','mb:')
 
@@ -180,7 +181,7 @@ class Runtime:
         name = self.r.command_name(update)
         if name in REMOVED and (getattr(update.effective_message,'text','') or '').startswith('/'):
             raise ApplicationHandlerStop
-        if name.lstrip('.') in BY_RIGHTS:
+        if update.callback_query is None and name.lstrip('.') in BY_RIGHTS:
             return
         callback = update.callback_query
         managed = (chat.id,user.id) in self.rep.managed
