@@ -22,13 +22,15 @@ LOG = logging.getLogger('behanc.answers')
 _mark: ContextVar = ContextVar('behanc_answer_mark', default=None)
 _hidden: ContextVar = ContextVar('behanc_answer_hidden', default=False)
 MAX_AGE = 120        # a command older than this came from the offline backlog
-RECENT = 40          # the longest shared cooldown is /ship: 2 per 30 s
+RECENT = {'ship': 31, 'integrity': 61}   # shared cooldowns longer than the usual 15 s
 NOTICE_GAP = 8
 
 # One picture or prompt per group and cooldown: silence here means "just posted".
 COOLDOWN = frozenset({'w', 'd', 'gc', 'messages', 'im', 'actv', 'msg', 'who', 'meow', 'ship', 'cw', 'qw', 'css',
                       'truth', 'dare', 'wyr', 'nhie', 'icebreaker', 'find', 'tap', 'countcheck', 'integrity',
                       'log', 'quiz', 'quizeasy', 'quizmed', 'quizmedium', 'quizhard'})
+# Cards drawn inside their own handler: silence without a cooldown is a failure.
+CARDS = frozenset({'w', 'd', 'gc', 'messages', 'im', 'actv', 'msg', 'cw', 'qw', 'css', 'ship', 'who', 'meow'})
 # Owner tools that ignore strangers on purpose; /help never shows them to anyone else.
 PRIVATE_TOOLS = frozenset({'clear', 'log', 'logs', 'errors', 'erros', 'beconfig', 'p', 'z'})
 
@@ -180,10 +182,10 @@ class Answers:
             return '/beconfig only works in our private chat'
         if restricted and not owner and not is_admin(await self.app.bot.get_chat_member(chat.id, user.id)):
             return f'/{name} is for admins only'
-        if name in COOLDOWN and last is not None and time.monotonic() - last < RECENT:
+        if name in COOLDOWN and last is not None and time.monotonic() - last < RECENT.get(name, 15):
             return f'easy... /{name} was just used here, wait a few secs'
         LOG.warning('SILENT COMMAND | /%s ended without an answer', name)
-        return None
+        return f"couldn't make /{name} this time, try again in a bit" if name in CARDS else None
 
 
 def install(app, service):

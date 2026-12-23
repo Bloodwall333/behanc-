@@ -54,6 +54,10 @@ async def test_known_reasons_are_told_once():
     assert await settle(g, '/w', shown=True, uid=6) == []
 
 
+async def test_a_failed_card_says_so():
+    assert await settle(guard(), '/w') == ["couldn't make /w this time, try again in a bit"]
+
+
 async def test_unknown_reasons_and_strangers_stay_quiet():
     g = guard()
     assert await settle(g, '/find') == []                      # logged as SILENT COMMAND, no invented reason
