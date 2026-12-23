@@ -28,6 +28,7 @@ DESCS = {
     'remove':'remove a pending track',
     'q':'create a green glass quote card',
 }
+from ..ui.commands import COMMANDS as _COMMANDS
 REMOVED = frozenset({'np','song','cover','fav','favs','unfav','replay',
                      'afk','reps','repboard'})
 REMOVED = REMOVED | frozenset({'doc', 'search'})  # Remove only these two commands
@@ -56,6 +57,11 @@ PUBLIC = frozenset({
     'callhealth','download','trs','translate','ocr','transcribe','transcription',
     'pick','vote','riddle','ttt','coin','cf','news','f','quote','philosophy',
     *DESCS,
+    # Everything /help offers to members. Without it people whose reputation tag
+    # makes them a badge-only administrator were refused /gc, /stats, /streak...,
+    # and everyone else waited for one more getChatMember before the command ran.
+    # /rules and /note also edit for administrators, so they keep the check.
+    *(c.name for c in _COMMANDS if not c.admin and c.name not in ('rules','note')),
 }) - {'reppolicy','remove'}
 
 

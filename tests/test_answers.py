@@ -126,3 +126,32 @@ async def test_a_service_that_keeps_failing_rests_and_comes_back():
     assert len(calls) == 5 and sup.states['cleanup']['status'] == 'running'
     task.cancel()
     await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_reputation_tag_holders_keep_the_member_commands():
+    from bot.behanc_v62864.runtime import PUBLIC, Runtime
+    from telegram.ext import ApplicationHandlerStop
+    assert {'gc', 'stats', 'streak', 'chess', 'css'} <= PUBLIC and not {'rules', 'warn', 'delc'} & PUBLIC
+    said, asked = [], []
+
+    async def get_chat_member(chat, uid):
+        asked.append(uid)
+        return NS(status='member')
+
+    async def say(update, text):
+        said.append(text)
+    names = {'gc': [], 'warn': []}
+    r = Runtime.__new__(Runtime)
+    r.r = NS(allowed=lambda cid: True, command_name=lambda u: u.effective_message.text[1:], owner=1,
+             app=NS(handlers={0: [NS(commands=frozenset(names))]}), bot=NS(get_chat_member=get_chat_member))
+    r.rep, r.ready, r.say = NS(managed={(-1, 5)}), True, say
+
+    def up(text, uid):
+        return NS(effective_chat=NS(id=-1, type='supergroup'), effective_user=NS(id=uid), callback_query=None,
+                  effective_message=NS(text=text))
+    await r.guard(up('/gc', 5), None)          # tag holder: allowed
+    await r.guard(up('/gc', 6), None)
+    assert not said and not asked              # and nobody waits for Telegram
+    with pytest.raises(ApplicationHandlerStop):
+        await r.guard(up('/warn', 5), None)
+    assert said

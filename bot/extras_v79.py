@@ -63,7 +63,7 @@ async def _record(service, chat_id, track):
         if uid:
             await _check(service, None, chat_id, uid)
     except Exception as exc:
-        LOG.debug('music play not recorded: %s', type(exc).__name__)
+        LOG.warning('/topmusic: a play was not recorded: %s', type(exc).__name__)
 
 
 async def badge_data(db, chat_id, uid):
@@ -237,7 +237,7 @@ def install(app, service):
         try:
             await _check(service, context.bot, chat.id, user.id, user.first_name)
         except Exception as exc:
-            LOG.debug('badge check skipped: %s', type(exc).__name__)
+            LOG.info('badge check skipped: %s', type(exc).__name__)
 
     for name, fn in (('achievements', achievements), ('topmusic', topmusic), ('onthisday', onthisday)):
         app.add_handler(CommandHandler(name, fn))
