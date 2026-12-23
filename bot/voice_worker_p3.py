@@ -424,12 +424,17 @@ class NativeEngine:
         """(records, reason) for the call-time ranking; records is None when unknown."""
         if self.client is None or not getattr(self.client, 'is_connected', False):
             return None, 'offline'
+        if time.monotonic() < getattr(self, '_members_flood_until', 0):
+            return None, 'flood_wait'
         try:
             found = await self._call_members()
         except asyncio.CancelledError:
             raise
         except Exception as exc:
             self._mg20_call_cache = None
+            wait = getattr(exc, 'value', None)
+            if type(exc).__name__.startswith('FloodWait') and isinstance(wait, (int, float)):
+                self._members_flood_until = time.monotonic() + wait + 5   # asking again only prolongs it
             return None, type(exc).__name__[:50]
         if found.get('reason') == 'no_call':
             return [], 'no_call'

@@ -213,3 +213,14 @@ def test_warn_uses_the_same_rule(ext, uid, ok):
     else:
         with pytest.raises(PublicError, match='/g warn @x'):
             asyncio.run(call)
+
+
+async def test_username_dropped_and_ex_staff_buttons(ext):
+    from bot.moderation_rights import Denied
+    ext.s.bot.names[VICTIM] = None                       # dropped the name; someone else may own it now
+    with pytest.raises(ValueError):
+        await ext._same_username(CHAT, VICTIM, 'user109')
+    press = NS(effective_chat=NS(id=CHAT), effective_user=NS(id=BANNED, username='x'), callback_query=NS())
+    ext.set_delegation(CHAT, BANNED, 'mute', CREATOR)
+    with pytest.raises(Denied):
+        await ext.rights.require(press, 'mute')

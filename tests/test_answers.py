@@ -140,7 +140,7 @@ async def test_reputation_tag_holders_keep_the_member_commands():
 
     async def say(update, text):
         said.append(text)
-    names = {'gc': [], 'warn': []}
+    names = {'gc': [], 'delc': []}
     r = Runtime.__new__(Runtime)
     r.r = NS(allowed=lambda cid: True, command_name=lambda u: u.effective_message.text[1:], owner=1,
              app=NS(handlers={0: [NS(commands=frozenset(names))]}), bot=NS(get_chat_member=get_chat_member))
@@ -153,5 +153,50 @@ async def test_reputation_tag_holders_keep_the_member_commands():
     await r.guard(up('/gc', 6), None)
     assert not said and not asked              # and nobody waits for Telegram
     with pytest.raises(ApplicationHandlerStop):
-        await r.guard(up('/warn', 5), None)
+        await r.guard(up('/delc', 5), None)
     assert said
+
+
+async def test_reputation_tag_does_not_cancel_a_mute_grant():
+    """/g mute, then /m: "this action requires a staff administrator" (the owner's report)."""
+    from bot.behanc_v62864.runtime import Runtime
+    from telegram.ext import ApplicationHandlerStop
+    said, alerts = [], []
+
+    async def say(update, text):
+        said.append(text)
+
+    async def answer(text='', **kw):
+        alerts.append(text)
+    r = Runtime.__new__(Runtime)
+    r.r = NS(allowed=lambda cid: True, command_name=lambda u: u.effective_message.text.lstrip('/'), owner=1,
+             app=NS(handlers={0: [NS(commands=frozenset({'m', '.m', 'k', 'delc'}))]}))
+    r.rep, r.ready, r.say = NS(managed={(-1, 5)}), True, say
+
+    def up(text='', data=None):
+        return NS(effective_chat=NS(id=-1, type='supergroup'), effective_user=NS(id=5),
+                  effective_message=NS(text=text), callback_query=NS(data=data, answer=answer) if data else None)
+    for text in ('/m', '.m', '/k'):
+        await r.guard(up(text), None)
+    for data in ('mgmod:unmute:9', 'g:abc:0'):
+        await r.guard(up(data=data), None)
+    assert not said and not alerts
+    for bad in (up('/delc'), up(data='c:-1:3:enabled:1')):
+        with pytest.raises(ApplicationHandlerStop):
+            await r.guard(bad, None)
+
+
+async def test_call_time_waits_out_a_flood():
+    from bot.voice_worker_p3 import NativeEngine
+    calls = []
+
+    class FloodWait(Exception):
+        value = 300
+
+    async def members():
+        calls.append(1)
+        raise FloodWait
+    e = NativeEngine.__new__(NativeEngine)
+    e.client, e._call_members = NS(is_connected=True), members
+    assert (await e._mg55_participants())[1] == 'FloodWait'
+    assert (await e._mg55_participants()) == (None, 'flood_wait') and len(calls) == 1

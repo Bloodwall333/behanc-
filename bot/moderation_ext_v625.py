@@ -434,7 +434,7 @@ class ModerationExtension:
         except BadRequest:
             return
         now = getattr(user, 'username', None)
-        if now and now.lower() != username.lower():
+        if (now or '').lower() != username.lower():  # also when they dropped it and someone else took it
             self.save_user(chat_id, user)
             raise ValueError("that @username changed hands\n\nreply to one of their messages instead")
 

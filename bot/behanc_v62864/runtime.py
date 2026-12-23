@@ -64,6 +64,13 @@ PUBLIC = frozenset({
     *(c.name for c in _COMMANDS if not c.admin and c.name not in ('rules','note')),
 }) - {'reppolicy','remove'}
 
+# moderation_rights decides these: a badge-only administrator has no Telegram right to
+# ban or delete, so only a /g right lets them through. Refusing them here made
+# "/g mute" worthless for everyone who carries the reputation tag.
+BY_RIGHTS = frozenset({'m','mute','unmute','k','ban','unban','kick','rm','warn','unwarn','warnings'})
+# Buttons whose handler checks the presser itself or that any member may press.
+SAFE_BUTTONS = ('b64s:','b95:','mgmod:','g:','qc:','bw87:','bc75:s:','mg20:','mg29:','via:','bpc28:','sc:','mb:')
+
 
 def duration(n):
     return str(int(n)//60)+':'+str(int(n)%60).zfill(2) if n else '?'
@@ -173,15 +180,17 @@ class Runtime:
         name = self.r.command_name(update)
         if name in REMOVED and (getattr(update.effective_message,'text','') or '').startswith('/'):
             raise ApplicationHandlerStop
+        if name.lstrip('.') in BY_RIGHTS:
+            return
         callback = update.callback_query
         managed = (chat.id,user.id) in self.rep.managed
-        safe_choice = callback and str(callback.data).startswith(('b64s:','b95:'))
+        safe_choice = callback and str(callback.data).startswith(SAFE_BUTTONS)
         if not managed and ((name and name not in PUBLIC and name in registered(self.r.app)) or (callback and not safe_choice)):
             # A changed title or a pre-existing badge-only administrator must
             # not bypass old handlers that test only "is administrator".
             managed = minimal(await self.r.bot.get_chat_member(chat.id,user.id))
         if managed:
-            allowed_callback = callback and str(callback.data).startswith(('b64s:','b95:','home:help','bc75:h:','mghelp:'))
+            allowed_callback = callback and str(callback.data).startswith((*SAFE_BUTTONS,'home:help','bc75:h:','mghelp:'))
             if callback and not allowed_callback:
                 await callback.answer('this action requires a staff administrator', show_alert=True)
                 raise ApplicationHandlerStop

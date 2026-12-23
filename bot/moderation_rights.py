@@ -81,6 +81,10 @@ class Rights:
             raise Denied("u're posting as a group or channel, so i can't tell who u are\n\n"
                          'turn off anonymous and send it again')
         level = await self.level(chat.id, user.id, action)
+        if level == 'grant' and getattr(update, 'callback_query', None):
+            # Writing needs membership; pressing an old button in a public group does not.
+            if status_of(await self.bot.get_chat_member(chat.id, user.id)) in ('left', 'kicked', 'banned'):
+                level = None
         if level:
             return level
         if action == 'grant':
