@@ -27,8 +27,8 @@ Papéis: **membro** (qualquer pessoa do grupo), **admin** (administrador do grup
 | `/screen` | Broadcast video, a direct photo or an MP4 upload |
 | `/party` | Party challenges, choices, moods and vote-to-skip |
 | `/callhealth` | See current call owner and worker health |
-| `/cw` | Show persistent voice-call ranking card |
-| `/qw` | Show persistent quiz ranking card |
+| `/cw` | Time in calls: your card, `/cw @user`, or `/cw top` for the group |
+| `/qw` | Quiz score: your card, `/qw @user`, or `/qw top` for the group |
 | `/ship` | Generate a premium compatibility card for two known members |
 | `/v` | Show your or a member’s profile photo |
 
