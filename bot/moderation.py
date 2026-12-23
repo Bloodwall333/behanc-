@@ -5,7 +5,7 @@ import logging
 import random
 import time
 from telegram.error import BadRequest, Forbidden, NetworkError, RetryAfter, TelegramError, InvalidToken
-from .config import ARABIC
+from .config import MEDIA_NAMES
 
 LOG = logging.getLogger("media_guard.deletion")
 DELETE_DEADLINE_SECONDS = 48 * 3600 - 60  # Telegram limit with safety margin
@@ -25,24 +25,21 @@ def retry_delay(exc, attempts):
     return min(900,2 ** min(attempts+2,10)) + random.random()*2
 
 def deletion_report(rows):
-    """An Arabic deletion ledger with verified Telegram API outcomes only."""
-    parts = ["<b>تقرير حذف الوسائط</b>", f"المجموعة: <code>{rows[0]['chat_id']}</code>"]
+    """What the media timer deleted in one group, from confirmed Telegram answers only."""
     deleted = [row for row in rows if row["status"] == "deleted"]
-    parts.append(f"الرسائل المحذوفة بنجاح: <b>{len(deleted)}</b>")
-    for status, label in (("deleted", "معرّفات الرسائل المحذوفة"),
-                          ("missing", "رسائل غير موجودة ولم تحتسب كمحذوفة"),
-                          ("failed", "تعذّر الحذف ويرجى مراجعة الصلاحيات")):
+    parts = [f"deleted <b>{len(deleted)}</b> media"]
+    if deleted:
+        counts = Counter(row["media_type"] for row in deleted)
+        parts.append(", ".join(f"{MEDIA_NAMES.get(kind, kind)} {amount}" for kind, amount in counts.items()))
+    for status, label in (("missing", "already gone"),
+                          ("failed", "couldn't delete, check my admin rights")):
         selected = [row for row in rows if row["status"] == status]
         if selected:
             ids = ", ".join(str(row["message_id"]) for row in selected)
             parts.append(f"{label} ({len(selected)}):\n<code>{ids}</code>")
-    if deleted:
-        counts = Counter(row["media_type"] for row in deleted)
-        parts.append(" | ".join(f"{ARABIC.get(kind,kind)}: {amount}" for kind, amount in counts.items()))
     topics = sorted({row["thread_id"] for row in rows if row.get("thread_id")})
     if topics:
-        parts.append("الموضوعات: " + ", ".join(map(str, topics)))
-    parts.append(time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()))
+        parts.append("topics " + ", ".join(map(str, topics)))
     return "\n\n".join(parts)
 
 class Moderation:

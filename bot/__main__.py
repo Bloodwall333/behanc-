@@ -111,7 +111,8 @@ async def run(cfg):
     _install_glyphs()
     # Same transport limits as before, plus the getChatMember cache (fastbot.py).
     from .fastbot import build_bot, install_invalidation
-    app = (Application.builder().bot(build_bot(cfg.token, ResponsiveLimiter()))
+    from .answers import AnsweringApplication, install as _install_answers
+    app = (Application.builder().application_class(AnsweringApplication).bot(build_bot(cfg.token, ResponsiveLimiter()))
            .concurrent_updates(bounded_env('MG_CONCURRENT_UPDATES', 24, 4, 48))
            .build())
     install_invalidation(app)
@@ -309,6 +310,7 @@ async def run(cfg):
     _behanc_erros_install(app, service)
     from .silent_core.command_intent import restore_dots as _restore_dots
     _restore_dots(app)
+    _install_answers(app, service)  # a command never ends in silence
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     def stop_by(sig):

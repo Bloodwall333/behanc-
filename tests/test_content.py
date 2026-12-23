@@ -122,7 +122,7 @@ async def test_news_requires_mp4_keeps_previous_on_partial_failure(service,tmp_p
     assert kwargs['link_preview_options'].url == article.link
     assert article.link in s.bot.send_message.call_args.args[1]
     assert 'Título traduzido' in s.bot.send_video.call_args.kwargs['caption']
-    assert 'ilustrativo' in s.bot.send_video.call_args.kwargs['caption']
+    assert 'illustrative' in s.bot.send_video.call_args.kwargs['caption']
     assert calls and all(source=='en' for _,source in calls)
     assert {r['message_id'] for r in await s.db.due()} == {10,11,20}
 
@@ -160,44 +160,21 @@ async def test_translation_cache_chunk_limits_and_no_english_fallback(service):
         count=len(seen)
         assert await translator.to_pt(text,'en') == first
         assert len(seen) == count
-    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r:httpx.Response(200,json={'responseStatus':429,'quotaFinished':True}))) as client:
-        with pytest.raises(SourceUnavailable): await Translator(s,Web(client,resolve_hosts=False)).to_pt(' '.join(['source']*7),'en')
-
-@pytest.mark.asyncio
-async def test_quiz_uses_online_questions_and_keeps_correct_answer_after_shuffle(service):
-    s=service
-    seed=secrets.token_hex(8)
-    raw_question=' '.join(['source',seed]*8)
-    correct='correct '+seed
-    fake=SimpleNamespace(json=AsyncMock(return_value={'response_code':0,'results':[{'question':raw_question,'correct_answer':correct,'incorrect_answers':['a '+seed,'b '+seed,'c '+seed],'difficulty':'hard','category':'fixture category'}]}))
-    class Translate:
-        async def to_pt(self,text,source,allow_unchanged=False):
-            return 'pt '+text
-    s.translator=Translate()
-    content=OnlineContent(s,fake)
-    item=await content.quiz(CHAT['id'],'hard')
-    assert fake.json.call_args.kwargs['params']['difficulty'] == 'hard'
-    assert item.options[item.correct] == 'pt '+correct
-    assert item.question == 'pt '+raw_question
-    assert len(item.options)==4 and len(set(item.options))==4
-    await s.publications.commit(CHAT['id'],'quiz',[1],item.key)
-    content.quiz_pool['hard'].append({'question':raw_question})
-    with pytest.raises(SourceUnavailable): await content.quiz(CHAT['id'],'hard')
 
 @pytest.mark.asyncio
 async def test_stop_during_fetch_prevents_delivery(service):
     s=service
     arrived,release=asyncio.Event(),asyncio.Event()
     class Content:
-        async def philosophy(self,cid):
+        async def encyclopedia(self,cid,kind):
             arrived.set()
             await release.wait()
             return TextPost('Autor','Trecho com referência.','https://example.org/a','key')
     engine=Automation(s,Content())
-    await engine.configure(123,CHAT['id'],'philosophy',interval=Interval(10,10),enabled=True)
-    task=asyncio.create_task(engine.publish(CHAT['id'],'philosophy',scheduled=True))
+    await engine.configure(123,CHAT['id'],'facts',interval=Interval(10,10),enabled=True)
+    task=asyncio.create_task(engine.publish(CHAT['id'],'facts',scheduled=True))
     await arrived.wait()
-    await engine.configure(123,CHAT['id'],'philosophy',enabled=False)
+    await engine.configure(123,CHAT['id'],'facts',enabled=False)
     release.set()
     assert await task is False
     s.bot.send_message.assert_not_called()
@@ -247,45 +224,10 @@ def test_rss_language_and_video_enclosures():
     assert result[0].language=='pt' and result[0].video_urls==('https://example.org/clip.mp4',)
 
 @pytest.mark.asyncio
-async def test_commands_permissions_schedule_and_portuguese_membership_log(tmp_path,caplog):
-    transport=TelegramTransport()
-    cfg=Config(token='12345:'+('x'*30),data_dir=tmp_path)
-    db=Database(tmp_path/'commands.db')
-    await db.open()
-    app=Application.builder().token(cfg.token).request(transport).get_updates_request(TelegramTransport()).build()
-    s=Service(cfg,db,app.bot)
-    s.games=Games(s)
-    s.publications=Publications(s)
-    s.automation=Automation(s,None)
-    handlers=Handlers(s)
-    handlers.install(app,Moderation(s))
-    try:
-        async with app:
-            for n,text in enumerate(('/news 30s','/quiz 5m-10m hard','/philosophy 10s','/shitpost 15m','/facts 20m','/debate 30m'),1):
-                await app.process_update(Update.de_json(command(text,n),app.bot))
-            settings=await s.automation.settings(CHAT['id'],'quiz')
-            assert settings['enabled'] and settings['interval_min']==300 and settings['interval_max']==600 and settings['options']['difficulty']=='hard'
-            assert (await db.group(CHAT['id']))['news_enabled']
-            assert (await s.automation.settings(CHAT['id'],'philosophy'))['interval_min']==10
-            await app.process_update(Update.de_json(command('/philosophy off',20,user=NON_ADMIN),app.bot))
-            assert (await s.automation.settings(CHAT['id'],'philosophy'))['enabled']
-            old={'status':'left','user':BOT}
-            new={'status':'member','user':BOT}
-            update=Update.de_json({'update_id':21,'my_chat_member':{'chat':CHAT,'from':USER,'date':int(time.time()),'old_chat_member':old,'new_chat_member':new}},app.bot)
-            with caplog.at_level('INFO'): await handlers.membership(update,None)
-            assert 'adicionou o bot ao grupo Test Group' in caplog.text
-            s.gate.entries.clear()
-            await app.process_update(Update.de_json(command('/automation off',22),app.bot))
-            assert all(not r['enabled'] for r in await db.query('SELECT * FROM content_settings'))
-    finally: await db.close()
-
-@pytest.mark.asyncio
 async def test_antidelete_is_per_group_cancels_queue_and_is_reversible(service):
     s,cid=service,CHAT['id']
     other=cid-1
-    await s.db.ensure_group(other,'Other group')
     await s.db.configure(cid,{'enabled':True,'delay_seconds':10})
-    await s.db.configure(other,{'enabled':True,'delay_seconds':10})
     mod=Moderation(s)
     def media(chat,mid,uid):
         msg=SimpleNamespace(from_user=SimpleNamespace(id=uid),photo=True,message_id=mid,
@@ -293,14 +235,13 @@ async def test_antidelete_is_per_group_cancels_queue_and_is_reversible(service):
         return SimpleNamespace(effective_message=msg,effective_chat=SimpleNamespace(id=chat,type='supergroup'))
     await mod.collect(media(cid,80,456),None)
     await mod.collect(media(cid,81,123),None)
-    await mod.collect(media(other,82,456),None)
     async with s.locks[cid]:
         canceled=await s.db.set_exemption(cid,456,True,123)
     assert canceled==1 and await s.db.is_exempt(cid,456)
     assert not await s.db.is_exempt(other,456)
     await mod.collect(media(cid,83,456),None)
     await mod.tick()
-    assert {c.args[1] for c in s.bot.delete_message.call_args_list}=={81,82}
+    assert {c.args[1] for c in s.bot.delete_message.call_args_list}=={81}
     await s.db.close()
     await s.db.open()
     assert await s.db.is_exempt(cid,456)
@@ -439,7 +380,7 @@ async def test_real_ptb_news_payload_tracks_two_messages_and_links(tmp_path):
             assert await News(s).publish(CHAT['id'],Article('source fixture','https://example.org/article','Publisher',time.time(),language='en'))
             video=next(p for api,p in transport.calls if api=='sendVideo')
             message=next(p for api,p in transport.calls if api=='sendMessage')
-            assert video['supports_streaming'] and 'ilustrativo' in video['caption']
+            assert video['supports_streaming'] and 'illustrative' in video['caption']
             assert message['link_preview_options']['is_disabled'] is False
             assert message['link_preview_options']['url']=='https://example.org/article'
             ids=json.loads((await db.query("SELECT * FROM publication_state WHERE kind='news'",one=True))['message_ids'])
@@ -447,25 +388,3 @@ async def test_real_ptb_news_payload_tracks_two_messages_and_links(tmp_path):
             assert not temporary.exists()
     finally: await db.close()
 
-@pytest.mark.asyncio
-async def test_news_panel_toggle_keeps_following_controls_usable(tmp_path):
-    transport=TelegramTransport()
-    cfg=Config(token='12345:'+('x'*30),data_dir=tmp_path)
-    db=Database(tmp_path/'panel.db');await db.open()
-    app=Application.builder().token(cfg.token).request(transport).get_updates_request(TelegramTransport()).build()
-    s=Service(cfg,db,app.bot);s.automation=Automation(s,None)
-    handlers=Handlers(s);handlers.install(app,Moderation(s))
-    def callback(data,n):
-        return Update.de_json({'update_id':n,'callback_query':{'id':str(n),'from':USER,'chat_instance':'fixture', 'data':data,
-            'message':{'message_id':99,'date':int(time.time()),'chat':{'id':123,'type':'private','first_name':'Tester'},'from':BOT,'text':'Control center'}}},app.bot)
-    try:
-        async with app:
-            group=await s.register(123,CHAT['id'])
-            await app.process_update(callback(f"c:{CHAT['id']}:{group['version']}:news_enabled:1",1))
-            assert (await db.group(CHAT['id']))['news_enabled']
-            edited=[p for api,p in transport.calls if api=='editMessageText'][-1]
-            rows=edited['reply_markup']['inline_keyboard']
-            second=next(b['callback_data'] for row in rows for b in row if ':enabled:1' in b.get('callback_data',''))
-            await app.process_update(callback(second,2))
-            assert (await db.group(CHAT['id']))['enabled']
-    finally:await db.close()

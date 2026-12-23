@@ -16,6 +16,8 @@ import time
 from telegram.error import RetryAfter
 from telegram.ext import BaseRateLimiter
 
+from .. import answers
+
 interactive = ContextVar('behanc_interactive52', default=False)
 LOG = logging.getLogger('behanc.responsive83')
 
@@ -116,6 +118,17 @@ class ResponsiveLimiter(BaseRateLimiter):
             mapping[key] = Window(count, period, self.clock, self.sleep)
         return mapping[key]
 
+    def free(self, chat_id):
+        """True when a message to this chat would leave now and leave room for more."""
+        now = self.clock()
+        for mapping, key, keep in ((self.groups, chat_id, 6), (self.chats, (chat_id, 'publish'), 1)):
+            window = mapping.get(key)
+            if window is not None:
+                used = sum(n for at, n in window.used if at > now - window.period)
+                if used + keep >= window.maximum:
+                    return False
+        return True
+
     @staticmethod
     def endpoint_name(endpoint):
         return str(endpoint).lower().replace('_', '')
@@ -193,9 +206,11 @@ class ResponsiveLimiter(BaseRateLimiter):
                 if not interactive.get():
                     await self.window(self.background, cid, 14, 60).acquire(cost)
                 await self.window(self.groups, cid, 18, 60).acquire(cost)
-            # One API publication request/s/chat; album messages are already
+            # One API publication request/s/chat on average; album messages are already
             # individually counted in the minute window above.
-            await self.window(self.chats, (cid, 'publish'), 1, 1).acquire()
+            # Three in three seconds: same average, but a card no longer waits a
+            # full second behind the message sent right before it.
+            await self.window(self.chats, (cid, 'publish'), 3, 3).acquire()
         elif cid is not None and name.startswith('editmessage'):
             await self.window(self.chats, (cid, 'edit'), 1, 1).acquire()
         try:
@@ -207,11 +222,17 @@ class ResponsiveLimiter(BaseRateLimiter):
         self.wait_ms += max(0, self.clock() - started) * 1000
         self.requests += 1
         try:
-            return await callback(*args, **kwargs)
+            result = await callback(*args, **kwargs)
         except RetryAfter as exc:
             self.floods += 1
             self.observe_retry(endpoint, data, exc)
+            answers.note(endpoint, exc)
             raise
+        except Exception as exc:
+            answers.note(endpoint, exc)
+            raise
+        answers.note(endpoint)
+        return result
 
     def diagnostics(self):
         now = self.clock()

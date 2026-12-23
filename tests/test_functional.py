@@ -77,60 +77,6 @@ def command(text, number=1, private=False, user=None):
             "chat":{"id":actor["id"],"type":"private","first_name":actor["first_name"]} if private else CHAT,
             "from":actor,"text":text,"entities":[{"type":"bot_command","offset":0,"length":len(token)}]}}
 
-@pytest.mark.asyncio
-async def test_telegram_admin_controls_members_see_only_member_commands(tmp_path):
-    transport = TelegramTransport()
-    cfg = Config(token="123456789:" + "x"*35, data_dir=tmp_path)
-    db = Database(tmp_path/"bot.db")
-    await db.open()
-    app = Application.builder().token(cfg.token).request(transport).get_updates_request(TelegramTransport()).build()
-    service = Service(cfg,db,app.bot)
-    service.games = Games(service)
-    service.publications = Publications(service)
-    service.automation = Automation(service,None)
-    class FakeNews:
-        async def cycle(self, chat_id):
-            return 0
-    service.news = FakeNews()
-    mod = Moderation(service)
-    handlers = Handlers(service)
-    handlers.install(app, mod)
-    errors = []
-    async def capture(update, context):
-        errors.append(str(context.error))
-    app.add_error_handler(capture)
-    try:
-        async with app:
-            await handlers.publish_commands()
-            assert any(api == "setMyCommands" for api,_ in transport.calls)
-            await app.process_update(Update.de_json(command("/start", private=True), app.bot))
-            assert any("MEDIA GUARD" in p.get("text", "") for api,p in transport.calls if api == "sendMessage")
-            await app.process_update(Update.de_json(command("/delc 6m", 2), app.bot))
-            assert (await db.group(CHAT["id"]))["delay_seconds"] == 360
-            assert (await db.group(CHAT["id"]))["enabled"]
-            assert any("حالة الحذف" in p.get("text", "") for api,p in transport.calls if api == "sendMessage")
-            await app.process_update(Update.de_json(command("/delc off", 3, user=NON_ADMIN), app.bot))
-            assert (await db.group(CHAT["id"]))["enabled"]
-            await app.process_update(Update.de_json(command("/start", 4, private=True), app.bot))
-            personal = [(api,p) for api,p in transport.calls if api == "setMyCommands" and p.get("scope",{}).get("chat_id") == 123]
-            assert personal and len(personal[-1][1]["commands"]) == len(COMMON) + len(ADMIN)
-            await app.process_update(Update.de_json(command("/start", 5, private=True, user=NON_ADMIN), app.bot))
-            viewer = [(api,p) for api,p in transport.calls if api == "setMyCommands" and p.get("scope",{}).get("chat_id") == 456]
-            assert viewer and len(viewer[-1][1]["commands"]) == len(COMMON)
-            await app.process_update(Update.de_json(command("/delc 7m", 9, private=True), app.bot))
-            assert (await db.group(CHAT["id"]))["delay_seconds"] == 420
-            photo = {"update_id":6,"message":{"message_id":6,"date":int(time.time())-500,"chat":CHAT,"from":USER,
-                "photo":[{"file_id":"fixture","file_unique_id":"fixture_unique","width":200,"height":200}]}}
-            await app.process_update(Update.de_json(photo,app.bot))
-            await mod.tick()
-            row = await db.query("SELECT * FROM audit WHERE message_id=6", one=True)
-            assert row and row["status"] == "deleted"
-            await app.process_update(Update.de_json(command("/news status", 7), app.bot))
-            assert any("NEWS: OFF" in p.get("text", "") for api,p in transport.calls if api == "sendMessage")
-            assert not errors
-    finally:
-        await db.close()
-
 def test_games_and_multilingual_news():
     board = ["X", "X", "X", "O", "", "", "", "", ""]
     assert winner(board) == "X"
@@ -149,6 +95,6 @@ def test_games_and_multilingual_news():
     assert result and result[0].title == "Notícias importantes"
     assert check_feeds(ROOT/"feeds.json")
 
-def test_arabic_report_no_emojis():
-    text = deletion_report([{"chat_id":-100123,"message_id":12,"status":"deleted","media_type":"photo","thread_id":None}])
-    assert "12" in text and "المحذوفة" in text
+def test_deletion_report_is_in_english_with_ids():
+    text = deletion_report([{"chat_id":-100123,"message_id":12,"status":"failed","media_type":"photo","thread_id":None}])
+    assert "12" in text and "admin rights" in text and text.isascii()

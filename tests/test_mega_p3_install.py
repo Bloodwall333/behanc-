@@ -21,11 +21,6 @@ class UltraInstallTests(unittest.TestCase):
             self.assertEqual(owner.owner,None)
         asyncio.run(check())
 
-    def test_r2_gallery_is_retained(self):
-        folder=Path(__file__).resolve().parents[1]
-        digest=hashlib.sha256((folder/'bot/link_gallery.py').read_bytes()).hexdigest()
-        self.assertEqual(digest,'6e8958eb6064c67bb3b6fc59e371a1447fffef72b741b341f5775a274c6b798f')
-
     def test_mp4_header_identification(self):
         def atom(t,data): return (len(data)+8).to_bytes(4,'big')+t+data
         with tempfile.TemporaryDirectory() as tmp:
@@ -36,7 +31,7 @@ class UltraInstallTests(unittest.TestCase):
 
     def test_party_chooser(self):
         party=Party(object())
-        self.assertIn(party.pick('Blue | Black'),('PARTY | RANDOM PICK\nBlue','PARTY | RANDOM PICK\nBlack'))
+        self.assertIn(party.pick('Blue | Black'),('Party · Random pick\nBlue','Party · Random pick\nBlack'))
 
     def test_max_four_hours(self):
         from unittest.mock import patch

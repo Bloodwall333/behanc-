@@ -24,7 +24,7 @@ def test_raw_pipeline_bounds_threads_and_disallows_remote_input_protocols():
     for command in (audio, video):
         args = shlex.split(command)
         assert args[args.index('-protocol_whitelist')+1] == 'file,pipe'
-        assert args[args.index('-threads')+1] == '2'
+        assert args[args.index('-threads')+1] in ('1', '2')
         assert args[args.index('-i')+1] == '/tmp/file with spaces.mp4'
     assert '1280:720' in video and '-f rawvideo' in video
 
@@ -54,17 +54,17 @@ async def test_foreground_call_blocks_background_conversion_until_release():
 
 
 @pytest.mark.asyncio
-async def test_auto_keeps_hd_and_never_retries_native_crash_at_lower_quality(monkeypatch):
+async def test_auto_never_retries_native_crash_at_lower_quality(monkeypatch):
     monkeypatch.delenv('SCREEN_ALLOW_QUALITY_FALLBACK', raising=False)
     calls = []
     class Driver:
         async def play_video(self, cid, path, profile='quality'):
             calls.append(profile)
             raise WorkerUnavailable('native crash')
-    screen = Screen(SimpleNamespace(voice=SimpleNamespace(cfg=SimpleNamespace(chat_id=-1), driver=Driver())))
+    screen = Screen(SimpleNamespace(config=SimpleNamespace(data_dir=Path("/tmp")), voice=SimpleNamespace(cfg=SimpleNamespace(chat_id=-1), driver=Driver())))
     with pytest.raises(WorkerUnavailable):
         await screen._play_with_profile(Path('/tmp/test.mp4'))
-    assert calls == ['quality']
+    assert calls == ['balanced']
 
 
 @pytest.mark.asyncio

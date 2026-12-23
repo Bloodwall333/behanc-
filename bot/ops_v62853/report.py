@@ -135,7 +135,7 @@ def serialize_event(ev:dict,ident:int)->tuple[str,str,str]:
           f'• Observed message: {ev["message"]}\n\n'
           f'{ev["tags"]} #Berrank\n')
     caption=(f'BEHANC | {ev["section"]} | {ev["level"]}\n'
-             f'Evento: {ident:06d} | {dt:%d/%m/%Y %H:%M:%S}\n'
+             f'Event: {ident:06d} | {dt:%d/%m/%Y %H:%M:%S}\n'
              f'{ev["source"]} | {ev["cause"]}\n{ev["tags"]} #Berrank')[:1024]
     return filename,body,caption
 

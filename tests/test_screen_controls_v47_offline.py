@@ -79,7 +79,7 @@ async def test_screen_controls_seek_pause_next_and_clean(tmp_path):
         async def resume(self, cid): events.append(('resume',))
     class Notice:
         edits = []
-        async def edit_text(self, value): self.edits.append(value)
+        async def edit_text(self, value, **kw): self.edits.append(value)
     class Errors:
         async def record(self, *args): events.append(('error',))
     async def sources(url, folder, notify):
@@ -149,7 +149,7 @@ async def test_photo_item_converts_streams_and_cleans_original(tmp_path):
         async def silence(self, cid): events.append('silence')
     class Notice:
         edits = []
-        async def edit_text(self, value): self.edits.append(value)
+        async def edit_text(self, value, **kw): self.edits.append(value)
     class Errors:
         async def record(self, *args): events.append('error')
     async def sources(url, folder, notify):
@@ -168,7 +168,7 @@ async def test_photo_item_converts_streams_and_cleans_original(tmp_path):
     await screen.start('https://example.org/image.jpg', Notice(), photo_seconds=5)
     await asyncio.wait_for(screen._task, 30)
     assert 'play_photo' in events
-    assert 'Photos shown: 1' in Notice.edits[-1]
+    assert 'ended' in Notice.edits[-1]
     assert not list(tmp_path.glob('screen_*'))
 
 @pytest.mark.asyncio

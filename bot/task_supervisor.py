@@ -10,10 +10,11 @@ LOG = logging.getLogger('media_guard.supervisor')
 
 
 class TaskSupervisor:
-    def __init__(self, *, max_failures=4, window=600, max_backoff=120, clock=time.monotonic):
+    def __init__(self, *, max_failures=4, window=600, max_backoff=120, rest=900, clock=time.monotonic):
         self.max_failures = max_failures
         self.window = window
         self.max_backoff = max_backoff
+        self.rest = rest
         self.clock = clock
         self.states = {}
 
@@ -41,8 +42,12 @@ class TaskSupervisor:
                 if len(failures) >= self.max_failures:
                     LOG.error('Service %s circuit breaker tripped (%s errors)', name, len(failures))
                     self.states[name] = {'status': 'circuit_open', 'failures': len(failures),
-                                         'last_error': type(exc).__name__}
-                    return
+                                         'last_error': type(exc).__name__, 'retry_seconds': self.rest}
+                    # Rest, then try again: returning here left media deletion, feeds or
+                    # music dead until someone restarted the whole bot.
+                    await asyncio.sleep(self.rest)
+                    failures.clear()
+                    continue
                 delay = min(self.max_backoff, 2 ** min(len(failures), 7))
                 delay *= random.uniform(0.85, 1.15)
                 self.states[name] = {'status': 'backoff', 'failures': len(failures),

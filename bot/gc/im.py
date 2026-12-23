@@ -40,8 +40,10 @@ class IMController:
         chat=update.effective_chat
         if not msg or not chat or chat.type not in ('group','supergroup'):return
         now=time.monotonic()
-        if now-self._limits.get(chat.id,-1e10)<3:return
-        self._limits[chat.id]=now
+        # Per member: someone else's /im a second ago is no reason to ignore this one.
+        limit_key=(chat.id,getattr(update.effective_user,'id',0))
+        if now-self._limits.get(limit_key,-1e10)<3:return
+        self._limits[limit_key]=now
         try:
             target=None
             if msg.reply_to_message and msg.reply_to_message.from_user:

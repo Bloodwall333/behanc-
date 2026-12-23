@@ -1,21 +1,61 @@
-"""'Loading…' placeholder for image commands: shown while the card renders, deleted after."""
+"""'Loading…' placeholder for image commands: shown while a slow card renders, deleted after."""
 from __future__ import annotations
 
 import asyncio
 import functools
 import logging
 
+from .. import answers
+
 LOG = logging.getLogger(__name__)
 RENDER_COMMANDS = frozenset({'w', 'd', 'im', 'gc', 'actv', 'msg', 'cw', 'qw', 'ship', 'q', 'profile',
                              'reps', 'integrity', 'philosophy', 'sphilosophy', 'top', 'stats', 'rank',
                              'streak', 'recap', 'status', 'rewind', 'compare', 'hours',
                              'achievements', 'topmusic', 'css'})
+# A card that is ready sooner needs no placeholder: that is two API calls and one
+# of the 18 messages a group gets per minute saved.
+DELAY = 0.8
 _seen: dict[int, None] = {}  # recent update ids, insertion-ordered
 HOLDERS: dict[tuple, object] = {}  # (chat_id, command message_id) -> placeholder, for progress edits
+_tasks: set[asyncio.Task] = set()
 
 
 def _key(message):
     return getattr(message, 'chat_id', None), getattr(message, 'message_id', None)
+
+
+async def _placeholder(message, done):
+    """Runs beside the render and never delays it. Once the send has started it is
+    always followed by the delete, so a slow network cannot leave it behind."""
+    answers.hide()
+    try:
+        await asyncio.wait_for(done.wait(), DELAY)
+        return
+    except asyncio.TimeoutError:
+        pass
+    chat = getattr(message, 'chat', None)
+    limiter = getattr(message.get_bot(), 'rate_limiter', None) if hasattr(message, 'get_bot') else None
+    free = getattr(limiter, 'free', None)
+    if getattr(chat, 'type', None) == 'private' or (free is not None and not free(message.chat_id)):
+        return
+    try:
+        holder = await message.reply_text('Loading…', disable_notification=True)
+    except Exception as exc:
+        LOG.debug('loading placeholder skipped: %s', type(exc).__name__)
+        return
+    if not done.is_set():
+        HOLDERS[_key(message)] = holder
+        await done.wait()
+        HOLDERS.pop(_key(message), None)
+    for pause in (2, 10, 30, 0):
+        try:
+            await holder.delete()
+            return
+        except Exception as exc:
+            LOG.debug('loading placeholder not deleted yet: %s', type(exc).__name__)
+            if 'not found' in str(exc).lower():
+                return
+        await asyncio.sleep(pause)
 
 
 def wrap(callback):
@@ -28,22 +68,14 @@ def wrap(callback):
         _seen[uid] = None
         if len(_seen) > 512:
             _seen.pop(next(iter(_seen)))
-        async def show():
-            # Sent alongside the render, not before it: the placeholder never adds latency.
-            holder = await asyncio.wait_for(message.reply_text('Loading…', disable_notification=True), 4)
-            HOLDERS[_key(message)] = holder
-            return holder
-        task = asyncio.create_task(show())
+        done = asyncio.Event()
+        task = asyncio.create_task(_placeholder(message, done), name='behanc_loading')
+        _tasks.add(task)
+        task.add_done_callback(_tasks.discard)
         try:
             return await callback(update, context)
         finally:
-            HOLDERS.pop(_key(message), None)
-            try:
-                holder = await task
-                HOLDERS.pop(_key(message), None)
-                await holder.delete()
-            except Exception as exc:
-                LOG.debug('loading placeholder skipped: %s', type(exc).__name__)
+            done.set()
     return run
 
 

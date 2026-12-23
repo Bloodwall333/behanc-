@@ -50,12 +50,17 @@ def split_html(value, limit=3500):
     if u16(value) <= limit:
         return [value]
     chunks, current, active, size = [], [], [], 0
+    cut = None   # (length of current, open tags) at the last line break
     for token in re.findall(r'<[^>]+>|&(?:#[0-9]+|#x[0-9a-fA-F]+|[a-zA-Z]+);|[\s\S]', value):
         closing = ''.join('</' + name + '>' for name, _ in reversed(active))
         if size + u16(token) + len(closing) > limit and current:
-            chunks.append(''.join(current) + closing)
-            current = [tag for _, tag in active]
+            at, open_tags = cut or (len(current), list(active))
+            chunks.append(''.join(current[:at]) + ''.join('</' + name + '>' for name, _ in reversed(open_tags)))
+            current = [tag for _, tag in open_tags] + current[at + (1 if cut else 0):]
             size = sum(u16(x) for x in current)
+            cut = None
+        if token == '\n' and size > limit // 2:
+            cut = (len(current), list(active))
         current.append(token)
         size += u16(token)
         tag = re.match(r'<(/?)([a-zA-Z0-9-]+)(?:\s[^>]*)?>', token)

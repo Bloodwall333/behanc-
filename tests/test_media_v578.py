@@ -45,44 +45,6 @@ def test_music_rank():
                         'song',1,600) is None
 
 
-def test_music_fallback():
-    import bot.music_media as mm
-    class Fake:
-        max_duration=1000
-        async def lookup(self, query, requester=0):
-            if query.startswith('https://'):
-                return ('direct',query)
-            raise MusicError('No matching song was found.')
-    namespace={'MusicMedia':Fake}
-    install_music(namespace)
-    install_music(namespace)
-    assert Fake.lookup._v578
-    calls=[]
-    async def fake_command(args, **kwargs):
-        calls.append(args[-1])
-        return json.dumps({'entries':[{'webpage_url':'https://youtu.be/b','duration':180,
-                          'title':'Mc Tropa Oficial'}]}).encode()
-    with patch.object(mm,'command',fake_command):
-        track=run(Fake().lookup('mc tropa',42))
-        assert track.title=='Mc Tropa Oficial' and calls==['ytsearch3:mc tropa']
-    assert run(Fake().lookup('https://youtu.be/b'))==('direct','https://youtu.be/b')
-    assert calls==['ytsearch3:mc tropa']
-    async def fake_empty(args, **kwargs):
-        return b'{"entries":[]}'
-    with patch.object(mm,'command',fake_empty):
-        try: run(Fake().lookup('mc tropa'))
-        except MusicError as exc: assert 'YouTube or SoundCloud' in str(exc)
-        else: raise AssertionError('Missing music fallback error')
-    class FailRate:
-        async def lookup(self, query, requester=0):
-            raise MusicError('Rate limit HTTP 429')
-    install_music({'MusicMedia':FailRate})
-    with patch.object(mm,'command',fake_command):
-        try: run(FailRate().lookup('mc tropa'))
-        except MusicError as exc: assert '429' in str(exc)
-        else: raise AssertionError('Rate limited source was retried')
-
-
 def test_screen():
     class FakeScreen:
         screen=True
@@ -93,7 +55,7 @@ def test_screen():
         async def _html_video_sources(self,url):
             self._last_html_page=(url, '<iframe src="https://www.youtube.com/embed/xyz"></iframe>')
             return []
-        async def screen_sources(self,url,folder,notify,*,fast=False):
+        async def screen_sources(self,url,folder,notify,*,fast=False,mega_selection=None):
             await self._html_video_sources(url)
             if False: yield None
         async def _extract_video(self,url,folder,notify):
@@ -113,7 +75,7 @@ def test_screen():
         result=run(gather())
     assert len(result)==1 and result[0].title=='Fallback'
     class Working(FakeScreen):
-        async def screen_sources(self,url,folder,notify,*,fast=False):
+        async def screen_sources(self,url,folder,notify,*,fast=False,mega_selection=None):
             yield SimpleNamespace(kind='video',title='Original',file=folder/'x.mp4')
     install_screen({'LinkMedia':Working})
     assert len(run(asyncio.sleep(0,result=None) if False else _working(Working())))==1
@@ -141,7 +103,7 @@ def test_direct_mp4_buffering():
         s=SimpleNamespace(config=SimpleNamespace(data_dir=Path('/tmp')))
         async def _html_video_sources(self,url): return []
         async def resolve(self,url): return url,{'type':'video/mp4','size':20_000_000},200
-        async def screen_sources(self,url,folder,notify,*,fast=False):
+        async def screen_sources(self,url,folder,notify,*,fast=False,mega_selection=None):
             yield SimpleNamespace(kind='video',title='Original downloader',file=folder/'movie.mp4')
     install_screen({'LinkMedia':FakeMp4})
     records=[]

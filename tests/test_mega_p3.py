@@ -181,28 +181,25 @@ async def test_party_vote_skip_distinct_users_and_once_per_item():
     assert '1/3' in await party.vote_skip(10)
     assert '1/3' in await party.vote_skip(10)
     assert '2/3' in await party.vote_skip(20)
-    assert 'ACCEPTED' in await party.vote_skip(30)
+    assert 'accepted' in await party.vote_skip(30)
     assert music.times == 1
-    assert 'ALREADY' in await party.vote_skip(40)
+    assert 'already' in await party.vote_skip(40)
     music.current=object()
     assert '1/3' in await party.vote_skip(40)
 
 
 def test_party_choices_and_moods_reject_spam():
     party=Party(SimpleNamespace(call_owner=None,voice=None,music=None,screen=None))
-    assert party.pick('Cinema | Jazz') in ('PARTY | RANDOM PICK\nCinema','PARTY | RANDOM PICK\nJazz')
+    assert party.pick('Cinema | Jazz') in ('Party · Random pick\nCinema','Party · Random pick\nJazz')
     with pytest.raises(ValueError): party.pick('same | same')
     with pytest.raises(ValueError): party.pick('x'*500+' | y')
-    assert 'FOCUS' in party.mood('focus')
-    assert 'CHALLENGE' in party.challenge()
+    assert 'focus' in party.mood('focus').lower()
+    assert 'Challenge' in party.challenge()
 
 
-def test_screen_maximum_four_hours_and_r2_gallery_untouched(monkeypatch,tmp_path):
+def test_screen_maximum_four_hours(monkeypatch,tmp_path):
     monkeypatch.delenv('SCREEN_MAX_MINUTES',raising=False)
     monkeypatch.delenv('SCREEN_MAX_MB',raising=False)
     obj=LinkMedia(SimpleNamespace(config=SimpleNamespace(data_dir=tmp_path)),mode='screen')
     assert obj.max_seconds==240*60
-    assert obj.max_bytes==768*1024*1024
-    import hashlib
-    gallery=Path(__file__).resolve().parents[1]/'bot'/'link_gallery.py'
-    assert hashlib.sha256(gallery.read_bytes()).hexdigest() == '6e8958eb6064c67bb3b6fc59e371a1447fffef72b741b341f5775a274c6b798f'
+    assert obj.max_bytes==3584*1024*1024

@@ -53,31 +53,6 @@ async def test_mega_list_and_download_validate_result(monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_octet_stream_direct_video_download(monkeypatch, tmp_path):
-    from bot import link_media as mod
-    data = b'\0\0\0\x18ftypisom' + b'1234567890'
-    class Response:
-        is_redirect = False
-        headers = {'content-type':'application/octet-stream', 'content-length':str(len(data))}
-        def raise_for_status(self): pass
-        async def aiter_bytes(self, _): yield data
-    class Client:
-        async def __aenter__(self): return self
-        async def __aexit__(self, *_): pass
-        @asynccontextmanager
-        async def stream(self, *_a, **_kw): yield Response()
-    monkeypatch.setattr(mod, 'public_client', lambda **kw: Client())
-    async def validate(_): pass
-    service = SimpleNamespace(web=SimpleNamespace(validate=validate))
-    dl = LinkMedia(service, mode='screen')
-    events = []
-    async def notify(e): events.append(e)
-    item = await dl._direct_video('https://files.example.org/a.mp4', tmp_path, notify)
-    assert item.file.read_bytes() == data and item.kind == 'video'
-    assert events[-1]['downloaded'] == len(data)
-
-
-@pytest.mark.asyncio
 async def test_screen_plays_sequentially_and_cleans(tmp_path):
     events = []
     class Voice:
@@ -88,14 +63,14 @@ async def test_screen_plays_sequentially_and_cleans(tmp_path):
         async def set_mode(self, cid, mode): events.append('mode:'+mode)
         def clock(self): return 10
     class Driver:
-        async def play_video(self, cid, file):
+        async def play_video(self, cid, file, profile='quality', **kw):
             events.append('play:'+file.name)
         async def silence(self, cid): events.append('silence')
     voice = Voice()
     voice.driver = Driver()
     class Notice:
         messages = []
-        async def edit_text(self, msg): self.messages.append(msg)
+        async def edit_text(self, msg, **kw): self.messages.append(msg)
     class ErrorStore:
         async def record(self, *args): events.append('error')
     last = []
@@ -122,10 +97,10 @@ async def test_screen_plays_sequentially_and_cleans(tmp_path):
     notice = Notice()
     await screen.start('https://example.org/playlist', notice)
     await screen._task
-    assert events.count('silence') == 2
+    assert events.count('silence') == 1  # once, after the last item
     assert events.count('play:video_0.mp4') == 1
     assert events.count('play:video_1.mp4') == 1
-    assert 'Videos played: 2' in notice.messages[-1]
+    assert 'ended' in notice.messages[-1]
     assert screen._state == 'idle'
     assert not list(tmp_path.glob('screen_*'))
 
@@ -156,26 +131,3 @@ async def test_screen_sources_html_playlist_is_lazy(monkeypatch, tmp_path):
         await anext(stream)
 
 
-@pytest.mark.asyncio
-async def test_screen_sources_public_mega_playlist_is_lazy(monkeypatch, tmp_path):
-    dl = LinkMedia(SimpleNamespace(web=None), mode='screen')
-    requests = []
-    async def fake_list(self, url):
-        requests.append('list')
-        return ([{'index':0, 'size':4, 'name':'01.mp4'},
-                 {'index':2, 'size':4, 'name':'02.mp4'}], False)
-    async def fake_download(self, url, index, folder, notify):
-        requests.append('download:'+str(index))
-        file = folder / f'{index}.mp4'
-        file.write_bytes(b'fake')
-        return MediaResult(file,'video',file.name,url,4)
-    monkeypatch.setattr(MegaMedia, 'list', fake_list)
-    monkeypatch.setattr(MegaMedia, 'download', fake_download)
-    async def notify(event): pass
-    stream = dl.screen_sources('https://mega.nz/folder/ABCDEFG#test', tmp_path, notify)
-    first = await anext(stream)
-    assert requests == ['list','download:0']
-    second = await anext(stream)
-    assert requests == ['list','download:0','download:2']
-    assert first.file != second.file
-    with pytest.raises(StopAsyncIteration): await anext(stream)

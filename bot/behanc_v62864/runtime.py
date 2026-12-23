@@ -28,8 +28,8 @@ DESCS = {
     'remove':'remove a pending track',
     'q':'create a green glass quote card',
 }
-REMOVED = frozenset({'np','song','cover','fav','favs','unfav','history','replay',
-                     'afk','id','reps','repboard'})
+REMOVED = frozenset({'np','song','cover','fav','favs','unfav','replay',
+                     'afk','reps','repboard'})
 REMOVED = REMOVED | frozenset({'doc', 'search'})  # Remove only these two commands
 
 

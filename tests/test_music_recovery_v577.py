@@ -48,8 +48,8 @@ def tests():
     with patch.object(m,'runtime_args',return_value=[]):
         assert '--no-warnings' not in m._safe_args(['--no-warnings','--','ytsearch1:test'], 'youtube')
     with patch.object(m,'runtime_args',return_value=['--js-runtimes','node']):
-        assert m._safe_args(['--ignore-config','--','ytsearch1:test'], 'youtube') == [
-            '--ignore-config','--js-runtimes','node','--','ytsearch1:test']
+        args = m._safe_args(['--ignore-config','--','ytsearch1:test'], 'youtube')
+        assert args[:3] == ['--ignore-config','--js-runtimes','node'] and args[-2:] == ['--','ytsearch1:test']
 
     class MockProc:
         next_results = []

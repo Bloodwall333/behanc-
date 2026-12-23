@@ -52,6 +52,10 @@ def screen_nodes(title: str, detail: str, timestamp: str, cover_url: str = '') -
     return content
 
 
+# PARTIAL (some items failed) is as final as ENDED; it used to leave the card on "live".
+FINAL_STATES = ('SCREEN | FAILED', 'SCREEN | ENDED', 'SCREEN | STOPPED', 'SCREEN | PARTIAL')
+
+
 class ScreenDashboard:
     def __init__(self, service):
         self.service = service
@@ -174,7 +178,7 @@ class ScreenDashboard:
         screen = getattr(self, '_screen_ref', None)
         if screen is not None and self._notice is not None:
             status = str(getattr(self, '_detail', ''))
-            if status.startswith(('SCREEN | FAILED', 'SCREEN | ENDED', 'SCREEN | STOPPED')):
+            if status.startswith(FINAL_STATES):
                 if not self._disabled and time.monotonic() >= self._cooldown_until:
                     try:
                         await asyncio.wait_for(self._update_page(screen), timeout=7)
@@ -406,4 +410,4 @@ class CompactScreenNotice:
     async def edit_text(self, text, *args, **kwargs):
         self.dashboard._detail = str(text)[:5500]
         return await self.refresh(force=any(x in str(text) for x in
-                                  ('SCREEN | FAILED', 'SCREEN | ENDED', 'SCREEN | STOPPED')))
+                                  FINAL_STATES))

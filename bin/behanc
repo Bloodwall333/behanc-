@@ -60,7 +60,15 @@ case "${1:-start}" in
     done ;;
   restart)
     "$0" stop >/dev/null 2>&1 || true
-    for _ in $(seq 1 30); do pgrep -f -- "-m behanc" >/dev/null 2>&1 || break; sleep 1; done
+    # With a dead connection the shutdown can take a minute. Starting before it
+    # ends would find "already running" and leave nothing running afterwards.
+    for i in $(seq 1 90); do
+      pgrep -f -- "-m behanc" >/dev/null 2>&1 || break
+      (( i == 75 )) && pkill -KILL -f -- "-m behanc" 2>/dev/null
+      sleep 1
+    done
+    # The previous launcher takes the stop request down as it leaves.
+    for _ in 1 2 3 4 5; do [[ -e "$STOP_FLAG" ]] || break; sleep 1; done
     exec "$0" start ;;
   check)   shift || true; exec "$PY" -m behanc --check "$@" ;;
   logs)    exec tail -n 80 -F "$ROOT/logs/bot.log" ;;

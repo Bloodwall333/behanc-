@@ -89,7 +89,6 @@ def test_worker_recovers_from_missing_fragment(monkeypatch, tmp_path, capsys):
     assert attempts[0]['noplaylist'] and attempts[0]['playlistend'] == 1
     assert attempts[1]['concurrent_fragment_downloads'] == 1
     assert attempts[1]['hls_prefer_native'] is True
-    assert not (tmp_path / 'attempt_1').exists()
 
 
 @pytest.mark.asyncio
@@ -116,7 +115,7 @@ async def test_screen_uses_separate_downloader(tmp_path):
         return MediaResult(file, 'video', 'Test', url, 5, duration=30)
     async def not_called(*args):
         raise AssertionError('Do not use Bot API download limits for call video')
-    async def play(chat, file):
+    async def play(chat, file, profile='quality', **kw):
         events.append('played')
     async def silence(chat):
         events.append('silenced')

@@ -5,7 +5,7 @@ from collections import defaultdict
 from telegram import ReplyParameters
 from telegram.constants import ChatMemberStatus
 from telegram.error import BadRequest, Forbidden
-from .config import validate_settings, ARABIC
+from .config import validate_settings, MEDIA_NAMES
 from .errors import ErrorIndex, RateGate
 from .workload import MediaWorkload
 
@@ -88,18 +88,15 @@ class Service:
             logging.getLogger('media_guard').info('Configuração alterada | usuário=%s | grupo=%s | campos=%s', user_id,chat_id,','.join(patch))
             return current
 
-    def status_arabic(self, cfg):
-        state = "مفعّل" if cfg["enabled"] else "متوقف"
-        media = "، ".join(ARABIC[m] for m in cfg["media"])
-        return (f"<b>حالة الحذف التلقائي</b>: {state}\n"
-                f"المدة: {cfg['delay_seconds']} ثانية\n"
-                f"الوسائط: {media}\n"
-                f"المجموعة: <code>{cfg['chat_id']}</code>\n"
-                f"الأخبار: {'مفعّلة' if cfg['news_enabled'] else 'متوقفة'}\n"
-                f"الألعاب: {'مفعّلة' if cfg['games_enabled'] else 'متوقفة'}")
+    def status_line(self, cfg):
+        on = lambda flag: 'on' if flag else 'off'
+        media = ', '.join(MEDIA_NAMES.get(m, m) for m in cfg['media'])
+        return (f"auto delete {on(cfg['enabled'])}, after {cfg['delay_seconds']}s\n"
+                f"covers {media}\n\n"
+                f"news {on(cfg['news_enabled'])}, games {on(cfg['games_enabled'])}")
 
     async def announce(self, cfg, thread_id=None):
-        message = await self.bot.send_message(cfg["chat_id"],self.status_arabic(cfg),parse_mode="HTML",message_thread_id=thread_id)
+        message = await self.bot.send_message(cfg["chat_id"],self.status_line(cfg),parse_mode="HTML",message_thread_id=thread_id)
         await self.db.execute("UPDATE groups SET control_id=?,control_thread=? WHERE chat_id=?",(message.message_id,thread_id,cfg["chat_id"]))
         return message
 

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MEDIA = ("photo", "video", "sticker", "animation", "video_note", "voice", "audio", "document")
 DEFAULT_MEDIA = list(MEDIA[:5])
 LABELS = dict(zip(MEDIA, ("Photos", "Videos", "Stickers", "Animations", "Video messages", "Voice messages", "Audio", "Documents")))
-ARABIC = dict(zip(MEDIA, ("الصور", "الفيديو", "الملصقات", "صور متحركة", "رسائل الفيديو", "الرسائل الصوتية", "الصوت", "المستندات")))
+MEDIA_NAMES = {"animation": "gifs", "video_note": "round videos", "sticker": "stickers", "photo": "photos", "video": "videos", "voice": "voice notes", "audio": "audio", "document": "files"}
 MAX_DELAY = 47 * 3600
 NEWS_INTERVAL = 360
 

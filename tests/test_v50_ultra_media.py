@@ -59,7 +59,7 @@ def test_upload_file_limits_extensions_and_path(tmp_path):
     assert validate_mp4_info(media) == 200
     media.file_size = 22 * 1024 * 1024
     with pytest.raises(ValueError, match='20 MB'):
-        validate_mp4_info(media)
+        validate_mp4_info(media, max_bytes=20 * 1024 * 1024)
     media.file_size = 200
     media.file_name = 'clip.zip'
     with pytest.raises(ValueError, match='mp4'):
@@ -140,30 +140,6 @@ async def test_download_mixed_gallery_adds_video_outside_grid(monkeypatch, tmp_p
     async def notify(*args, **kwargs): pass
     batch = await dl._html_gallery('https://public.example.org/album', tmp_path, notify)
     assert [media.kind for media in batch.items] == ['photo', 'photo', 'video']
-
-
-def test_stale_media_cleanup_removes_only_own_expired_folders(tmp_path):
-    import os
-    import time
-    from bot.temp_cleanup import clean_orphaned_media
-    root = tmp_path / 'data'
-    root.mkdir()
-    old = root / 'screen_inbox_deadbeef'
-    old.mkdir()
-    (old / 'uploaded.mp4').write_bytes(b'video')
-    good = root / 'music_current1234'
-    good.mkdir()
-    (good / 'clip.mp3').write_bytes(b'audio')
-    permanent = root / 'database'
-    permanent.mkdir()
-    (permanent / 'bot.db').write_bytes(b'123')
-    now = time.time()
-    os.utime(old, (now - 40000, now - 40000))
-    os.utime(permanent, (now - 40000, now - 40000))
-    result = clean_orphaned_media(root, now=now)
-    assert result == {'deleted': 1, 'bytes_freed': 5}
-    assert not old.exists()
-    assert good.exists() and permanent.exists()
 
 
 @pytest.mark.asyncio

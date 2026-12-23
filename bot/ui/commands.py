@@ -184,12 +184,9 @@ COMMANDS: tuple[C, ...] = (
     # Covers
     C('acover', 'Covers', 'Cover for the activity card', True),
     C('dcover', 'Covers', 'Cover for the /d podium', True),
-    C('icover', 'Covers', 'Cover for the individual card', True),
-    C('mcover', 'Covers', 'Cover for the podium', True),
     C('scover', 'Covers', 'Cover for instant posts', True),
     C('fcover', 'Covers', 'Philosophy banner', True),
     C('fportrait', 'Covers', 'Philosophy portrait', True),
-    C('dsymbol', 'Covers', 'Symbol image on /d', True),
     C('covers', 'Covers', 'List configured covers', True),
     C('panelcover', 'Covers', 'Cover for the settings panel', True),
     C('strcapa', 'Covers', 'Cover art for extracted MP3 files', True),
@@ -219,8 +216,6 @@ COMMANDS: tuple[C, ...] = (
     C('tcover', 'Owner', 'Cover for the command page', True),
     C('wcover', 'Owner', 'Cover for the /w header', True),
     C('xpcover', 'Owner', 'Cover for the XP page', True),
-    C('flogo', 'Owner', 'Logo on /f cards', True),
-    C('visualcover', 'Owner', 'Background manager for cards', True),
 )
 
 BY_NAME = {c.name: c for c in COMMANDS}

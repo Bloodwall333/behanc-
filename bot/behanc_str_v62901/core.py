@@ -587,7 +587,9 @@ class Converter:
         msg=update.effective_message
         if not msg:return
         key=(int(msg.chat_id),int(update.effective_user.id));job=self.jobs.get(key)
-        if not job or job.stage!='cover':return
+        if not job or job.stage!='cover':
+            await msg.reply_text('no /str of yours is waiting for a cover rn',do_quote=False)
+            raise ApplicationHandlerStop
         replied=getattr(msg,'reply_to_message',None)
         media=cover_media(replied)
         args=getattr(context,'args',None) or []

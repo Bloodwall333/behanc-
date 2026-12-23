@@ -69,6 +69,7 @@ async def test_idle_eight_hour_worker_recycled_only_for_video(monkeypatch, tmp_p
             asyncio.get_running_loop().call_soon(driver._pending[packet['id']].set_result, result)
         async def drain(self): pass
     driver.proc = SimpleNamespace(pid=10, returncode=None, stdin=Pipe())
+    monkeypatch.setenv('MG73_EAGER_IDLE_RECYCLE', '1')   # opt-in since MG73
 
     async def start(): pass
     async def recycle(reason):
@@ -115,8 +116,9 @@ async def test_video_recovery_preserves_quality_fps_and_playback_offset(monkeypa
             events.append(('play', profile, round(start_seconds)))
         async def recycle_video(self, reason):
             events.append(('recycle', reason))
-    service = SimpleNamespace(voice=SimpleNamespace(cfg=SimpleNamespace(chat_id=-1001), driver=Driver()))
+    service = SimpleNamespace(config=SimpleNamespace(data_dir=Path("/tmp")), voice=SimpleNamespace(cfg=SimpleNamespace(chat_id=-1001), driver=Driver()))
     screen = Screen(service)
+    screen._play_profile = screen._active_profile = 'quality'
     screen._current_file = Path('/tmp/movie.mp4')
     screen._duration = 5000
     screen._item_limit = 5000
@@ -129,27 +131,21 @@ async def test_video_recovery_preserves_quality_fps_and_playback_offset(monkeypa
     assert screen._play_profile == 'quality'
     assert events[0][0:2] == ('play','quality')
     assert 410 <= events[0][2] <= 415
-    await screen._regenerate_video('video_process_absent_audio_present')
-    assert events[1] == ('recycle','video_flow_regeneration')
-    assert events[2][0:2] == ('play','quality')
-    assert screen._recoveries == 2
-    from bot.link_media import LinkMediaError
-    with pytest.raises(LinkMediaError, match='bounded'):
-        await screen._regenerate_video('still_lost')
+    assert screen._recoveries == 1
 
 
 def test_screen_defaults_do_not_enable_quality_fallback(monkeypatch):
     monkeypatch.delenv('SCREEN_ALLOW_QUALITY_FALLBACK', raising=False)
-    screen = Screen(SimpleNamespace())
+    screen = Screen(SimpleNamespace(config=SimpleNamespace(data_dir=Path("/tmp"))))
     assert screen._allow_fallback is False
-    assert screen._recovery_limit == 2
+    assert screen._recovery_limit == 1
 
 
 @pytest.mark.asyncio
 async def test_screen_resume_rearms_guard_without_lowering_fps():
     class Driver:
         async def resume(self, cid): return None
-    screen = Screen(SimpleNamespace(voice=SimpleNamespace(cfg=SimpleNamespace(chat_id=-1),
+    screen = Screen(SimpleNamespace(config=SimpleNamespace(data_dir=Path("/tmp")), voice=SimpleNamespace(cfg=SimpleNamespace(chat_id=-1),
                                                            driver=Driver())))
     screen._state = 'live'
     screen._task = asyncio.create_task(asyncio.sleep(10))

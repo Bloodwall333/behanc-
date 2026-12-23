@@ -142,11 +142,13 @@ class Runtime:
         actor = (message.chat_id,user.id)
         if len(self.tasks)>=12:
             self.note('busy')
+            await self.tell(message,'too many voice notes in line rn, try again in a min')
             return
         try:
             voice_config = kordix119.read_settings(self.folder)['voice']
         except kordix119.KordixError as exc:
             self.note('config_invalid',kind=exc.code)
+            await self.tell(message,"voice settings are broken on my side, the owner has to fix them")
             return
         voice, lang = kordix119.parse_choices(getattr(message,'text',''),voice_config)
         request = Request(message.chat_id,message.message_id,
@@ -157,9 +159,17 @@ class Runtime:
             position = self.queue.submit(lambda: self.perform(request))
         except (QueueFullError, QueueClosedError):
             self.note('queue_full', request)
+            await self.tell(message,'too many voice notes in line rn, try again in a min')
             return
         self.note('queued', request, 'position='+str(position))
         self.seen[key] = now
+
+    @staticmethod
+    async def tell(message, text):
+        try:
+            await message.reply_text(text)
+        except Exception:
+            pass
 
     def python_candidates(self):
         """Use isolated runtime first; fall back only to a verified local Python.
@@ -240,7 +250,7 @@ class Runtime:
             return await send_with_recovery(self.s.bot,'send_voice',**fields)
 
     async def perform(self,request):
-        leader, future = False,None
+        leader, future, sending = False, None, False
         digest = hashlib.sha256((str(request.chat)+'|'+request.hint+'|'+request.voice+'|'+request.lang+'|'+request.text).encode()).hexdigest()
         try:
             now = time.monotonic()
@@ -303,6 +313,12 @@ class Runtime:
                 name = Path(str(exc.filename)).name if exc.filename else 'unknown'
                 reason += ':' + name[:80]
             self.note('failed',request,reason+';phase=presend_or_delivery')
+            if leader and not sending:   # nothing was sent: say so instead of staying silent
+                try:
+                    await self.s.bot.send_message(request.chat,"couldn't make that voice note, try again in a bit",
+                                                message_thread_id=request.thread)
+                except Exception:
+                    pass
         finally:
             if leader:
                 self.inflight.pop(digest,None)

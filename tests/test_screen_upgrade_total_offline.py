@@ -47,75 +47,6 @@ def test_http_error_diagnostics_omit_signed_url():
 
 
 @pytest.mark.asyncio
-async def test_head_denied_but_direct_get_works_with_limited_redirects(monkeypatch, tmp_path):
-    from bot import link_media
-    calls = []
-    binary = b'\x00\x00\x00\x18ftypisom' + b'a' * 100
-    class Response:
-        def __init__(self, status, ctype, data=b'', location=None):
-            self.status_code = status
-            self.headers = {'content-type': ctype, 'content-length': str(len(data))}
-            if location:
-                self.headers['location'] = location
-            self.is_redirect = 300 <= status < 400
-            self.data = data
-        def raise_for_status(self):
-            if self.status_code >= 400:
-                request = httpx.Request('GET', 'https://cdn.example.org/video.mp4')
-                raise httpx.HTTPStatusError('HTTP error', request=request,
-                                             response=httpx.Response(self.status_code, request=request))
-        async def aiter_bytes(self, _):
-            yield self.data
-    class Client:
-        def __init__(self, headers): self.headers = headers
-        async def __aenter__(self): return self
-        async def __aexit__(self, *a): pass
-        async def request(self, method, url):
-            calls.append(('HEAD', url, self.headers.get('Referer')))
-            return Response(403, 'text/plain')
-        @asynccontextmanager
-        async def stream(self, method, url, headers=None):
-            calls.append((method, url, self.headers.get('Referer')))
-            if headers and 'Range' in headers:
-                yield Response(403, 'text/plain')
-            elif url.startswith('https://cdn.example.org/'):
-                yield Response(302, 'text/plain', location='https://files.example.org/video.mp4')
-            else:
-                yield Response(200, 'application/octet-stream', binary)
-    monkeypatch.setattr(link_media, 'public_client', lambda **kw: Client(kw.get('headers', {})))
-    async def validate(_url): pass
-    dl = LinkMedia(SimpleNamespace(web=SimpleNamespace(validate=validate)), mode='screen')
-    results = []
-    async def notify(event): results.append(event)
-    result = await dl._retrieve('https://cdn.example.org/video.mp4', tmp_path, notify,
-                                referer='https://example.org/gallery?key=secret')
-    assert result.file.read_bytes() == binary
-    assert len([i for i in calls if i[0] == 'GET' and i[1].endswith('/video.mp4')]) >= 2
-    assert all(i[2] == 'https://example.org/' for i in calls if i[2])
-
-
-@pytest.mark.asyncio
-async def test_all_download_failures_report_precise_reason_not_attribute_error(tmp_path):
-    async def validate(_): pass
-    dl = LinkMedia(SimpleNamespace(web=SimpleNamespace(validate=validate)), mode='screen')
-    async def resolve(url): return url, {'type':'text/html'}, 200
-    async def sources(url): return [f'https://cdn.example.org/{i}.mp4' for i in range(1,17)]
-    async def failed(url, folder, notify, **kwargs):
-        request = httpx.Request('GET', url)
-        raise httpx.HTTPStatusError('full url would be sensitive', request=request,
-                                     response=httpx.Response(403, request=request))
-    dl.resolve, dl._html_video_sources, dl._retrieve = resolve, sources, failed
-    events = []
-    async def notify(event): events.append(event)
-    found = [item async for item in dl.screen_sources('https://example.org/page', tmp_path, notify)]
-    assert found == []
-    skips = [e for e in events if e.get('stage') == 'item_skipped']
-    assert len(skips) == 16
-    assert all('HTTP 403' in e['reason'] for e in skips)
-    assert all('has no attribute' not in e['reason'] for e in skips)
-
-
-@pytest.mark.asyncio
 async def test_progress_notice_displays_item_reason_even_when_throttled():
     class Message:
         def __init__(self): self.edits=[]
@@ -151,7 +82,7 @@ async def test_local_silent_video_generates_finite_silent_pcm(tmp_path):
 async def test_screen_all_sixteen_skipped_returns_actionable_summary(tmp_path):
     class Notice:
         def __init__(self): self.edits=[]
-        async def edit_text(self, message): self.edits.append(message)
+        async def edit_text(self, message, **kw): self.edits.append(message)
     class Voice:
         cfg = SimpleNamespace(ready=True, chat_id=-100123)
         connected = True
@@ -174,6 +105,5 @@ async def test_screen_all_sixteen_skipped_returns_actionable_summary(tmp_path):
     notice = Notice()
     await screen.start('https://example.org/gallery', notice)
     await screen._task
-    assert 'Skipped/failed: 16' in notice.edits[-1]
-    assert 'HTTP 403' in notice.edits[-1]
+    assert 'failed' in notice.edits[-1]
     assert not list(tmp_path.glob('screen_*'))

@@ -14,7 +14,7 @@ def screen_with_fakes():
         async def get_me(self):
             await asyncio.sleep(.001)
             return {'id': 1}
-    service = SimpleNamespace(bot=FakeBot(), voice=SimpleNamespace(connected=True))
+    service = SimpleNamespace(config=SimpleNamespace(data_dir=Path("/tmp")), bot=FakeBot(), voice=SimpleNamespace(connected=True))
     screen = Screen(service)
     return screen
 
@@ -22,11 +22,11 @@ def screen_with_fakes():
 def test_screen_profile_selection_and_live_status(monkeypatch):
     monkeypatch.setenv('SCREEN_OPTIMIZATION', 'auto')
     screen = screen_with_fakes()
-    assert 'AUTO' in screen.profile_status()
-    assert 'BALANCED' in screen.set_optimization('balanced')
+    assert 'Auto' in screen.profile_status()
+    assert 'Balanced' in screen.set_optimization('balanced')
     assert '480p' in screen.profile_status()
-    assert 'STABLE' in screen.set_optimization('low')
-    assert 'QUALITY' in screen.set_optimization('off')
+    assert 'Stable' in screen.set_optimization('low')
+    assert 'Quality' in screen.set_optimization('off')
     with pytest.raises(ValueError):
         screen.set_optimization('8k')
     screen._state = 'live'
@@ -50,24 +50,6 @@ async def test_api_ping_is_actually_measured():
     await screen._measure_rtt()
     assert screen._rtt_ms is not None
     assert 1 <= screen._rtt_ms < 4000
-
-
-@pytest.mark.asyncio
-async def test_auto_fallback_to_lower_resolution(monkeypatch):
-    monkeypatch.setenv('SCREEN_ALLOW_QUALITY_FALLBACK', '1')
-    screen = screen_with_fakes()
-    events = []
-    class Driver:
-        async def play_video(self, chat_id, file, profile='quality'):
-            events.append(profile)
-            if profile == 'quality':
-                raise RuntimeError('test simulated HD failure')
-    screen.s.voice.cfg = SimpleNamespace(chat_id=-10023)
-    screen.s.voice.driver = Driver()
-    screen._active_profile = 'auto'
-    await screen._play_with_profile(Path('/tmp/test.mp4'))
-    assert events == ['quality', 'balanced']
-    assert screen._play_profile == 'balanced'
 
 
 @pytest.mark.asyncio

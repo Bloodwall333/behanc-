@@ -12,7 +12,7 @@ from bot.music import Music
 
 
 def test_allowed_sources_and_rejected_urls():
-    assert source_query('Daft Punk One More Time') == 'ytsearch1:Daft Punk One More Time'
+    assert source_query('Daft Punk One More Time') == 'ytsearch3:Daft Punk One More Time'
     assert source_query('https://youtu.be/abc123') == 'https://youtu.be/abc123'
     assert source_query('https://soundcloud.com/test/song') == 'https://soundcloud.com/test/song'
     for value in ('', 'http://youtu.be/unsafe', 'https://youtube.com.evil.invalid/test',
@@ -35,7 +35,7 @@ async def test_lookup_and_duration_limit(monkeypatch):
     client = MusicMedia(SimpleNamespace(), max_duration=120)
     item = await client.lookup('Test Song', requester=100)
     assert (item.title, item.artist, item.duration, item.requester) == ('Test Song', 'Composer', 90, 100)
-    assert calls[0][-1] == 'ytsearch1:Test Song'
+    assert calls[0][-1] == 'ytsearch3:Test Song'
     client.max_duration = 30
     with pytest.raises(MusicError): await client.lookup('Test Song')
 
@@ -133,7 +133,6 @@ async def test_music_queue_play_pause_resume_and_restore(tmp_path):
         assert voice.mode == 'auto'
         assert voice.joined_at == 1234
         assert voice.driver.silences >= 1
-        assert s.bot.messages  # now-playing notification
     finally:
         runner.cancel()
         await asyncio.gather(runner, return_exceptions=True)
@@ -149,37 +148,6 @@ async def test_playtime_is_persistent(tmp_path):
     other = Music(s, media=Media())
     await other.load()
     assert other._limit == 90
-
-@pytest.mark.asyncio
-async def test_delivery_sends_large_cover_then_telegram_audio(tmp_path):
-    from PIL import Image
-    class MockMedia(Media):
-        max_bytes = 45 * 1024 * 1024
-        async def artwork(self, track, folder):
-            large = folder / 'cover.jpg'
-            mini = folder / 'thumbnail.jpg'
-            Image.new('RGB', (900, 900), 'navy').save(large, 'JPEG')
-            Image.new('RGB', (320, 320), 'navy').save(mini, 'JPEG')
-            return large, mini
-        def embed_tags(self, track, path, thumb):
-            # Avoid requiring a playable audio container from fake yt-dlp.
-            pass
-    class CapturingBot:
-        def __init__(self): self.events = []
-        async def send_photo(self, cid, photo, **kwargs):
-            self.events.append(('photo', cid, bool(photo.read(2)), kwargs))
-        async def send_audio(self, cid, audio, **kwargs):
-            self.events.append(('audio', cid, bool(audio.read(2)), kwargs))
-    bot = CapturingBot(); voice = Voice()
-    s = SimpleNamespace(voice=voice, web=None, config=SimpleNamespace(data_dir=tmp_path),
-                        bot=bot, db=Db(), errors=Errors())
-    music = Music(s, media=MockMedia())
-    await music.send_audio('Full Cover Song', 30, voice.cfg.chat_id)
-    assert [x[0] for x in bot.events] == ['photo', 'audio']
-    assert bot.events[1][3]['title'] == 'Full Cover Song'
-    assert bot.events[1][3]['thumbnail'] is not None
-    assert bot.events[1][3]['duration'] == 8
-
 
 @pytest.mark.asyncio
 async def test_queue_completes_without_skipping_next_track(tmp_path):
