@@ -1,12 +1,14 @@
 """MediaGuard 6.25.3: native Telegram moderation with explicit privilege boundaries.
 
-Commands: /k, /m, /adm, /g, /ung, /mod, /z.
+Commands: /k (/ban), /kick, /unban, /m (/mute), /unmute, /rm, /adm, /g, /ung, /mod, /z.
+Who may do what is decided in one place: moderation_rights.Rights.
 All persistent settings are stored separately, never inside the main XP DB.
 Bot-managed delegation is separate from native Telegram administrator rights.
 """
 from __future__ import annotations
 
 from .ui import text as _T
+from .moderation_rights import GRANTS, Denied, Rights, approved_ban, status_of
 import asyncio
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
@@ -32,7 +34,7 @@ from telegram.ext import (
 
 LOG = logging.getLogger('media_guard.mod')
 CALLBACK = 'mgmod:'
-RE_USERNAME = re.compile(r'^@[A-Za-z0-9_]{5,32}$')
+RE_USERNAME = re.compile(r'^@[A-Za-z0-9_]{3,32}$')  # collectible usernames are shorter than 5
 RE_URL = re.compile(r'(?i)(?<!\w)(?:https?://|www\.|t\.me/|telegram\.me/|discord\.gg/|wa\.me/|bit\.ly/|tinyurl\.com/)[^\s<>()]+|(?i:(?<![\w@])(?:[a-z0-9-]+\.)+(?:com|net|org|br|io|gg|co|app|dev|me|xyz|info|ru|tv|shop|site)\b(?:/[^\s<>()]*)?)')
 RE_DURATION = re.compile(r'^(\d{1,4})([mhd])$')
 ADMIN_FLAGS = (
@@ -56,7 +58,8 @@ PERMISSION_NAMES = {
     'call': 'can_manage_video_chats',
 }
 # A delegated right authorizes only MediaGuard actions, never Telegram administration.
-DELEGATED_ACTIONS = ('mute', 'ban', 'delete')
+DELEGATED_ACTIONS = GRANTS
+GRANT_WORDS = {**{a: (a,) for a in GRANTS}, 'kick': ('ban',), 'staff': GRANTS}
 
 
 def button(text: str, *, success: bool = False, callback_data=None, url=None):
@@ -97,10 +100,10 @@ def duration(raw: str, default_minutes: int) -> int:
         return int(default_minutes)
     match = RE_DURATION.fullmatch(raw.lower())
     if not match:
-        raise ValueError('Use a duration such as 10m, 2h or 1d.')
+        raise ValueError('didn\'t get the time\n\nuse something like 10m, 2h or 1d')
     minutes = int(match.group(1)) * {'m': 1, 'h': 60, 'd': 1440}[match.group(2)]
     if not 1 <= minutes <= 525600:
-        raise ValueError('Duration must be between 1 minute and 365 days.')
+        raise ValueError('the time has to be between 1m and 365d')
     return minutes
 
 
@@ -187,6 +190,8 @@ class ModerationExtension:
         self._rule_cache = {}
         self._profile = None
         self._init_db()
+        from .handlers import OWNER_ID
+        self.rights = Rights(service.bot, self.delegated_actions, OWNER_ID)
 
     def _connect(self):
         con = sqlite3.connect(str(self.dbpath), timeout=5)
@@ -229,7 +234,7 @@ class ModerationExtension:
                 CREATE TABLE IF NOT EXISTS delegated_rights (
                     chat_id INTEGER NOT NULL,
                     user_id INTEGER NOT NULL,
-                    action TEXT NOT NULL CHECK(action IN ('mute','ban','delete')),
+                    action TEXT NOT NULL,
                     granted_by INTEGER NOT NULL,
                     granted_at INTEGER NOT NULL,
                     PRIMARY KEY(chat_id,user_id,action)
@@ -238,8 +243,32 @@ class ModerationExtension:
                     ON delegated_rights(chat_id,user_id);
             ''')
             con.commit()
+            self._drop_action_check(con)
         finally:
             con.close()
+
+    @staticmethod
+    def _drop_action_check(con):
+        """Older files only accept mute/ban/delete. Rebuild the table once, keeping every grant;
+        action names are validated in set_delegation. All or nothing."""
+        old = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='delegated_rights'").fetchone()
+        if 'CHECK' not in old[0].upper():
+            return
+        try:
+            con.execute('BEGIN IMMEDIATE')
+            con.execute('''CREATE TABLE delegated_rights_new (
+                chat_id INTEGER NOT NULL, user_id INTEGER NOT NULL, action TEXT NOT NULL,
+                granted_by INTEGER NOT NULL, granted_at INTEGER NOT NULL,
+                PRIMARY KEY(chat_id,user_id,action))''')
+            con.execute('''INSERT INTO delegated_rights_new(chat_id,user_id,action,granted_by,granted_at)
+                SELECT chat_id,user_id,action,granted_by,granted_at FROM delegated_rights''')
+            con.execute('DROP TABLE delegated_rights')
+            con.execute('ALTER TABLE delegated_rights_new RENAME TO delegated_rights')
+            con.execute('CREATE INDEX IF NOT EXISTS delegated_by_user ON delegated_rights(chat_id,user_id)')
+            con.commit()
+        except BaseException:
+            con.rollback()
+            raise
 
     def _row(self, sql, args=()):
         with closing(self._connect()) as con:
@@ -321,45 +350,60 @@ class ModerationExtension:
     def _group(update):
         chat = update.effective_chat
         if not chat or chat.type not in ('group', 'supergroup'):
-            raise ValueError('Use this command inside a group.')
+            raise ValueError('that only works in a group')
         if not update.effective_user:
-            raise PermissionError('An identifiable administrator is required.')
+            raise Denied("i can't tell who sent that")
         return chat
 
     async def _operator(self, update, *, owner_only=False, action: str | None = None):
         chat = self._group(update)
-        actor = await self.s.bot.get_chat_member(chat.id, update.effective_user.id)
-        native_admin = actor.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR)
-        if owner_only:
-            from .handlers import OWNER_ID
-            if not native_admin or (actor.status != ChatMemberStatus.OWNER
-                    and update.effective_user.id != OWNER_ID):
-                raise PermissionError('Only the group owner can delegate permissions.')
-        elif not native_admin:
-            if action not in DELEGATED_ACTIONS or not await asyncio.to_thread(
-                    self.has_delegation, chat.id, update.effective_user.id, action):
-                raise PermissionError('This action requires group administrator permission.')
-        me = await self.s.bot.get_chat_member(chat.id, self.s.bot.id)
-        if me.status not in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR):
-            raise PermissionError('The bot must be a group administrator.')
-        return chat, me
+        await self.rights.require(update, 'grant' if owner_only else action or 'settings')
+        return chat, await self.rights.require_bot(chat.id, action)
+
+    async def _staff_target(self, update, context, action):
+        """(chat, target id, name, remaining words, membership) once everyone checks out."""
+        chat = self._group(update)
+        level = await self.rights.require(update, action)
+        await self.rights.require_bot(chat.id, action)
+        uid, name, rest = await self._target(update, context.args or [])
+        member = await self.rights.check_target(chat.id, level, update.effective_user.id, uid)
+        return chat, uid, name, rest, member
+
+    @staticmethod
+    def _replied(update):
+        """The message being replied to; in a forum topic Telegram fills in the topic's own header."""
+        reply = getattr(update.effective_message, 'reply_to_message', None)
+        return None if reply is None or getattr(reply, 'forum_topic_created', None) else reply
 
     async def _target(self, update, args):
         chat = update.effective_chat
-        reply = getattr(update.effective_message, 'reply_to_message', None)
-        target = getattr(reply, 'from_user', None) if reply else None
-        if target:
+        args = list(args)
+        # A tapped name of someone without a username arrives as an entity, not as @name.
+        for entity in getattr(update.effective_message, 'entities', None) or ():
+            user = getattr(entity, 'user', None)
+            words = update.effective_message.parse_entity(entity).split() if user else []
+            if words and args[:len(words)] == words:
+                self.save_user(chat.id, user)
+                return user.id, user.username or user.full_name, args[len(words):]
+        reply = self._replied(update)
+        # Someone named in the command wins over the message it happens to reply to.
+        named = bool(args) and (args[0].startswith('@') or (args[0].isdecimal() and len(args[0]) >= 5))
+        if reply is not None and not named:
+            if getattr(reply, 'sender_chat', None) or getattr(reply, 'from_user', None) is None:
+                raise ValueError("that message was sent as a group or channel, there's no member behind it\n\n"
+                                 'use their @username instead')
+            target = reply.from_user
             self.save_user(chat.id, target)
-            return target.id, target.username or target.full_name, list(args)
+            return target.id, target.username or target.full_name, args
         if not args:
-            raise ValueError('Reply to a user or provide @username.')
-        name, rest = args[0], list(args[1:])
+            raise ValueError("who?\n\nreply to their message or add their @username")
+        name, rest = args[0], args[1:]
         if name.isdecimal() and 1 <= int(name) <= 2**63 - 1:
             user_id = int(name)
             row = self._row('SELECT * FROM known WHERE chat_id=? AND user_id=?', (chat.id, user_id))
             return user_id, (row['username'] or row['name']) if row else str(user_id), rest
         if not RE_USERNAME.fullmatch(name):
-            raise ValueError('Use @username, numeric user ID, or reply to a message.')
+            raise ValueError("couldn't tell who u mean\n\nreply to their message or use their @username")
         username = name[1:]
         row = self._row('''SELECT * FROM known WHERE chat_id=? AND username=? COLLATE NOCASE
             ORDER BY last_seen DESC LIMIT 1''', (chat.id, username))
@@ -375,20 +419,24 @@ class ModerationExtension:
                         (chat.id, username)) as cursor:
                         xp_row = await cursor.fetchone()
                     if xp_row:
+                        await self._same_username(chat.id, int(xp_row[0]), username)
                         return int(xp_row[0]), username, rest
                 except (sqlite3.Error, AttributeError, TypeError):
                     pass
-            raise ValueError('Username not registered. Reply to a message from that user first.')
+            raise ValueError("i haven't seen that @username here yet\n\nreply to one of their messages instead")
+        await self._same_username(chat.id, int(row['user_id']), username)
         return int(row['user_id']), row['username'] or row['name'], rest
 
-    async def _safe_target(self, chat_id, user_id):
-        from .handlers import OWNER_ID
-        if user_id in (self.s.bot.id, OWNER_ID):
-            raise PermissionError('This account cannot be moderated.')
-        member = await self.s.bot.get_chat_member(chat_id, user_id)
-        if member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR):
-            raise PermissionError('Administrators cannot be moderated by this command.')
-        return member
+    async def _same_username(self, chat_id, user_id, username):
+        """Usernames move between accounts: never act on the account that used to have it."""
+        try:
+            user = (await self.s.bot.get_chat_member(chat_id, user_id)).user
+        except BadRequest:
+            return
+        now = getattr(user, 'username', None)
+        if now and now.lower() != username.lower():
+            self.save_user(chat_id, user)
+            raise ValueError("that @username changed hands\n\nreply to one of their messages instead")
 
     @staticmethod
     async def _say(update, text, **kwargs):
@@ -402,28 +450,36 @@ class ModerationExtension:
 
     async def _error(self, update, exc):
         reason = str(exc)
-        # Prevent cascades of identical error messages (e.g. unauthorized
-        # moderation commands replayed after reconnect). Never block commands.
-        actor = getattr(update, 'effective_user', None)
-        chat = getattr(update, 'effective_chat', None)
-        key = (getattr(chat, 'id', None), getattr(actor, 'id', None),
-               type(exc).__name__, reason[:160])
-        now = time.monotonic()
-        if now - self._error_recent.get(key, -1e9) < 45:
-            LOG.info('Suppressed duplicate moderation error response')
-            return
-        if len(self._error_recent) > 2048:
-            self._error_recent.clear()
-        self._error_recent[key] = now
         if isinstance(exc, (BadRequest, Forbidden)):
             reason = "telegram won't let me touch that member... check my admin rights"
+        elif isinstance(exc, TelegramError):
+            reason = "telegram didn't answer in time\n\ntry that again"
         elif not isinstance(exc, (ValueError, PermissionError)):
             LOG.exception('Moderation operation failed', exc_info=exc)
             reason = "that didn't go through\n\ncheck my admin rights and try again"
+        # Every command gets its answer. A repeated refusal replaces the previous
+        # one, so the chat never holds more than one copy of it.
+        actor = getattr(update, 'effective_user', None)
+        chat = getattr(update, 'effective_chat', None)
+        key = (getattr(chat, 'id', None), getattr(actor, 'id', None), reason[:160])
+        now = time.monotonic()
+        last, old = self._error_recent.pop(key, (-1e9, None))
+        if now - last < 3:  # the same answer is still the latest thing on screen
+            self._error_recent[key] = (last, old)
+            return
         try:
-            await self._say(update, _T.error(reason[:350]))
+            sent = await self._say(update, _T.error(reason[:350]))
         except TelegramError:
             LOG.warning('Moderation error notice failed', exc_info=True)
+            return
+        if len(self._error_recent) > 2048:
+            self._error_recent.clear()
+        self._error_recent[key] = (now, getattr(sent, 'message_id', None))
+        if old and now - last < 600:
+            try:
+                await self.s.bot.delete_message(chat.id, old)
+            except TelegramError:
+                pass  # already gone
 
     async def _execute(self, update, op):
         try:
@@ -437,7 +493,7 @@ class ModerationExtension:
                 age = (datetime.now(timezone.utc) - sent_at).total_seconds()
                 if age > 120:
                     LOG.info('Ignored stale moderation command (age=%.0fs)', age)
-                    return
+                    raise ValueError("that one reached me late, so i didn't act on it\n\nsend it again if u still want it")
             await op()
         except (ValueError, PermissionError, TelegramError) as exc:
             await self._error(update, exc)
@@ -448,23 +504,40 @@ class ModerationExtension:
 
     async def ban(self, update, context):
         async def process():
-            chat, me = await self._operator(update, action='ban')
-            if not getattr(me, 'can_restrict_members', False):
-                raise PermissionError("i need the \"ban users\" admin right for that")
-            uid, name, unused = await self._target(update, context.args or [])
-            await self._safe_target(chat.id, uid)
-            await self.s.bot.ban_chat_member(chat.id, uid, revoke_messages=False)
+            chat, uid, name, _, _ = await self._staff_target(update, context, 'ban')
+            with approved_ban(chat.id, uid):
+                await self.s.bot.ban_chat_member(chat.id, uid, revoke_messages=False)
             await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'banned', nxt='tap unban to let them back in'), reply_markup=markup(
                 button('unban', success=True, callback_data=f'mgmod:unban:{uid}')))
         await self._execute(update, process)
 
+    async def kick(self, update, context):
+        """Out of the group, free to come back. Same right as a ban."""
+        async def process():
+            chat, uid, name, _, member = await self._staff_target(update, context, 'ban')
+            if chat.type != 'supergroup':
+                raise ValueError('only works in a supergroup')
+            if status_of(member) in ('left', 'kicked', 'banned'):
+                raise ValueError("they're not in the group")
+            with approved_ban(chat.id, uid):
+                # In a supergroup, unbanning a present member removes them without a ban.
+                await self.s.bot.unban_chat_member(chat.id, uid, only_if_banned=False)
+            await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'kicked', nxt='they can come back with a link'))
+        await self._execute(update, process)
+
+    async def unban(self, update, context):
+        async def process():
+            chat, uid, name, _, member = await self._staff_target(update, context, 'ban')
+            if not await self._lift_ban(chat.id, uid, member):
+                raise ValueError("they're not banned")
+            await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'unbanned', nxt='they can join again'))
+        await self._execute(update, process)
+
     async def mute(self, update, context):
         async def process():
-            chat, me = await self._operator(update, action='mute')
-            if not getattr(me, 'can_restrict_members', False):
-                raise PermissionError("i need the \"ban users\" admin right for that")
-            uid, name, rest = await self._target(update, context.args or [])
-            await self._safe_target(chat.id, uid)
+            chat, uid, name, rest, member = await self._staff_target(update, context, 'mute')
+            if status_of(member) in ('left', 'kicked', 'banned'):
+                raise ValueError("they're not in the group")
             settings = self.config(chat.id)
             length = duration(rest[0], settings['mute_minutes']) if rest else settings['mute_minutes']
             await self._mute_user(chat.id, uid, length)
@@ -472,6 +545,28 @@ class ModerationExtension:
                                                   nxt=f'they can talk again in {_T.span(length*60)}.'), reply_markup=markup(
                 button('unmute', success=True, callback_data=f'mgmod:unmute:{uid}')))
         await self._execute(update, process)
+
+    async def unmute(self, update, context):
+        async def process():
+            chat, uid, name, _, member = await self._staff_target(update, context, 'mute')
+            if not await self._lift_mute(chat.id, uid, member):
+                raise ValueError("they're not muted")
+            await self._say(update, _T.mod_action(_T.Raw(mention(uid,name)), 'unmuted'))
+        await self._execute(update, process)
+
+    async def _lift_ban(self, chat_id, uid, member):
+        if status_of(member) not in ('kicked', 'banned'):
+            return False
+        await self.s.bot.unban_chat_member(chat_id, uid, only_if_banned=True)
+        return True
+
+    async def _lift_mute(self, chat_id, uid, member):
+        if status_of(member) != 'restricted':
+            return False
+        info = await self.s.bot.get_chat(chat_id)
+        await self.s.bot.restrict_chat_member(chat_id, uid, restore_permissions(info),
+                                              use_independent_chat_permissions=True)
+        return True
 
     async def _mute_user(self, chat_id, uid, minutes):
         until = datetime.now(timezone.utc) + timedelta(minutes=minutes)
@@ -611,62 +706,74 @@ class ModerationExtension:
                 rights = self.delegated_actions(chat.id, uid)
                 await self._say(update, f'{mention(uid,name)}: {html.escape(", ".join(rights) if rights else 'no extra rights')}')
                 return
-            if not parts or parts[0].lower() not in DELEGATED_ACTIONS:
-                raise ValueError('use /g mute|ban|delete @username, /g list or /g perms @username')
-            action = parts.pop(0).lower()
+            actions, parts = self._grant_words(parts)
+            if not actions:
+                raise ValueError('which right?\n\nuse /g mute, ban, warn, delete or staff (all of them) + @username')
             uid, name, extra = await self._target(update, parts)
             if extra:
-                raise ValueError('too many words, use /g action @username')
+                raise ValueError('too many words, use /g mute @username')
             from .handlers import OWNER_ID
             if uid in (self.s.bot.id, OWNER_ID, update.effective_user.id):
                 raise PermissionError("can't give rights to that one")
             member = await self.s.bot.get_chat_member(chat.id, uid)
-            if member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.BANNED, ChatMemberStatus.LEFT):
+            if getattr(member.user, 'is_bot', False):
+                raise PermissionError("that's a bot or an anonymous admin, i can't give it rights")
+            if member.status == ChatMemberStatus.OWNER:
+                raise PermissionError('they own the group, they can already do everything')
+            if member.status in (ChatMemberStatus.BANNED, ChatMemberStatus.LEFT):
                 raise PermissionError("they're not in the group")
-            self.set_delegation(chat.id, uid, action, update.effective_user.id)
-            await self._say(update, f'{mention(uid,name)} can {action} now')
+            for action in actions:
+                self.set_delegation(chat.id, uid, action, update.effective_user.id)
+            use = {'mute': '/m', 'ban': '/k', 'warn': '/warn', 'delete': '/rm'}
+            await self._say(update, f'{mention(uid,name)} can {", ".join(actions)} now\n\n'
+                            f'with {" ".join(use[a] for a in actions)}, replying to the person')
         await self._execute(update, process)
+
+    @staticmethod
+    def _grant_words(words):
+        """Split "mute ban @ana" or "@ana mute" into the rights and everything else."""
+        actions, rest = set(), []
+        for word in words:
+            known = GRANT_WORDS.get(word.lower().strip(','))
+            if known:
+                actions.update(known)
+            else:
+                rest.append(word)
+        return [a for a in GRANTS if a in actions], rest
 
     async def ungrant(self, update, context):
         """Revoke delegated actions without touching native admin rights."""
         async def process():
             chat, _ = await self._operator(update, owner_only=True)
-            args = list(context.args or [])
-            action = None
-            if args and args[0].lower() in DELEGATED_ACTIONS:
-                action = args.pop(0).lower()
+            actions, args = self._grant_words(context.args or [])
             uid, name, extra = await self._target(update, args)
             if extra:
-                raise ValueError('too many words, use /ung [action] @username')
+                raise ValueError('too many words, use /ung mute @username')
             old = self.delegated_actions(chat.id, uid)
             if not old:
                 raise ValueError('they have no extra rights')
-            if action is not None and action not in old:
+            gone = [a for a in actions if a in old] if actions else list(old)
+            if not gone:
                 raise ValueError("they don't have that right")
-            self.remove_delegation(chat.id, uid, action)
-            label = action or ', '.join(old)
-            await self._say(update, f"{mention(uid,name)} can't {label} anymore")
+            for action in gone:
+                self.remove_delegation(chat.id, uid, action)
+            await self._say(update, f"{mention(uid,name)} can't {', '.join(gone)} anymore")
         await self._execute(update, process)
 
     async def remove_message(self, update, context):
         """/rm is the only bot-mediated action for delegated delete rights."""
         async def process():
-            chat, me = await self._operator(update, action='delete')
-            if not getattr(me, 'can_delete_messages', False):
-                raise PermissionError('The bot needs Delete messages permission.')
-            reply = getattr(update.effective_message, 'reply_to_message', None)
+            chat = self._group(update)
+            level = await self.rights.require(update, 'delete')
+            await self.rights.require_bot(chat.id, 'delete')
+            reply = self._replied(update)
             if reply is None:
-                raise ValueError('Reply to the message that should be deleted.')
-            target = getattr(reply, 'from_user', None)
-            if target is not None:
-                from .handlers import OWNER_ID
-                if target.id in (self.s.bot.id, OWNER_ID):
-                    raise PermissionError('This message cannot be removed.')
-                member = await self.s.bot.get_chat_member(chat.id, target.id)
-                if member.status in (ChatMemberStatus.OWNER, ChatMemberStatus.ADMINISTRATOR):
-                    raise PermissionError('Administrator messages cannot be removed.')
+                raise ValueError('reply to the message u want gone')
             if getattr(reply, 'sender_chat', None) is not None:
-                raise PermissionError('Anonymous or channel messages require a group administrator.')
+                if level == 'grant':
+                    raise Denied('that was sent as the group or a channel\n\nonly an admin can delete it')
+            elif reply.from_user is not None and reply.from_user.id != update.effective_user.id:
+                await self.rights.check_target(chat.id, level, update.effective_user.id, reply.from_user.id)
             await self.s.bot.delete_message(chat.id, reply.message_id)
             # Keep output minimal; a delegated cleaner is not a Telegram admin.
         await self._execute(update, process)
@@ -710,7 +817,8 @@ class ModerationExtension:
                 await q.answer('already completed')
                 return
             required = {'unban':'ban', 'unmute':'mute'}.get(action[1])
-            _, me = await self._operator(update, action=required)
+            level = await self.rights.require(update, required or 'settings')
+            await self.rights.require_bot(chat.id, required)
             if action[1] == 'rule':
                 if len(action)!=4:
                     raise ValueError('Invalid panel action.')
@@ -727,22 +835,14 @@ class ModerationExtension:
             elif action[1] in ('unban','unmute'):
                 if len(action)!=3 or not action[2].isdecimal():
                     raise ValueError('Invalid target.')
-                if not getattr(me, 'can_restrict_members',False):
-                    raise PermissionError("i need the \"ban users\" admin right for that")
                 uid=int(action[2])
                 async with self._lock:
+                    member=await self.rights.check_target(chat.id, level, update.effective_user.id, uid)
                     if action[1]=='unban':
-                        member=await self.s.bot.get_chat_member(chat.id,uid)
-                        if member.status == ChatMemberStatus.BANNED:
-                            await self.s.bot.unban_chat_member(chat.id,uid,only_if_banned=True)
+                        await self._lift_ban(chat.id, uid, member)
                         label='unbanned'
                     else:
-                        member=await self.s.bot.get_chat_member(chat.id,uid)
-                        if member.status == ChatMemberStatus.RESTRICTED:
-                            info=await self.s.bot.get_chat(chat.id)
-                            await self.s.bot.restrict_chat_member(chat.id,uid,
-                                    restore_permissions(info),
-                                    use_independent_chat_permissions=True)
+                        await self._lift_mute(chat.id, uid, member)
                         label='unmuted'
                     await q.answer('done')
                     await q.edit_message_reply_markup(reply_markup=markup(
@@ -852,7 +952,8 @@ class ModerationExtension:
         app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.ALL,
                                        self.guard),group=-2)
         for key,func in (
-            ('k', self.ban), ('m', self.mute), ('adm',self.tag_admin), ('unadm',self.unadmin),
+            (('k','ban'), self.ban), ('kick', self.kick), ('unban', self.unban),
+            (('m','mute'), self.mute), ('unmute', self.unmute), ('adm',self.tag_admin), ('unadm',self.unadmin),
             ('g',self.grant),('ung',self.ungrant),('rm',self.remove_message),
             ('mod',self.panel),('z',self.panel),
         ):

@@ -16,6 +16,7 @@ from telegram.ext import ApplicationHandlerStop
 from . import VERSION
 from .capabilities import ADMIN, OWNER, VOICE, has_right, is_admin, probe, registered, summary
 from .presentation import card, short
+from ..moderation_rights import Denied
 
 
 class PublicError(Exception):
@@ -107,6 +108,19 @@ class Commands:
             raise PublicError('your administrator account needs ' + right.removeprefix('can_').replace('_', ' '))
         if not is_admin(bot) or (right and not has_right(bot, right)):
             raise PublicError('behanc needs administrator access' + (' with ' + right.removeprefix('can_').replace('_', ' ') if right else ''))
+        return chat
+
+    async def staff(self, update, action, uid=None):
+        """Same rule as /m and /k: admins with the right, or members who got it with /g."""
+        chat = self.group(update)
+        rights = self.r.s.moderation_v625.rights
+        try:
+            level = await rights.require(update, action)
+            await rights.require_bot(chat.id, action)
+            if uid is not None:
+                await rights.check_target(chat.id, level, update.effective_user.id, uid)
+        except Denied as exc:
+            raise PublicError(str(exc)) from None
         return chat
 
     async def target(self, update, args, *, self_default=False):
@@ -369,11 +383,10 @@ class Commands:
         await self.r.say(update, card('administrator permissions', text))
 
     async def cmd_warn(self, update, args):
-        chat = await self.admin(update, 'can_restrict_members')
+        await self.staff(update, 'warn')
         uid, rest = await self.target(update, args)
+        chat = await self.staff(update, 'warn', uid)
         target = await self.member(chat.id, uid)
-        if is_admin(target) or uid in (self.r.owner, self.r.bot.id):
-            raise PublicError('administrator and protected accounts cannot receive a warning here')
         reason = ' '.join(rest).strip() or 'group rules'
         if len(reason) > 400:
             raise PublicError('keep the reason within 400 characters')
@@ -388,8 +401,9 @@ class Commands:
             count_=T.count(total, 'active warning'), nxt='remove the latest one with /unwarn'))
 
     async def cmd_unwarn(self, update, args):
-        chat = await self.admin(update, 'can_restrict_members')
+        await self.staff(update, 'warn')
         uid, rest = await self.target(update, args)
+        chat = await self.staff(update, 'warn', uid)
         if rest:
             raise PublicError('Reply to the member with /unwarn, or send /unwarn and their ID')
         async with self.r.group_lock(chat.id):
@@ -405,7 +419,7 @@ class Commands:
         chat = self.group(update)
         uid, rest = await self.target(update, args, self_default=True)
         if uid != update.effective_user.id:
-            await self.admin(update)
+            await self.staff(update, 'warn')
         if rest:
             raise PublicError('Reply to the member with /warnings, or send /warnings and their ID')
         rows = await self.r.store.query('SELECT reason,at FROM warnings WHERE chat_id=? AND user_id=? AND active=1 ORDER BY id DESC LIMIT 20', (chat.id, uid))

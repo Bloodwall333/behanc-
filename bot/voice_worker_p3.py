@@ -376,36 +376,75 @@ class NativeEngine:
             emit(event='disconnected', reason='join_timeout')
             raise
 
+    async def _call_members(self):
+        """Who is in the group call, asked from Telegram itself (up to 1000 people).
+        Works without this account being in the call. Raises on network trouble."""
+        from pyrogram.raw.functions.channels import GetFullChannel
+        from pyrogram.raw.functions.messages import GetFullChat
+        from pyrogram.raw.functions.phone import GetGroupCall, GetGroupParticipants
+        cid = self.cfg.chat_id
+        cached=getattr(self,'_mg20_call_cache',None)
+        if cached and cached[0]>time.monotonic():
+            ref=cached[1]
+        else:
+            peer = await self.client.resolve_peer(cid)
+            if hasattr(peer,'channel_id'):
+                from pyrogram.raw.types import InputChannel
+                channel = InputChannel(channel_id=peer.channel_id,access_hash=peer.access_hash)
+                full = await asyncio.wait_for(self.client.invoke(GetFullChannel(channel=channel)),timeout=5)
+            else:
+                full = await asyncio.wait_for(self.client.invoke(GetFullChat(chat_id=abs(cid))),timeout=5)
+            call = getattr(full.full_chat,'call',None)
+            if not call:
+                return {'known':False,'complete':False,'reason':'no_call'}
+            from pyrogram.raw.types import InputGroupCall
+            ref=InputGroupCall(id=call.id, access_hash=call.access_hash)
+            self._mg20_call_cache=(time.monotonic()+45,ref)
+        data = await asyncio.wait_for(self.client.invoke(GetGroupCall(call=ref,limit=200)),timeout=6)
+        users, people = set(), {}
+        def collect(batch):
+            for user in getattr(batch,'users',None) or ():
+                people[getattr(user,'id',None)] = user
+            for item in batch.participants:
+                if getattr(item,'left',False):continue
+                uid = getattr(getattr(item,'peer',None),'user_id',None)
+                if isinstance(uid,int) and uid>0:users.add(uid)
+        collect(data)
+        offset = getattr(data,'participants_next_offset','') or ''
+        pages = 0
+        while offset and pages < 4:
+            batch = await asyncio.wait_for(self.client.invoke(GetGroupParticipants(
+                call=ref, ids=[], sources=[], offset=offset, limit=200)),timeout=6)
+            collect(batch)
+            offset = getattr(batch,'next_offset','') or ''
+            pages+=1
+        return {'known':not bool(offset),'complete':not bool(offset),'users':users,'people':people}
+
     async def _mg55_participants(self):
-        """Read-only, bounded snapshot; never touches playback or the RPC queue."""
-        if not self.connected or self.calls is None:
-            return None
-        getter = getattr(self.calls, 'get_participants', None)
-        if not callable(getter):
-            return None
+        """(records, reason) for the call-time ranking; records is None when unknown."""
+        if self.client is None or not getattr(self.client, 'is_connected', False):
+            return None, 'offline'
         try:
-            result = await asyncio.wait_for(getter(self.cfg.chat_id), timeout=6)
+            found = await self._call_members()
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logging.debug('MG55 call stats unavailable: %s', type(exc).__name__)
-            return None
-        if result is None:
-            return None
+            self._mg20_call_cache = None
+            return None, type(exc).__name__[:50]
+        if found.get('reason') == 'no_call':
+            return [], 'no_call'
+        me = getattr(getattr(self.client, 'me', None), 'id', None)
         records = []
-        for participant in list(result)[:200]:
-            user = getattr(participant, 'user', None)
-            uid = getattr(participant, 'user_id', None)
-            if uid is None and user is not None:
-                uid = getattr(user, 'id', None)
-            if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
+        for uid in sorted(found['users'] - {me})[:200]:
+            person = found['people'].get(uid)
+            if getattr(person, 'bot', False):
                 continue
-            username = getattr(user, 'username', None) or getattr(participant, 'username', None) or ''
-            first = getattr(user, 'first_name', None) or getattr(participant, 'first_name', None) or ''
-            last = getattr(user, 'last_name', None) or getattr(participant, 'last_name', None) or ''
-            records.append({'user_id': uid, 'name': (str(first) + ' ' + str(last)).strip()[:96],
-                            'username': str(username)[:64]})
-        return records
+            name = f"{getattr(person, 'first_name', '') or ''} {getattr(person, 'last_name', '') or ''}".strip()
+            records.append({'user_id': uid, 'name': name[:40], 'username': str(getattr(person, 'username', '') or '')[:32]})
+        # One event is one line of at most 64 KB; without names it always fits.
+        if len(json.dumps(records)) > 48_000:
+            records = [{'user_id': r['user_id'], 'name': '', 'username': ''} for r in records]
+        return records, 'ok'
 
     def _schedule_video_reannounce(self, cid):
         """iPhone clients that were already in the call often do not render a
@@ -590,45 +629,12 @@ class NativeEngine:
             if not self.connected or self.client is None:
                 return {'known':False,'complete':False,'reason':'offline'}
             try:
-                from pyrogram.raw.functions.channels import GetFullChannel
-                from pyrogram.raw.functions.messages import GetFullChat
-                from pyrogram.raw.functions.phone import GetGroupCall, GetGroupParticipants
-                cached=getattr(self,'_mg20_call_cache',None)
-                if cached and cached[0]>time.monotonic():
-                    ref=cached[1]
-                else:
-                    peer = await self.client.resolve_peer(cid)
-                    if hasattr(peer,'channel_id'):
-                        from pyrogram.raw.types import InputChannel
-                        channel = InputChannel(channel_id=peer.channel_id,access_hash=peer.access_hash)
-                        full = await asyncio.wait_for(self.client.invoke(GetFullChannel(channel=channel)),timeout=5)
-                    else:
-                        full = await asyncio.wait_for(self.client.invoke(GetFullChat(chat_id=abs(cid))),timeout=5)
-                    call = getattr(full.full_chat,'call',None)
-                    if not call:
-                        return {'known':False,'complete':False,'reason':'no_call'}
-                    from pyrogram.raw.types import InputGroupCall
-                    ref=InputGroupCall(id=call.id, access_hash=call.access_hash)
-                    self._mg20_call_cache=(time.monotonic()+45,ref)
-                data = await asyncio.wait_for(self.client.invoke(GetGroupCall(call=ref,limit=200)),timeout=6)
-                users = set()
-                def collect(parts):
-                    for item in parts:
-                        if getattr(item,'left',False):continue
-                        participant = getattr(item,'peer',None)
-                        uid = getattr(participant,'user_id',None)
-                        if isinstance(uid,int) and uid>0:users.add(uid)
-                collect(data.participants)
-                offset = getattr(data,'participants_next_offset','') or ''
-                pages = 0
-                while offset and pages < 4:
-                    batch = await asyncio.wait_for(self.client.invoke(GetGroupParticipants(
-                        call=ref, ids=[], sources=[], offset=offset, limit=200)),timeout=6)
-                    collect(batch.participants)
-                    offset = getattr(batch,'next_offset','') or ''
-                    pages+=1
-                return {'known':not bool(offset),'complete':not bool(offset),
-                        'users':sorted(users) if not offset else [],'count':len(users)}
+                found = await self._call_members()
+                if 'users' not in found:
+                    return found
+                users = sorted(found['users'])
+                return {'known':found['known'],'complete':found['complete'],
+                        'users':users if found['complete'] else [],'count':len(users)}
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -742,19 +748,21 @@ class NativeEngine:
 
 
 async def _mg55_snapshot_loop(engine):
-    """Separate optional stats task; never await a call-control RPC."""
+    """Once a minute: who is in the group call. Never awaits a call-control RPC."""
+    said = None
     while True:
         await asyncio.sleep(60)
-        if not engine.connected:
-            continue
         try:
-            result = await engine._mg55_participants()
-            if result is not None:
-                emit(event='mg55_participants', timestamp=time.time(), participants=result)
+            records, reason = await engine._mg55_participants()
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logging.debug('MG55 snapshot skipped: %s', type(exc).__name__)
+            records, reason = None, type(exc).__name__[:50]
+        if reason != said:  # one line per change, never one per minute
+            said = reason
+            logging.info('CALL TIME | counting state: %s', reason)
+        emit(event='mg55_participants', timestamp=time.time(), participants=records, reason=reason,
+             self_id=getattr(getattr(engine.client, 'me', None), 'id', None))
 
 
 # MG97_SCREEN_TELEGRAM_TRACK_VERIFICATION

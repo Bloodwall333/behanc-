@@ -15,6 +15,7 @@ import time
 from telegram import ChatPermissions, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest, Forbidden, RetryAfter, NetworkError
 from telegram.ext import CommandHandler, MessageHandler, CallbackQueryHandler, filters
+from ..moderation_rights import approved_ban
 from .policy import Policy, Verdict, snapshot, normalize, host
 from .store import Store, DEFAULTS
 
@@ -249,7 +250,8 @@ class Sentinel:
             if not user.is_bot or user.id==self.s.bot.id or str(user.id) in allowed: continue
             if await self.admin(msg.chat.id,user.id): continue
             try:
-                await self.s.bot.ban_chat_member(msg.chat.id,user.id,until_date=datetime.now(timezone.utc)+timedelta(minutes=1))
+                with approved_ban(msg.chat.id,user.id):
+                    await self.s.bot.ban_chat_member(msg.chat.id,user.id,until_date=datetime.now(timezone.utc)+timedelta(minutes=1))
             except RetryAfter as exc:
                 self.bot_due=time.time()+seconds(exc)+1
                 break

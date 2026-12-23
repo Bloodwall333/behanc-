@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.2 · permissões de staff, /cw e /qw
+
+- Uma regra só decide quem pode moderar (bot/moderation_rights.py), usada pelos comandos, pelos botões e pela trava de banimento. /k era recusado para todo mundo, até para o dono; agora vale para o dono, o criador, admins com "banir usuários" e quem recebeu /g ban. /g mute nunca libera banimento.
+- /g aceita mute, ban, warn, delete e staff (todos), em qualquer ordem e vários de uma vez. /warn, /unwarn e /warnings valem para quem recebeu a permissão. /ung vale na hora.
+- Novos: /mute, /ban (iguais a /m e /k), /unmute, /unban e /kick. A recusa diz qual permissão falta e como o dono dá.
+- Admin do Telegram sem "banir usuários" (por exemplo os de /adm e de reputação) não silencia mais pelo bot sem /g mute.
+- /qw: os votos dos quizzes eram descartados antes de contar; agora contam. Votos antigos não voltam.
+- /cw: o tempo conta para todos na chamada, mesmo com o bot fora dela. /cw top e /qw top mostram o ranking do grupo. Sem dados, o bot diz isso em vez de desenhar zeros.
+
 ## 8.1 · música e chamada
 
 - /play com link: título e autor vêm do oEmbed (um pedido pequeno) e o download começa direto, sem abrir um yt-dlp só para ler dados. Aceita youtu.be com ?si=, m./music., shorts, live, embed, http://, sem https, link no meio do texto, on.soundcloud.com e links privados do SoundCloud. A duração vem do arquivo.

@@ -201,6 +201,7 @@ class VoiceProcessDriver:
             self._ready.add_done_callback(lambda f: None if f.cancelled() else f.exception())
             self._connected = False
             self.participant_snapshot = None
+            self.participant_status = ''
             self.last_reason = ''
             self._startup_stage = 'spawn'
             try:
@@ -261,10 +262,12 @@ class VoiceProcessDriver:
                     self.telemetry = event.get('resources', {})
                     self._connected = bool(event.get('connected'))
                 elif kind == 'mg55_participants':
-                    entries = event.get('participants', [])
+                    entries = event.get('participants')
+                    self.participant_status = str(event.get('reason') or '')[:50]
                     timestamp = event.get('timestamp', 0)
                     if isinstance(entries, list) and len(entries) <= 200 and isinstance(timestamp, (int, float)):
-                        self.participant_snapshot = {'participants': entries, 'timestamp': float(timestamp)}
+                        self.participant_snapshot = {'participants': entries, 'timestamp': float(timestamp),
+                                                     'self_id': event.get('self_id')}
                 elif kind == 'disconnected':
                     self._connected = False
                     self.last_reason = str(event.get('reason') or 'call_disconnected')[:80]

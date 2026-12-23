@@ -52,11 +52,8 @@ async def reject_other_groups(update: Update, context):
     if chat is not None and chat.id < 0 and chat.id != _ACTIVE:
         LOG.warning('ISOLATION | rejected foreign chat update | chat_id=%s', chat.id)
         raise ApplicationHandlerStop
-    # Poll answers and other update types without a chat identity must not be
-    # routed into group-specific modules. These are not in the configured
-    # allowed_updates in the inspected 2026-10-21 entry point.
-    if chat is None and getattr(update, 'poll_answer', None) is not None:
-        raise ApplicationHandlerStop
+    # Poll answers carry no chat. They must pass: they are the only source of the
+    # quiz scores, and register_answer ignores any poll this bot did not publish.
 
 
 def install(app, service=None):

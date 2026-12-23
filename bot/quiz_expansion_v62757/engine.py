@@ -749,6 +749,9 @@ def install(app, service):
         try:
             await asyncio.to_thread(engine.register_answer,poll_answer.poll_id,
                                     int(poll_answer.user.id),poll_answer.option_ids)
+            cards=getattr(service,'call_quiz_cards_v62754',None)
+            if cards is not None:
+                await cards.remember(poll_answer.user)
         except Exception as exc:
             LOG.warning('Poll answer scoring deferred: %s',type(exc).__name__)
     app.add_handler(CommandHandler('quizeasy',easy))

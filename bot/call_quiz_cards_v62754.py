@@ -99,7 +99,8 @@ class StatsStore:
                        (int(chat_id), int(user_id), _clean(name, 120), _clean(username, 120), time.time()))
             db.commit()
 
-    def observe_participants(self, chat_id: int, participants: Iterable[dict], now: float | None = None):
+    def observe_participants(self, chat_id: int, participants: Iterable[dict], now: float | None = None,
+                             self_id: int | None = None):
         now = float(now or time.time())
         pmap = {}
         for item in participants or ():
@@ -107,11 +108,15 @@ class StatsStore:
             if not uid:
                 continue
             pmap[int(uid)] = item
+        pmap.pop(self_id, None)
         present = set(pmap)
         from datetime import datetime
         from zoneinfo import ZoneInfo
         weekday = datetime.fromtimestamp(now, ZoneInfo('America/Bahia')).weekday()
         with closing(self._db()) as db:
+            if self_id:  # the bot's own call account is not a member to rank
+                for table in ('call_totals', 'call_days', 'call_live'):
+                    db.execute(f'DELETE FROM {table} WHERE chat_id=? AND user_id=?', (int(chat_id), int(self_id)))
             live_rows = {int(uid): float(last_seen) for uid, last_seen in db.execute(
                 'SELECT user_id,last_seen FROM call_live WHERE chat_id=?', (int(chat_id),)
             ).fetchall()}
@@ -162,7 +167,7 @@ class StatsStore:
                 username = ''
             else:
                 name, username, total_seconds, last_seen = row
-            pop = db.execute('SELECT COUNT(*) FROM call_totals WHERE chat_id=?', (int(chat_id),)).fetchone()[0]
+            pop = db.execute('SELECT COUNT(*) FROM call_totals WHERE chat_id=? AND total_seconds>0', (int(chat_id),)).fetchone()[0]
             total_seconds = int(total_seconds or 0)
             rank = None
             if pop and total_seconds > 0:
@@ -179,6 +184,28 @@ class StatsStore:
             'population': int(pop or 0),
             'days': [(str(day), int(sec)) for day, sec in days],
         }
+
+
+    def call_top(self, chat_id: int, limit: int = 10):
+        with closing(self._db()) as db:
+            return [(int(uid), int(sec)) for uid, sec in db.execute(
+                '''SELECT user_id,total_seconds FROM call_totals WHERE chat_id=? AND total_seconds>0
+                   ORDER BY total_seconds DESC, user_id LIMIT ?''', (int(chat_id), limit))]
+
+    def names(self, chat_id: int, ids):
+        with closing(self._db()) as db:
+            rows = [db.execute('SELECT user_id,name,username FROM profiles WHERE chat_id=? AND user_id=?',
+                               (int(chat_id), int(uid))).fetchone() for uid in ids]
+        return {int(r[0]): r[1] or ('@' + r[2] if r[2] else '') for r in rows if r}
+
+
+def quiz_top(path: Path, chat_id: int, limit: int = 10):
+    if not Path(path).is_file():
+        return []
+    with closing(sqlite3.connect(str(path), timeout=3)) as db:
+        return [tuple(map(int, row)) for row in db.execute(
+            '''SELECT user_id,correct,incorrect FROM scores WHERE chat_id=? AND (correct+incorrect)>0
+               ORDER BY correct DESC, incorrect ASC, user_id LIMIT ?''', (int(chat_id), limit))]
 
 
 def resolve_username(gc_db_path: Path, chat_id: int, username: str):
@@ -205,19 +232,17 @@ def read_quiz_score(path: Path, chat_id: int, user_id: int):
     if not path.is_file():
         return {'correct': 0, 'incorrect': 0, 'rank': None, 'population': 0}
     with closing(sqlite3.connect(str(path), timeout=3)) as db:
-        try:
-            row = db.execute('SELECT correct,incorrect FROM scores WHERE chat_id=? AND user_id=?',
-                             (int(chat_id), int(user_id))).fetchone() or (0, 0)
-            correct, incorrect = map(int, row)
-            pop = db.execute('SELECT COUNT(*) FROM scores WHERE chat_id=? AND (correct+incorrect)>0', (int(chat_id),)).fetchone()[0]
-            if pop and (correct+incorrect)>0:
-                rank = db.execute('''SELECT 1 + COUNT(*) FROM scores
-                                     WHERE chat_id=? AND (correct+incorrect)>0 AND (correct>? OR (correct=? AND incorrect<?))''',
-                                  (int(chat_id), correct, correct, incorrect)).fetchone()[0]
-            else:
-                rank = None
-        except sqlite3.OperationalError:
-            return {'correct': 0, 'incorrect': 0, 'rank': None, 'population': 0}
+        # Both quiz engines create this table with the same columns. An unreadable
+        # file must surface as an error, not as a card full of zeros.
+        row = db.execute('SELECT correct,incorrect FROM scores WHERE chat_id=? AND user_id=?',
+                         (int(chat_id), int(user_id))).fetchone() or (0, 0)
+        correct, incorrect = map(int, row)
+        pop = db.execute('SELECT COUNT(*) FROM scores WHERE chat_id=? AND (correct+incorrect)>0', (int(chat_id),)).fetchone()[0]
+        rank = None
+        if correct + incorrect:
+            rank = db.execute('''SELECT 1 + COUNT(*) FROM scores
+                                 WHERE chat_id=? AND (correct+incorrect)>0 AND (correct>? OR (correct=? AND incorrect<?))''',
+                              (int(chat_id), correct, correct, incorrect)).fetchone()[0]
     return {'correct': correct, 'incorrect': incorrect, 'rank': rank, 'population': int(pop or 0)}
 
 
@@ -238,6 +263,7 @@ class CallQuizCards:
         self.render_slots = asyncio.Semaphore(1)
         self._task = None
         self._last_sample = None
+        self._monitor_error = ''
         self.store.reset_live_presence()
         self._task = asyncio.create_task(self.monitor_calls(), name='mg_call_quiz_cards_monitor')
 
@@ -260,12 +286,20 @@ class CallQuizCards:
                         if marker != self._last_sample and marker[2] > 0:
                             self._last_sample = marker
                             entries = sample.get('participants') or []
-                            await asyncio.to_thread(self.store.observe_participants, voice.cfg.chat_id, entries, marker[2])
+                            await asyncio.to_thread(self.store.observe_participants, voice.cfg.chat_id, entries, marker[2],
+                                                    sample.get('self_id'))
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                LOG.debug('Call monitor skipped (%s)', type(exc).__name__)
+                if type(exc).__name__ != self._monitor_error:  # once per kind, not every 8 s
+                    self._monitor_error = type(exc).__name__
+                    LOG.warning('Call time was not saved', exc_info=True)
             await asyncio.sleep(8)
+
+    async def remember(self, user):
+        """Name of someone who voted: a poll answer is the only place it shows up."""
+        from .group_isolation_v62836 import current_group
+        await asyncio.to_thread(self.store.touch_profile, current_group(), user.id, user.full_name, user.username or '')
 
     async def _photo(self, user_id: int):
         from .native_avatar_v62881 import user_photo_from_service
@@ -284,7 +318,13 @@ class CallQuizCards:
                 row = await asyncio.to_thread(resolve_username, self.gc_db_path, chat.id, first)
                 if row:
                     return Target(int(row['user_id']), _clean(row['name'] or 'member', 120), _clean(row['username'] or '', 120))
-                raise ValueError('I do not know that member yet. Reply to one of their messages instead.')
+                known = getattr(self.s, 'moderation_v625', None)
+                row = await asyncio.to_thread(known._row, '''SELECT user_id,name,username FROM known
+                    WHERE chat_id=? AND username=? COLLATE NOCASE ORDER BY last_seen DESC LIMIT 1''',
+                    (chat.id, first[1:])) if known else None
+                if row:
+                    return Target(int(row['user_id']), _clean(row['name'], 120), _clean(row['username'], 120))
+                raise ValueError("i haven't seen that @username here yet\n\nreply to one of their messages instead")
             if first.lstrip('-').isdigit():
                 uid = int(first)
                 return Target(uid, str(uid), '')
@@ -306,79 +346,135 @@ class CallQuizCards:
             options['message_thread_id'] = thread
         await self.s.bot.send_photo(**options)
 
-    async def command_qw(self, update, context):
+    async def _say(self, update, *parts):
+        from .ui import text as T
+        msg = update.effective_message
+        await self.s.bot.send_message(chat_id=update.effective_chat.id, text=T.blocks(*parts), parse_mode='HTML',
+                                      message_thread_id=getattr(msg, 'message_thread_id', None))
+
+    async def _send_top(self, update, title, kicker, rows):
+        """rows: [(user_id, value text)] as the shared ranking card."""
+        from .ui.renders import ranking
+        chat_id = update.effective_chat.id
+        names = await asyncio.to_thread(self.store.names, chat_id, [uid for uid, _ in rows])
+        photos = await asyncio.gather(*(self._photo(uid) for uid, _ in rows), return_exceptions=True)
+        items = [dict(rank=i, name=names.get(uid) or str(uid), value=value,
+                      avatar=None if isinstance(photo, BaseException) else photo)
+                 for i, ((uid, value), photo) in enumerate(zip(rows, photos), 1)]
+        async with self.render_slots:
+            raw = await asyncio.to_thread(ranking, title, kicker, items)
+        await self._send_card(update, raw, 'ranking.jpg')
+
+    def _call_tracking_problem(self):
+        """Why call time isn't being counted right now, or ''."""
+        voice = getattr(self.s, 'voice', None)
+        if voice is None or not voice.cfg.ready:
+            return "call time isn't being counted: my call account isn't set up"
+        driver = getattr(voice, 'driver', None)
+        if driver is None or not getattr(driver, 'alive', False):
+            return "call time isn't being counted rn: my call account is offline"
+        if getattr(driver, 'participant_status', '') not in ('', 'ok', 'no_call'):
+            return "call time isn't being counted rn: telegram isn't telling me who's in the call"
+        return ''
+
+    async def _run(self, update, context, card, top):
+        """/cw and /qw: my card, @someone's card, or "top" for the group list."""
         chat = update.effective_chat
         if chat is None or chat.type not in ('group', 'supergroup'):
             return
+        args = [a.lower() for a in getattr(context, 'args', None) or []]
+        if args and args[0] in ('top', 'list'):
+            await top(update)
+            raise ApplicationHandlerStop()
         try:
             target = await self._resolve_target(update, context)
         except ValueError as exc:
-            await self.s.bot.send_message(chat_id=chat.id, text=str(exc))
+            await self._say(update, str(exc))
             raise ApplicationHandlerStop()
         await asyncio.to_thread(self.store.touch_profile, chat.id, target.user_id, target.name, target.username)
+        await card(update, target, 'u' if target.user_id == update.effective_user.id else target.name)
+        raise ApplicationHandlerStop()
+
+    async def command_qw(self, update, context):
+        await self._run(update, context, self._quiz_card, self._quiz_top)
+
+    async def command_cw(self, update, context):
+        await self._run(update, context, self._call_card, self._call_top)
+
+    async def _quiz_top(self, update):
+        rows = await asyncio.to_thread(quiz_top, self.quiz_db_path, update.effective_chat.id)
+        if not rows:
+            return await self._say(update, 'nobody answered a quiz here yet', 'send /quiz and vote to open the ranking')
+        await self._send_top(update, 'quiz', 'top 10 by correct answers',
+                             [(uid, f'{good:,} of {good + bad:,} right') for uid, good, bad in rows])
+
+    async def _call_top(self, update):
+        from .ui.text import span
+        rows = await asyncio.to_thread(self.store.call_top, update.effective_chat.id)
+        problem = self._call_tracking_problem()
+        if not rows:
+            return await self._say(update, 'no call time saved in this group yet',
+                                   problem or 'join the group call, i check who is there once a minute')
+        await self._send_top(update, 'voice calls', 'top 10 by time in call', [(uid, span(sec)) for uid, sec in rows])
+
+    async def _quiz_card(self, update, target, who):
+        chat = update.effective_chat
         score = await asyncio.to_thread(read_quiz_score, self.quiz_db_path, chat.id, target.user_id)
+        answered = score['correct'] + score['incorrect']
+        if not answered:
+            return await self._say(update, f"{who} didn't answer any quiz here yet",
+                                   'only votes in quizzes i post here count, send /quiz to get one',
+                                   'group ranking: /qw top' if score['population'] else None)
         avatar = await self._photo(target.user_id)
-        answered = int(score['correct']) + int(score['incorrect'])
-        accuracy = (100.0 * int(score['correct']) / answered) if answered else 0.0
         payload = {
             'display_name': target.name,
             'username': target.username,
-            'correct': int(score['correct']),
-            'incorrect': int(score['incorrect']),
+            'correct': score['correct'],
+            'incorrect': score['incorrect'],
             'answered': answered,
-            'accuracy_text': f'{accuracy:.1f}%' if answered else 'No sample',
-            'rank': int(score['rank']) if score['rank'] else None,
-            'population': int(score['population'] or 0),
+            'accuracy_text': f"{100.0 * score['correct'] / answered:.1f}%",
+            'rank': score['rank'],
+            'population': score['population'],
         }
         async with self.render_slots:
             raw = await asyncio.to_thread(render_card, 'quiz', payload, avatar)
         await self._send_card(update, raw, 'quiz_ranking.jpg')
-        raise ApplicationHandlerStop()
 
-    async def command_cw(self, update, context):
+    async def _call_card(self, update, target, who):
+        from .ui.text import span
         chat = update.effective_chat
-        if chat is None or chat.type not in ('group', 'supergroup'):
-            return
-        try:
-            target = await self._resolve_target(update, context)
-        except ValueError as exc:
-            await self.s.bot.send_message(chat_id=chat.id, text=str(exc))
-            raise ApplicationHandlerStop()
-        await asyncio.to_thread(self.store.touch_profile, chat.id, target.user_id, target.name, target.username)
         stats = await asyncio.to_thread(self.store.call_stats, chat.id, target.user_id)
+        total_seconds = stats['total_seconds']
+        if not total_seconds:
+            just_in = stats['last_seen'] and time.time() - stats['last_seen'] < GRACE_SECONDS
+            return await self._say(update, f'no call time saved for {who} yet',
+                                   self._call_tracking_problem()
+                                   or ('just joined the call, ask again in a couple of minutes' if just_in
+                                       else 'join the group call, i check who is there once a minute'),
+                                   'group ranking: /cw top' if stats['population'] else None)
         avatar = await self._photo(target.user_id)
-        total_seconds = int(stats.get('total_seconds') or 0)
-        hours = total_seconds // 3600
-        minutes = (total_seconds % 3600) // 60
-        days = stats.get('days') or []
-        if days:
-            days_text = ' · '.join(f'{_weekday_name(day)} {sec // 60}m {sec % 60:02d}s' for day, sec in days[:2])
+        delta = max(0, int(time.time() - stats['last_seen']))
+        if delta < GRACE_SECONDS:
+            seen_text = 'In call now'
+        elif delta < 3600:
+            seen_text = f'{delta // 60} minutes ago'
+        elif delta < 86400:
+            seen_text = f'{delta // 3600} hours ago'
         else:
-            days_text = 'No voice participation recorded yet'
-        last_seen = float(stats.get('last_seen') or 0)
-        if last_seen > 0:
-            delta = max(0, int(time.time() - last_seen))
-            if delta < 120:
-                seen_text = 'Live recently'
-            elif delta < 3600:
-                seen_text = f'{delta // 60} minutes ago'
-            else:
-                seen_text = f'{delta // 3600} hours ago'
-        else:
-            seen_text = 'No live sample yet'
+            seen_text = f'{delta // 86400} days ago'
         payload = {
             'display_name': target.name,
-            'username': target.username or stats.get('username') or '',
-            'rank': stats.get('rank'),
-            'population': stats.get('population', 0),
-            'hours_text': f'{hours}h {minutes:02d}m',
-            'days_text': days_text,
+            'username': target.username or stats['username'],
+            'rank': stats['rank'],
+            'population': stats['population'],
+            'hours_text': f'{total_seconds // 3600}h {total_seconds % 3600 // 60:02d}m',
+            'days_text': ' · '.join(f'{_weekday_name(day)} {span(sec)}'
+                                    for day, sec in stats['days'][:2]) or 'none observed',
             'last_seen_text': seen_text,
         }
         async with self.render_slots:
             raw = await asyncio.to_thread(render_card, 'call', payload, avatar)
         await self._send_card(update, raw, 'call_ranking.jpg')
-        raise ApplicationHandlerStop()
 
 
 def install(app, service):

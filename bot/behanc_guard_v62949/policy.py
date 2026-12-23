@@ -6,7 +6,6 @@ import time
 
 TOKEN = re.compile(r'^([/.])([a-zA-Z][a-zA-Z0-9_]{0,31})(?:@([a-zA-Z0-9_]{5,32}))?(?=\s|$)', re.ASCII)
 GENERATORS = frozenset({'gen','tts','str','ney','profile','download','q'})
-BAN_ACTIONS = frozenset({'ban','kick'})
 TRANSPORT_MEDIA = frozenset({'sendPhoto','sendDocument','sendAudio','sendVoice','sendVideo','sendAnimation','sendVideoNote'})
 TRANSPORT_REPLY = TRANSPORT_MEDIA | {'sendMessage'}
 BAN_TRANSPORT = frozenset({'banChatMember','kickChatMember'})
@@ -74,13 +73,3 @@ class MessageLedger:
             return rec[3]
         return None
 
-
-def is_privileged_for_ban(command, actor, owner_id, actor_role, allowlisted=False):
-    # Mute grants are explicitly never accepted here.
-    if command not in BAN_ACTIONS or not isinstance(actor,int):
-        return False
-    if actor == owner_id and isinstance(owner_id,int):
-        return True
-    if actor_role == 'creator':
-        return True
-    return allowlisted and actor_role == 'administrator'

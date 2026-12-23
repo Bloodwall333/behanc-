@@ -6,16 +6,15 @@ This is a deliberately strict policy: passive text observers do not see it.
 """
 from __future__ import annotations
 
-import asyncio
 import contextvars
 import functools
 import inspect
 import json
 import logging
-from pathlib import Path
 
 from .policy import (BAN_TRANSPORT, GENERATORS, TRANSPORT_REPLY,
-                     MessageLedger, command_name, is_privileged_for_ban)
+                     MessageLedger, command_name)
+from ..moderation_rights import Denied, ban_is_approved
 
 LOG=logging.getLogger('behanc.guard49')
 CURRENT=contextvars.ContextVar('behanc_security49',default=None)
@@ -64,11 +63,6 @@ class Security:
         self.ingress_handler=None
         self.transport=None
         self.original_close=None
-        self.owner_id=_as_int(getattr(self.r,'owner',None))
-        self.root=Path(self.service.config.data_dir).parent
-        self.acl_path=self.root/'data'/'behanc_ban_acl.json'
-        self._acl_cache=None
-        self._acl_stat=None
         self.blocked_ban=0
         self.blocked_plain=0
 
@@ -87,44 +81,6 @@ class Security:
         CURRENT.set((chat,actor,name,msg_id,getattr(message,'message_thread_id',None)) if name else None)
         # Plain text must reach moderation, quiz replies, AFK and mentions.
 
-    def _allowlisted(self,chat,actor):
-        """Optional explicit grants, separate from mute, scoped by group and ID.
-        File absence or invalid content means deny. No in-bot command changes it.
-        """
-        if self.acl_path.is_symlink():return False
-        try:
-            stat=self.acl_path.stat()
-            state=(stat.st_mtime_ns,stat.st_size)
-            if state != self._acl_stat:
-                if stat.st_size > 32768:return False
-                obj=json.loads(self.acl_path.read_text('utf8'))
-                if not isinstance(obj,dict):return False
-                self._acl_cache=obj
-                self._acl_stat=state
-            grants=self._acl_cache.get(str(chat),[]) if isinstance(self._acl_cache,dict) else []
-            return isinstance(grants,list) and len(grants) <= 100 and actor in grants
-        except (OSError,UnicodeError,ValueError,TypeError):return False
-
-    async def _authorized_ban(self, chat, actor, command, target):
-        if not isinstance(chat,int) or chat>=0 or actor is None or target is None:
-            return False
-        if target in {actor,self.owner_id,getattr(self.bot,'id',None)}:
-            return False
-        # Telegram must confirm current actor role. Unknown status => deny.
-        try:
-            me=await asyncio.wait_for(self.bot.get_chat_member(chat,actor),timeout=7)
-            status=str(getattr(me,'status','')).lower()
-            role='creator' if status in ('creator','owner') else ('administrator' if status=='administrator' else 'member')
-            listed=self._allowlisted(chat,actor)
-            if not is_privileged_for_ban(command,actor,self.owner_id,role,listed):return False
-            victim=await asyncio.wait_for(self.bot.get_chat_member(chat,target),timeout=7)
-            if str(getattr(victim,'status','')).lower() in ('creator','owner','administrator'):
-                return False
-            return True
-        except (asyncio.CancelledError,KeyboardInterrupt):raise
-        except Exception:
-            return False
-
     def install_transport(self):
         from .. import transport
         hook=transport.get(self.bot)
@@ -133,21 +89,22 @@ class Security:
 
     async def _outgoing(self,endpoint,data):
         security=self
-        if endpoint not in BAN_TRANSPORT and endpoint not in TRANSPORT_REPLY:
+        # Unbanning a member who is present removes them, unless only_if_banned is set.
+        removes=endpoint in BAN_TRANSPORT or (endpoint=='unbanChatMember' and not (isinstance(data,dict) and data.get('only_if_banned')))
+        if not removes and endpoint not in TRANSPORT_REPLY:
             return data
         if not isinstance(data,dict):
-            if endpoint in BAN_TRANSPORT:raise PermissionError('ban_request_shape_unknown')
+            if removes:raise PermissionError('ban_request_shape_unknown')
             return data
         info=CURRENT.get()
         chat=_as_int(data.get('chat_id'))
-        if endpoint in BAN_TRANSPORT:
-            actor=info[1] if info and info[0]==chat else None
-            name=info[2] if info and info[0]==chat else None
+        if removes:
+            # moderation_rights decided who may ban; nothing else gets through.
             target=_as_int(data.get('user_id'))
-            if not await security._authorized_ban(chat,actor,name,target):
+            if not ban_is_approved(chat,target):
                 security.blocked_ban+=1
-                LOG.warning('BAN_DENIED chat=%s actor=%s endpoint=%s',chat,actor,endpoint)
-                raise PermissionError('BEHANC: ban permission denied; mute does not imply ban')
+                LOG.warning('BAN_DENIED chat=%s target=%s endpoint=%s',chat,target,endpoint)
+                raise Denied("nobody with the ban right asked for that, so i didn't do it")
             return data
         # Only generation replies are redirected. Never touch other replies,
         # menus, cover previews, or moderation output.
